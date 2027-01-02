@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type CSSProperties,
@@ -78,6 +79,7 @@ import { DocumentPanel } from './DocumentPanel';
 import { DocumentsView } from './DocumentsView';
 import { AssistantMessage, UserMessage } from './MessageView';
 import type { ToolPart } from './steps';
+import { keepQuestion, onKeptQuestion, takeQuestion } from './returned';
 import { PanelContext, documentContent, documentKey, type DocumentLike, type PanelContent } from './panel';
 import {
   WRITING,
@@ -97,6 +99,7 @@ const LOCAL_ASSISTANT = 'captain-local-';
 /** Mensagem que só existe nesta tela: a resposta sem a versão gravada ou a pergunta ainda sem a dela. */
 const isLocal = ({ id }: ChatMessage) => id.startsWith(LOCAL_ASSISTANT) || id.startsWith('local-');
 const NO_CONNECTION = 'Sem conexão com o Orvya. Confira a internet e tente de novo.';
+const RETURNED = 'A pergunta voltou para a caixa da conversa dela.';
 /**
  * Coluna do chat, nas medidas do Operador da Intercom (02/01/2027, pedido do dono). No painel, a largura toda com 16 px de
  * respiro; na tela cheia, 672 px de texto no meio da área e a caixa um pouco mais larga (706 px).
@@ -526,6 +529,18 @@ export default function CaptainChat({
     setRestoreValue(null);
   }, [restoreValue]);
 
+  // Recusada com a pessoa em outra conversa: o texto espera e volta para a caixa quando a conversa dela estiver na tela.
+  const questionKey = (id: string | null) => `${me.tenant?.id ?? ''}:${me.user.id}:${id ?? 'nova'}`;
+  const [, recheck] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => onKeptQuestion(recheck), []);
+  useEffect(() => {
+    if (!composer.current || thread.id !== (chatId ?? null)) return;
+    const question = takeQuestion(questionKey(thread.id));
+    if (!question) return;
+    composer.current.restore(question);
+    recheck();
+  });
+
   /**
    * Manda a pergunta (`send`) ou a resposta da pessoa aos cartões de confirmação de uma resposta (`decide`) e lê o que
    * o Orvya IA responde. Na decisão, a mesma resposta continua: as partes já na tela mantêm a posição.
@@ -542,6 +557,7 @@ export default function CaptainChat({
     };
     /** Conversa da resposta, para reler ao terminar mesmo que a tela já esteja em outra. */
     let answered = threadRef.current.id;
+    const box = questionKey(threadRef.current.id);
     const before = threadRef.current.messages;
     unsent.current = request.kind === 'send' ? { before, question: restore } : null;
     toolIndex.current = new Map();
@@ -710,16 +726,22 @@ export default function CaptainChat({
           error: 'A resposta foi interrompida antes do fim. Tente de novo.',
         }));
         scheduleSync();
+      } else if (!finished && !started && restore && !attached() && !controller.signal.aborted) {
+        keepQuestion(box, restore);
+        toast.error(NO_CONNECTION, { description: RETURNED });
       }
     } catch (e) {
       if (attached()) flushText();
       if (!attached() || isAbortError(e)) {
         // Parada pela pessoa (`halt` já mostrou) ou em segundo plano: o servidor guarda a resposta.
         // Em segundo plano e recusada antes de começar (teto do mês, Orvya IA indisponível): ninguém mais avisaria.
-        if (!started && !isAbortError(e) && (e instanceof ApiError || restore))
+        if (!started && !isAbortError(e) && (e instanceof ApiError || restore)) {
+          if (restore) keepQuestion(box, restore);
           toast.error(
             e instanceof ApiError ? reasonMessage(e) : 'Sem conexão: sua pergunta pode não ter sido enviada.',
+            restore ? { description: RETURNED } : undefined,
           );
+        }
       } else if (previous && (e instanceof ApiError || begun.current !== controller)) {
         // A decisão não foi aceita (já respondida, expirada, Orvya IA indisponível) ou nem chegou, sem internet: a resposta
         // volta como estava e a conversa é relida, para os cartões mostrarem a situação gravada.

@@ -744,6 +744,29 @@ it('a pergunta com anexo não segue para a conversa aberta enquanto ele era lido
   expect(response).not.toHaveBeenCalled();
 });
 
+it('a pergunta recusada depois de trocar de conversa espera na caixa da conversa dela', async () => {
+  let refuse = (_: Error) => {};
+  vi.spyOn(api, 'response').mockImplementation(
+    () => new Promise((_, reject) => void (refuse = reject)) as never,
+  );
+  open('/app/captain/c1', (p) =>
+    p === '/captain/chats/c1' ? { chat: chat(), messages: [] } : p === '/captain/chats' ? [chat()] : [],
+  );
+  const box = () => screen.getByLabelText('Mensagem para o Orvya IA') as HTMLTextAreaElement;
+  await screen.findByLabelText('Mensagem para o Orvya IA');
+  fireEvent.change(box(), { target: { value: 'Resuma o processo' } });
+  fireEvent.keyDown(box(), { key: 'Enter' });
+  await waitFor(() => expect(box().value).toBe(''));
+  await waitFor(() => expect(api.response).toHaveBeenCalled());
+  fireEvent.click(screen.getAllByRole('button', { name: 'Novo chat' })[0]);
+  await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain'));
+  refuse(new ApiError(422, 'CAPTAIN_LIMIT', 'O escritório chegou ao teto de ações do mês.'));
+  expect(await screen.findByText('O escritório chegou ao teto de ações do mês.')).toBeTruthy();
+  expect(box().value).toBe('');
+  fireEvent.click(screen.getAllByText('Contrato de honorários')[0]);
+  await waitFor(() => expect(box().value).toBe('Resuma o processo'));
+});
+
 it('ao trocar de conversa, a resposta segue em segundo plano sem fechar a leitura', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
   let signal: AbortSignal | undefined;
