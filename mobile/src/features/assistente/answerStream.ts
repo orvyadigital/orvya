@@ -21,9 +21,12 @@ export class AnswerStream {
     private readonly onSilence: () => void,
   ) {}
 
-  /** Lê até o fim. Falha quando o servidor recusa o pedido, a ligação cai ou `close` é chamado. */
-  async read(open: (signal: AbortSignal) => Promise<StreamResponse>) {
-    this.watch();
+  /**
+   * Lê até o fim. Falha quando o servidor recusa o pedido, a ligação cai ou `close` é chamado. `upload` é o tempo que os
+   * anexos podem levar para subir, antes de o servidor dar o primeiro sinal.
+   */
+  async read(open: (signal: AbortSignal) => Promise<StreamResponse>, upload = 0) {
+    this.watch(upload);
     try {
       await readStream(await open(this.controller.signal), (event) => this.take(event));
       this.flush();
@@ -59,8 +62,8 @@ export class AnswerStream {
     this.onEvent(event);
   }
 
-  private watch() {
+  private watch(upload = 0) {
     clearTimeout(this.silenceTimer);
-    this.silenceTimer = setTimeout(this.onSilence, SILENCE_MS);
+    this.silenceTimer = setTimeout(this.onSilence, SILENCE_MS + upload);
   }
 }

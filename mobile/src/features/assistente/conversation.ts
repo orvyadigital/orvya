@@ -1,4 +1,5 @@
 import { ApiError } from '@/lib/errors';
+import { totalBytes, uploadTime } from '@/lib/file-rules';
 import { AnswerStream } from './answerStream';
 import type { ConversationServer } from './api';
 import {
@@ -266,7 +267,8 @@ export class LiveConversation {
           return;
         }
       }
-      await run.stream.read(async (signal) => this.server.stream(path, await build(), signal));
+      const upload = uploadTime(totalBytes(run.asked?.question.files ?? []));
+      await run.stream.read(async (signal) => this.server.stream(path, await build(), signal), upload);
       // O corpo acabou sem o fim da resposta (tempo máximo do servidor): ela é relida.
       if (!run.stream.finished) await this.broken(run);
     } catch (error) {

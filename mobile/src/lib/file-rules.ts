@@ -224,3 +224,6 @@ export function validateFiles(
 
 export const totalBytes = (files: Pick<PickedFile, 'size'>[]) =>
   files.reduce((sum, file) => sum + file.size, 0);
+
+/** Quantos milissegundos o envio leva num sinal fraco (uns 300 kbps). */
+export const uploadTime = (size: number) => size / 40;

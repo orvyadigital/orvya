@@ -404,6 +404,20 @@ describe('quando a ligação cai', () => {
     expect(events.reload).toHaveBeenCalledTimes(1);
   });
 
+  test('com anexo, o prazo sem sinal conta também o tempo de ele subir', async () => {
+    const stream = new LiveAnswer();
+    const { live, signal, send } = open(null, [stream]);
+    const file = { uri: 'file:///peca.pdf', name: 'peca.pdf', mime: 'application/pdf', size: 8_000_000 };
+    send(ask('Resuma', { files: [file] }));
+    await settle(200_000);
+    expect(signal().aborted).toBe(false);
+    // Depois do primeiro sinal, vale o prazo de sempre.
+    stream.push(...partial);
+    await settle();
+    await settle(46_000);
+    expect(live.getState().link).toBe('lost');
+  });
+
   test('acordar o app troca a ligação velha pela leitura', async () => {
     const stream = new LiveAnswer();
     const { live, send } = open(null, [stream]);

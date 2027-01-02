@@ -5,6 +5,7 @@ import { UPLOAD_MAX_TOTAL_BYTES } from '@orvya/shared';
 import { API_URL } from './config';
 import { SYSTEM } from './device';
 import { ApiError, apiErrorFrom, NetworkError, StaleSessionError } from './errors';
+import { uploadTime } from './file-rules';
 import { session } from './session';
 import { cookieHeader, send, type TransportResponse } from './transport';
 
@@ -20,8 +21,8 @@ export interface RequestOptions {
 }
 
 const TIMEOUT = 30_000;
-/** Três minutos, ou o que um arquivo grande leva num sinal fraco (uns 300 kbps). */
-const uploadTimeout = (bytes: number) => Math.max(180_000, bytes / 40);
+/** Três minutos, ou o que um arquivo grande leva num sinal fraco. */
+const uploadTimeout = (bytes: number) => Math.max(180_000, uploadTime(bytes));
 
 const VERSION = Application.nativeApplicationVersion ?? '0';
 const IDENTITY = {
