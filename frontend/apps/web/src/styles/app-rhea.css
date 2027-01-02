@@ -67,12 +67,55 @@
   --sa-sidebar-current: var(--identity-navy-subtle);
 }
 
-/* Tela cheia (visualizadores de documentos, fotos e vídeos) com a margem e os cantos do painel do app, sobre o fundo do menu. A
+/*
+ * Blocos da página (02/01/2027, pedido do dono, nas medidas da Intercom): cantos de 16 px, sombra curta e 8 px entre eles, sobre
+ * o fundo do menu. A altura da barra do topo passa a contar os 8 px embaixo dela: é onde a página começa e onde param as
+ * partes presas.
+ */
+@media (min-width: 768px) {
+  :is(#app-rhea, :root[data-shell='app']) {
+    --block-radius: 1rem;
+    --block-shadow: var(--rhea-shadow-current);
+
+    [data-slot='console-panel'] {
+      --shell-header-h: 4.5rem;
+      border-radius: 0;
+      background-color: transparent;
+      box-shadow: none;
+    }
+    :is([data-slot='console-header'], .app-block),
+    [data-slot='page-block']:not(:has([data-full-bleed], [data-blocks])) {
+      border-radius: var(--block-radius);
+      background-color: var(--background);
+      box-shadow: var(--block-shadow);
+    }
+    /* A página rola por baixo da barra: esta faixa, presa, cobre com o fundo o vão entre as duas e arredonda os cantos de cima. */
+    :is(
+      [data-slot='page-block']:not(:has([data-full-bleed], [data-blocks])),
+      .app-block[data-scrolls]
+    )::before {
+      content: '';
+      position: sticky;
+      z-index: 30;
+      top: calc(var(--shell-header-h) + var(--shell-top-offset));
+      display: block;
+      height: var(--block-radius);
+      flex: none;
+      margin-bottom: calc(-1 * var(--block-radius));
+      border-radius: var(--block-radius) var(--block-radius) 0 0;
+      box-shadow: 0 0 0 1rem var(--sidebar);
+      clip-path: inset(-0.5rem 0 0);
+      pointer-events: none;
+    }
+  }
+}
+
+/* Tela cheia (visualizadores de documentos, fotos e vídeos) com a margem e os cantos dos blocos do app, sobre o fundo do menu. A
    sombra larga é esse fundo: cobre os 8 px em volta e os cantos. No celular, onde o painel não tem margem, ocupa tudo. */
 @media (min-width: 768px) {
   :is(#app-rhea, :root[data-shell='app']) [data-slot='dialog-content'][data-screen] {
     --screen-margin: 0.5rem;
-    border-radius: var(--rhea-radius-2xl);
+    border-radius: var(--block-radius);
     box-shadow:
       var(--rhea-shadow-sm),
       0 0 0 2rem var(--sidebar);

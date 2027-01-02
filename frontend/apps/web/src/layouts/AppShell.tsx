@@ -240,7 +240,7 @@ function Header() {
     <header
       data-app-header=""
       data-slot="console-header"
-      className="sticky top-(--shell-top-offset)! z-40 flex h-(--shell-header-h) shrink-0 items-center gap-2 bg-background px-4"
+      className="sticky top-(--shell-top-offset)! z-40 flex h-16 shrink-0 items-center gap-2 bg-background px-4"
     >
       <SidebarTrigger
         className="mr-auto -ml-1"
@@ -349,33 +349,37 @@ export function AppShell() {
           </a>
           {notice.banner}
           <MainNavigation />
-          {/* Página de altura total (`data-full-bleed`, ex.: o chat do Orvya IA): sem o respiro das demais e com os cantos do
-              painel, que corta o que passa deles. */}
+          {/* A partir de 768 px, cada parte é um bloco solto sobre o fundo do menu, a 8 px das outras (02/01/2027, pedido do dono,
+              como na Intercom): a barra do topo, a página e o que ela tiver ao lado. O desenho está em app-rhea.css. */}
           <div
             data-slot="console-panel"
-            className="relative flex min-w-0 flex-1 flex-col bg-background has-[[data-full-bleed]]:overflow-clip md:min-h-[calc(100dvh-var(--shell-top-offset)-var(--shell-bottom-offset))]!"
+            className="relative flex min-w-0 flex-1 flex-col bg-background md:min-h-[calc(100dvh-var(--shell-top-offset)-var(--shell-bottom-offset))]!"
           >
             <Header />
             {/* `data-shell-row`: a página e, à esquerda dela, o Orvya IA acoplado (CaptainSideDock). */}
-            <div data-shell-row="" className="flex min-w-0 flex-1">
+            <div data-shell-row="" className="flex min-w-0 flex-1 md:mt-2 md:gap-2">
               <CaptainSideDock />
+              {/* A página que se divide em blocos (`data-full-bleed`, de altura total, e `data-blocks`) desenha os dela. */}
               <main
                 id="conteudo"
                 tabIndex={-1}
-                className="relative mx-auto flex w-full max-w-[120rem] min-w-0 flex-1 flex-col px-4 pt-1 pb-6 outline-none has-[[data-fill-page]]:max-w-none has-[[data-full-bleed]]:max-w-none has-[[data-full-bleed]]:p-0 md:px-6"
+                data-slot="page-block"
+                className="relative flex min-w-0 flex-1 flex-col outline-none"
               >
-                <TopBanners />
-                <NavigationBack />
-                {/* `data-fill-page`: a parte da página que ocupa o que sobra da altura (o quadro do Kanban). */}
-                <div
-                  data-page-content
-                  className="has-[>[data-fill-page]]:flex has-[>[data-fill-page]]:flex-1 has-[>[data-fill-page]]:flex-col has-[>[data-slot=loading]]:flex has-[>[data-slot=loading]]:flex-1 has-[>[data-slot=loading]]:items-center has-[>[data-slot=loading]]:justify-center"
-                >
-                  <RecoveryBoundary>
-                    <Suspense fallback={<PageLoading />}>
-                      <Outlet />
-                    </Suspense>
-                  </RecoveryBoundary>
+                <div className="mx-auto flex w-full max-w-[120rem] min-w-0 flex-1 flex-col px-4 pt-1 pb-6 has-[[data-blocks]]:max-w-none has-[[data-blocks]]:p-0 has-[[data-fill-page]]:max-w-none has-[[data-full-bleed]]:max-w-none has-[[data-full-bleed]]:p-0 md:px-6 md:pt-5">
+                  <TopBanners />
+                  <NavigationBack />
+                  {/* `data-fill-page`: a parte da página que ocupa o que sobra da altura (o quadro do Kanban). */}
+                  <div
+                    data-page-content
+                    className="has-[>[data-fill-page]]:flex has-[>[data-fill-page]]:flex-1 has-[>[data-fill-page]]:flex-col has-[>[data-slot=loading]]:flex has-[>[data-slot=loading]]:flex-1 has-[>[data-slot=loading]]:items-center has-[>[data-slot=loading]]:justify-center"
+                  >
+                    <RecoveryBoundary>
+                      <Suspense fallback={<PageLoading />}>
+                        <Outlet />
+                      </Suspense>
+                    </RecoveryBoundary>
+                  </div>
                 </div>
               </main>
             </div>

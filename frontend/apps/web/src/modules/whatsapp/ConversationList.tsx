@@ -54,7 +54,7 @@ export function ConversationList({
   /** Campo de pesquisa aberto no lugar do título. */
   searching: boolean;
   onSearching: (open: boolean) => void;
-  /** Botões nas pontas do cabeçalho: o das caixas e, com elas recolhidas, o de nova conversa. */
+  /** Botões nas pontas do cabeçalho: o que mostra e recolhe as caixas e, com elas recolhidas, o de nova conversa. */
   lead?: ReactNode;
   trail?: ReactNode;
 }) {

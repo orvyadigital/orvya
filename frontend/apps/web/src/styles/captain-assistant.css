@@ -80,7 +80,42 @@
     0 2px 6px color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
-/* Chat acoplado (barra lateral): a página segue ao lado sem margem nem cartão (17/12/2026, a pedido do dono). */
+/* Blocos com margens, como os da página (app-rhea.css): na tela cheia, o menu, a conversa e o documento; ao lado da página, o
+   chat e o documento. As alças de largura ficam no meio do vão. */
+@media (min-width: 768px) {
+  .captain-breeze-dock-edge {
+    right: -9px;
+  }
+  .captain-chat.captain-breeze[data-mode='full'] {
+    gap: 8px;
+    overflow: visible;
+  }
+  .captain-chat.captain-breeze[data-mode='full'] > :is(section, .captain-breeze-nav-slot[data-open]),
+  .captain-breeze[data-mode='full']:not(.captain-chat),
+  .captain-panel.captain-panel:is(
+      [data-placement='inline'],
+      [data-placement='cover'],
+      [data-placement='beside']
+    ) {
+    overflow: hidden;
+    border-left: 0;
+    border-radius: var(--block-radius);
+    background-color: var(--background);
+    box-shadow: var(--block-shadow);
+  }
+  .captain-chat.captain-breeze[data-mode='full'] > .captain-breeze-nav-slot:not([data-open]) {
+    margin-right: -8px;
+  }
+  .captain-chat.captain-breeze[data-mode='full'] > .captain-breeze-nav-edge {
+    margin-inline: -9px -8px;
+  }
+  .captain-chat .captain-breeze-nav {
+    border-right: 0;
+  }
+  .captain-panel .captain-panel-resizer {
+    left: 0;
+  }
+}
 
 /* ---------- conteúdo do painel ---------- */
 

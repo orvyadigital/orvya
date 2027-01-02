@@ -21,7 +21,7 @@ import { NotificationsPanel } from './NotificationsPanel';
 import { OpenConversation } from './OpenConversation';
 import { QuickRepliesPanel } from './QuickRepliesPanel';
 
-/** Caixa de entrada: as caixas, a lista, a conversa e os dados do contato, cada um no seu painel. */
+/** Conversas: as caixas, a lista, a conversa e os dados do contato, cada um no seu painel. */
 export default function ConversationsPage() {
   const enabled = useWhatsAppEnabled();
   const summary = useWhatsAppSummary();
@@ -75,11 +75,11 @@ function NoNumbers({ onConnected }: { onConnected: (connection: Connection) => v
   );
 }
 
-/** Larguras dos painéis na caixa de entrada: o que não cabe abre em gaveta. */
+/** Larguras dos painéis, com os 8 px entre eles: o que não cabe abre em gaveta. */
 const NAV_WITH = 900;
-const DETAILS = 320;
-const LIST_AND_THREAD = 640;
-const NAV = 268;
+const DETAILS = 328;
+const LIST_AND_THREAD = 648;
+const NAV = 244;
 
 /** Largura do elemento na tela; antes da primeira medida, a de um computador. */
 function useWidth(ref: RefObject<HTMLElement | null>) {
@@ -159,7 +159,7 @@ function Inbox({ summary }: { summary: Summary }) {
         setDrawer(false);
         setReplies(true);
       }}
-      onHide={() => (inDrawer ? setDrawer(false) : setNavOpen(false))}
+      onClose={inDrawer ? () => setDrawer(false) : undefined}
     />
   );
   const conversation = id && (
@@ -228,16 +228,15 @@ function Inbox({ summary }: { summary: Summary }) {
               searching={searching}
               onSearching={setSearching}
               lead={
-                !navShown && (
-                  <IconButton
-                    label="Mostrar as caixas"
-                    variant="ghost"
-                    className="no-fill wa-tool wa-plain"
-                    onClick={() => (navFits ? setNavOpen(true) : setDrawer(true))}
-                  >
-                    <Icon name="sidebar" />
-                  </IconButton>
-                )
+                <IconButton
+                  label={navShown ? 'Recolher as caixas' : 'Mostrar as caixas'}
+                  variant="ghost"
+                  className="no-fill wa-tool wa-plain"
+                  aria-expanded={navShown}
+                  onClick={() => (navFits ? setNavOpen(!navShown) : setDrawer(true))}
+                >
+                  <Icon name="sidebar" />
+                </IconButton>
               }
               trail={
                 !navShown &&
@@ -277,7 +276,7 @@ function Inbox({ summary }: { summary: Summary }) {
             unpadded
             className="wa-dialog wa-drawer"
             onClose={() => setDrawer(false)}
-            title="Caixas de entrada"
+            title="Conversas"
           >
             <div className="flex h-full min-h-0 flex-col">{nav(true)}</div>
           </Modal>

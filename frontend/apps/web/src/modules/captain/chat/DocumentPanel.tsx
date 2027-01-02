@@ -90,13 +90,13 @@ function usePlacement(mode: CaptainMode, root: RefObject<HTMLElement | null>): P
       const vw = document.documentElement.clientWidth;
       if (mode === 'side') {
         const beside = vw - r.right >= MIN_BESIDE;
-        const left = Math.round(beside ? r.right : r.left);
+        const left = Math.round(beside ? r.right + GAP : r.left);
         return put({
           kind: 'beside',
           floating: false,
           left,
           top: Math.round(r.top),
-          width: Math.round(vw - left),
+          width: Math.round(vw - left - GAP),
           height: Math.round(r.height),
         });
       }

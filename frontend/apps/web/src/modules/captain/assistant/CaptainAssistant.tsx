@@ -420,8 +420,8 @@ function Host({ className }: { className?: string }) {
 const sideWidth = storedWidth('orvya.captain.side.width', { min: 360, max: 720, standard: 400 });
 
 /**
- * Barra lateral: 400 px (ajustáveis pela borda, de 360 a 720 px) entre o menu e a página, colada às bordas (sem margem, a
- * pedido do dono em 17/12/2026), com uma linha separando da página. Fica presa abaixo do cabeçalho enquanto a página
+ * Barra lateral: 400 px (ajustáveis pela borda, de 360 a 720 px) entre o menu e a página, num bloco próprio, a 8 px dela
+ * (02/01/2027, pedido do dono). Fica presa abaixo do cabeçalho enquanto a página
  * rola; no celular cobre a tela.
  */
 export function CaptainSideDock() {
@@ -437,9 +437,9 @@ export function CaptainSideDock() {
       aria-label={ia}
       data-resizing={resizing ? '' : undefined}
       style={{ '--captain-side-w': `${width}px` } as CSSProperties}
-      className="captain-breeze-dock sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-30 h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-var(--shell-bottom-offset))] w-(--captain-side-w) shrink-0 self-start border-t border-r border-border max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:w-auto max-md:border-r-0"
+      className="captain-breeze-dock sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-30 h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-var(--shell-bottom-offset))] w-(--captain-side-w) app-block shrink-0 self-start border-border max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:w-auto max-md:border-t"
     >
-      <Host className="h-full overflow-clip bg-background md:rounded-bl-(--rhea-radius-2xl)" />
+      <Host className="h-full overflow-clip bg-background md:rounded-(--block-radius)" />
       <EdgeResizer
         store={sideWidth}
         label={`Largura do ${ia}`}
@@ -579,14 +579,14 @@ function FloatingHost() {
   );
 }
 
-/** Tela cheia: a página /app/captain ocupando a área toda, sem margem (17/12/2026). */
+/** Tela cheia: a página /app/captain, com o menu, a conversa e o documento cada um no seu bloco (02/01/2027, pedido do dono). */
 export function CaptainFullHost() {
   return (
     <div
       data-full-bleed
-      className="h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-var(--shell-bottom-offset))] min-h-[480px] border-t border-border bg-background"
+      className="h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-var(--shell-bottom-offset))] min-h-[480px] border-border max-md:border-t"
     >
-      <Host className="h-full bg-background" />
+      <Host className="h-full" />
     </div>
   );
 }

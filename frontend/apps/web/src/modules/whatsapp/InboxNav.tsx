@@ -32,7 +32,7 @@ export function InboxNav({
   menuRef,
   onNotifications,
   onReplies,
-  onHide,
+  onClose,
 }: {
   summary: Summary;
   state: ListState;
@@ -43,8 +43,8 @@ export function InboxNav({
   menuRef: Ref<HTMLButtonElement>;
   onNotifications: () => void;
   onReplies: () => void;
-  /** Recolhe o painel ou fecha a gaveta. */
-  onHide: () => void;
+  /** Na gaveta. Ao lado da lista, quem recolhe as caixas é o botão do cabeçalho dela. */
+  onClose?: () => void;
 }) {
   const navigate = useNavigate();
   const admin = usePerms().can('admin.access');
@@ -53,7 +53,7 @@ export function InboxNav({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="wa-bar">
-        <h1 className="wa-title">Caixa de entrada</h1>
+        <h1 className="wa-title">Conversas</h1>
         {onNew && (
           <IconButton
             ref={addRef}
@@ -65,14 +65,16 @@ export function InboxNav({
             <Icon name="plus" />
           </IconButton>
         )}
-        <IconButton
-          label="Recolher as caixas"
-          variant="ghost"
-          className="no-fill wa-tool wa-plain"
-          onClick={onHide}
-        >
-          <Icon name="sidebar" />
-        </IconButton>
+        {onClose && (
+          <IconButton
+            label="Fechar as caixas"
+            variant="ghost"
+            className="no-fill wa-tool wa-plain"
+            onClick={onClose}
+          >
+            <Icon name="times" />
+          </IconButton>
+        )}
       </header>
       <nav aria-label="Caixas" className="min-h-0 flex-1 overflow-y-auto p-2">
         <button type="button" className="wa-box" onClick={onSearch}>

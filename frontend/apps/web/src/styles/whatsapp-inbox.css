@@ -3,13 +3,26 @@
  * e da nota interna, os detalhes e a lista de comandos. As mensagens, a caixa de texto e o visualizador ficam em whatsapp.css.
  */
 
-/* Painéis: uma superfície só, a da página, com uma linha fina entre eles e outra embaixo dos cabeçalhos, na mesma altura em
-   todos. No celular, um por vez, na tela toda. */
+/* Painéis: cada um no seu bloco, com a margem dos blocos da página entre eles (02/01/2027, pedido do dono), e uma linha fina
+   embaixo dos cabeçalhos, na mesma altura em todos. No celular, um por vez, na tela toda. */
 .wa-inbox {
   position: relative;
   display: flex;
-  border-top: 1px solid var(--border);
-  background-color: var(--background);
+}
+@media (max-width: 767px) {
+  .wa-inbox {
+    border-top: 1px solid var(--border);
+    background-color: var(--background);
+  }
+}
+@media (min-width: 768px) {
+  .wa-inbox {
+    gap: 8px;
+  }
+  .wa-inbox .wa-panel {
+    border-radius: var(--block-radius);
+    box-shadow: var(--block-shadow);
+  }
 }
 .wa-panel {
   display: flex;
@@ -26,38 +39,36 @@
 }
 @media (min-width: 1024px) {
   .wa-nav {
-    flex: 0 0 268px;
-    border-right: 1px solid var(--border);
+    flex: 0 0 236px;
   }
   /* Largura ajustável (ListResizer.tsx, de 260 a 480 px): a lista encolhe até 260 px antes de a conversa perder os 380. */
   .wa-list {
     flex: 0 1000 var(--wa-list-w, 320px);
     min-width: 260px;
-    border-right: 1px solid var(--border);
   }
   .wa-thread {
     flex: 1 1 380px;
   }
   .wa-details {
     flex: 0 0 320px;
-    border-left: 1px solid var(--border);
   }
 }
-/* A borda inteira arrasta: 9 px para o mouse em volta da linha de 1 px, que passa a 4 px, translúcida, no hover. */
+/* O vão entre a lista e a conversa arrasta: 9 px para o mouse, com um traço de 4 px, translúcido, no hover. */
 .wa-list-edge {
   position: relative;
   z-index: 5;
   width: 9px;
   flex: none;
-  margin-inline: -5px -4px;
+  margin-inline: -9px -8px;
   outline: none;
   cursor: col-resize;
   touch-action: none;
 }
 .wa-list-edge::after {
   position: absolute;
-  inset: 0 auto 0 2.5px;
+  inset: 16px auto 16px 2.5px;
   width: 4px;
+  border-radius: 2px;
   background-color: color-mix(in srgb, var(--foreground) 12%, transparent);
   content: '';
   opacity: 0;
@@ -78,7 +89,8 @@
   .wa-over {
     inset: 0 0 0 auto;
     width: min(720px, 100%);
-    border-left: 1px solid var(--border);
+    gap: 8px;
+    border-radius: var(--block-radius);
     box-shadow: -8px 0 24px color-mix(in srgb, black 10%, transparent);
   }
 }

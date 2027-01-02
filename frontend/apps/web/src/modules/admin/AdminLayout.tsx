@@ -45,19 +45,18 @@ export function AdminLayout({
   // O conteúdo fica no mesmo lugar da árvore nas duas larguras: girar o tablet não apaga o que a pessoa preenchia.
   return (
     <SectionsInMenu value={wide}>
-      <div className={wide ? 'flex' : undefined}>
+      {/* Dois blocos, com a margem entre eles: o menu, preso, e a página. */}
+      <div data-blocks={wide || undefined} className={wide ? 'flex items-start gap-2' : undefined}>
         {wide ? (
           <div
             key="menu"
-            className="mr-8 -ml-3 min-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-6rem)] w-60 shrink-0 border-r border-border pr-3"
+            className="app-block sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] flex h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-var(--shell-bottom-offset,0px))] w-64 shrink-0 flex-col px-3 pt-5 pb-3"
           >
             {/* O título e a pesquisa ficam no lugar; só a lista rola. */}
-            <div className="sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset)+0.75rem)] flex max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-1.5rem)] flex-col">
-              {title}
-              <SettingsSearch items={items} bodyClassName="mt-2 min-h-0 flex-1 overflow-y-auto">
-                <AdminMenu active={active} items={items} />
-              </SettingsSearch>
-            </div>
+            {title}
+            <SettingsSearch items={items} bodyClassName="mt-2 min-h-0 flex-1 overflow-y-auto">
+              <AdminMenu active={active} items={items} />
+            </SettingsSearch>
           </div>
         ) : (
           <div key="tabs">
@@ -76,17 +75,27 @@ export function AdminLayout({
             </SettingsSearch>
           </div>
         )}
-        <div key="content" className="min-w-0 flex-1">
-          {heading && current?.description && (
-            <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-0">
-                <h2 className="section-page-title">{current.label}</h2>
-                <p className="m-0 text-sm text-muted-foreground">{current.description}</p>
-              </div>
-              <div ref={setActions} className="ml-auto flex shrink-0 items-center gap-2 empty:hidden" />
-            </div>
+        <div
+          key="content"
+          data-scrolls={wide || undefined}
+          className={cn(
+            'min-w-0 flex-1',
+            wide &&
+              'app-block min-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-var(--shell-bottom-offset,0px))]',
           )}
-          <SettingsActionsSlot.Provider value={actions}>{children}</SettingsActionsSlot.Provider>
+        >
+          <div className={wide ? 'mx-auto max-w-[100rem] px-6 pt-5 pb-6' : undefined}>
+            {heading && current?.description && (
+              <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h2 className="section-page-title">{current.label}</h2>
+                  <p className="m-0 text-sm text-muted-foreground">{current.description}</p>
+                </div>
+                <div ref={setActions} className="ml-auto flex shrink-0 items-center gap-2 empty:hidden" />
+              </div>
+            )}
+            <SettingsActionsSlot.Provider value={actions}>{children}</SettingsActionsSlot.Provider>
+          </div>
         </div>
       </div>
     </SectionsInMenu>
