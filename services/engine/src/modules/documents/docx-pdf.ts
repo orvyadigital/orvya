@@ -43,6 +43,8 @@ export async function docxToPdf(buffer: Buffer): Promise<Buffer> {
     if (result.subarray(0, 4).toString() !== '%PDF') throw new Error('PDF inválido');
     return result;
   } catch (e) {
+    // A tela mostra só o aviso geral: a causa (tempo esgotado, falta de memória, arquivo ruim) fica no registro.
+    console.error('[docx-pdf] O conversor falhou', { code: e.code, signal: e.signal, detail: String(e.stderr || e.message).slice(0, 500) });
     throw Errors.rule('PDF_CONVERSION_FAILED', 'Não foi possível converter o documento para PDF. Tente Word (.docx).');
   } finally {
     converting--;

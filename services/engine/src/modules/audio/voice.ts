@@ -48,7 +48,9 @@ export async function toVoiceNote(bytes: Buffer): Promise<Buffer> {
     const result = await readFile(output);
     if (recordingFormat(result) !== 'ogg') throw new Error('Ogg inválido');
     return result;
-  } catch {
+  } catch (e) {
+    // A causa (tempo esgotado, falta de memória, gravação ruim) fica no registro; a tela mostra só o aviso geral.
+    console.error('[voice] O conversor falhou', { code: e.code, signal: e.signal, detail: String(e.stderr || e.message).slice(0, 500) });
     throw Errors.rule('AUDIO_CONVERSION_FAILED', 'Não foi possível preparar a mensagem de voz. Grave de novo.');
   } finally {
     converting--;

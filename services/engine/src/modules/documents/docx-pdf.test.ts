@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Document, Packer, Paragraph } from 'docx';
 import PizZip from 'pizzip';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { docxToPdf } from './docx-pdf';
 
 let dir: string;
@@ -30,6 +30,15 @@ it('não entrega ao conversor o ambiente da API', async () => {
   expect(env).not.toContain('segredo-que-nao-pode-sair');
   expect(env).not.toContain('ENCRYPTION_KEY');
   expect(env).not.toContain('DATABASE_URL');
+});
+
+it('conversão que falha deixa a causa no registro', async () => {
+  await writeFile(process.env.LIBREOFFICE_PATH!, '#!/bin/sh\necho "sem espaço no disco" >&2\nexit 3\n');
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const bytes = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Contrato')] }] }));
+  await expect(docxToPdf(bytes)).rejects.toMatchObject({ code: 'PDF_CONVERSION_FAILED' });
+  expect(log).toHaveBeenCalledWith(expect.stringContaining('[docx-pdf]'), expect.objectContaining({ code: 3, detail: expect.stringContaining('sem espaço no disco') }));
+  log.mockRestore();
 });
 
 it('converte o arquivo já sem a ligação com o modelo .dotx', async () => {
