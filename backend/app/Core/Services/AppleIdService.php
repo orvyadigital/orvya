@@ -155,7 +155,8 @@ class AppleIdService
                 'client_secret' => $this->clientSecret($clientId),
                 'code' => $authorizationCode,
                 'grant_type' => 'authorization_code',
-            ]);
+                // O pedido do navegador leva o endereço de retorno, e a troca tem de repetir o mesmo; o do iPhone não tem nenhum.
+            ] + ($clientId === $this->webClientId() ? ['redirect_uri' => $this->webRedirectUri()] : []));
             $token = $r->successful() ? $r->json('refresh_token') : null;
             if (! is_string($token) || $token === '') {
                 Log::warning('Apple recusou a troca do código: '.($r->json('error') ?? $r->status()));

@@ -155,6 +155,7 @@ class AppleAuthTest extends TestCase
         $exchange = collect($this->appleCalls)->firstWhere('url', AppleIdService::TOKEN_URL);
         $this->assertSame('code-1', $exchange['code']);
         $this->assertSame('net.orvya.ios', $exchange['client_id']);
+        $this->assertArrayNotHasKey('redirect_uri', $exchange);
         // Client secret: JWT ES256 da equipe para o bundle do app.
         [$header, $payload] = array_map(static fn ($p) => json_decode(base64_decode(strtr($p, '-_', '+/')), true), explode('.', $exchange['client_secret']));
         $this->assertSame(['alg' => 'ES256', 'kid' => 'ABC123DEFG'], $header);
@@ -190,6 +191,7 @@ class AppleAuthTest extends TestCase
         $agent->post('/auth/apple/link', ['identityToken' => $web($webNonce($agent), $sub), 'authorizationCode' => 'code-web', 'password' => self::PASSWORD])->assertOk();
         $exchange = collect($this->appleCalls)->firstWhere('url', AppleIdService::TOKEN_URL);
         $this->assertSame('net.orvya.web', $exchange['client_id']);
+        $this->assertSame(app(AppleIdService::class)->webRedirectUri(), $exchange['redirect_uri']);
         $payload = json_decode(base64_decode(strtr(explode('.', $exchange['client_secret'])[1], '-_', '+/')), true);
         $this->assertSame('net.orvya.web', $payload['sub']);
         $this->assertSame('net.orvya.web|rt-code-web', Crypto::decrypt(User::admin()->find($user->id)->appleRefreshTokenEnc));
