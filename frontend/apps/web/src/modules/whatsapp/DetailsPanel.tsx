@@ -65,7 +65,7 @@ export function DetailsPanel({
                 Peça ao {ia} algo sobre esta conversa. Nada é enviado ao cliente.
               </p>
             </div>
-            {asks(c.name).map(([label, send]) => (
+            {ASKS.map(([label, send]) => (
               <button
                 key={label}
                 type="button"
@@ -87,17 +87,18 @@ export function DetailsPanel({
   );
 }
 
-const asks = (name: string): [label: string, send: string][] => [
+/** O pedido não repete o nome da conversa, que pode ser o do perfil: a página aberta já diz qual é. */
+const ASKS: [label: string, send: string][] = [
   [
     'Resumir a conversa',
-    `Resuma a conversa de WhatsApp com ${name}: o que foi pedido, o que já foi respondido e o que está pendente.`,
+    'Resuma esta conversa do WhatsApp: o que foi pedido, o que já foi respondido e o que está pendente.',
   ],
   [
     'Sugerir uma resposta',
-    `Sugira uma resposta para a última mensagem da conversa de WhatsApp com ${name}. Não envie.`,
+    'Sugira uma resposta para a última mensagem desta conversa do WhatsApp. Não envie.',
   ],
   [
     'Próximos passos',
-    `Quais são os próximos passos na conversa de WhatsApp com ${name}? Aponte prazos e tarefas que valem a pena criar.`,
+    'Quais são os próximos passos desta conversa do WhatsApp? Aponte prazos e tarefas que valem a pena criar.',
   ],
 ];

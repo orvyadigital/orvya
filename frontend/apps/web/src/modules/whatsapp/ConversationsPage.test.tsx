@@ -13,6 +13,10 @@ vi.mock('@/lib/auth', () => ({
   usePerms: () => ({ can: () => true, canCreateActivity: () => true, readOnly: false }),
 }));
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
+const assistant = vi.hoisted(() => ({ available: true, openCaptain: vi.fn() }));
+vi.mock('@/modules/captain/assistant/CaptainAssistant', () => ({
+  useOptionalCaptainAssistant: () => assistant,
+}));
 // As mensagens e a caixa têm os próprios testes.
 vi.mock('./Thread', () => ({ Thread: () => null }));
 // A janela da Meta não abre no teste.
@@ -136,6 +140,25 @@ it('os dados do contato começam abertos, fecham no X e voltam pelo nome', async
 
   fireEvent.click(name);
   expect(panel()).not.toBeNull();
+});
+
+it('os pedidos prontos ao Orvya IA falam desta conversa, sem o nome dela', async () => {
+  summary.ai = true;
+  try {
+    open('c1');
+    await screen.findByRole('button', { name: 'Maria da Silva' });
+    fireEvent.click(within(panel()!).getByRole('tab', { selected: false }));
+    for (const label of ['Resumir a conversa', 'Sugerir uma resposta', 'Próximos passos'])
+      fireEvent.click(within(panel()!).getByRole('button', { name: label }));
+    const sent = assistant.openCaptain.mock.calls.map(([request]) => request.send as string);
+    expect(sent).toHaveLength(3);
+    for (const text of sent) {
+      expect(text).toContain('esta conversa do WhatsApp');
+      expect(text).not.toContain('Maria da Silva');
+    }
+  } finally {
+    summary.ai = false;
+  }
 });
 
 it('sem resposta do servidor, a tela oferece buscar de novo em vez de dizer que não há nada', async () => {
