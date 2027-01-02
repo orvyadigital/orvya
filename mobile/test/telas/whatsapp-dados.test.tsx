@@ -91,6 +91,25 @@ describe('dados do contato', () => {
     expect(server.missing).toEqual([]);
   });
 
+  test('criar o contato de novo, depois de uma resposta perdida, repete o mesmo pedido', async () => {
+    await open(opened({ contact: null, name: 'Marina' }), {
+      'POST /contacts': lose,
+      'PATCH /whatsapp/conversations/:id': opened(),
+    });
+    await press('Criar contato');
+    await press('Criar');
+    expect(await screen.findByText(/Sem conexão com o servidor/)).toBeTruthy();
+    server.on({ 'POST /contacts': { id: 'c1' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Criar' })).toBeEnabled());
+    await press('Criar');
+    await waitFor(() =>
+      expect(server.sent('PATCH /whatsapp/conversations/w1')[0]?.body).toEqual({ contactId: 'c1' }),
+    );
+    const [first, second] = keysOf('POST /contacts');
+    expect(first).toMatch(/^chave-/);
+    expect(second).toBe(first);
+  });
+
   test('sem número que atende grupos, não oferece criar um', async () => {
     await open(opened(), {
       'GET /whatsapp/summary': summary({ groups: false, connections: [connection({ groups: false })] }),

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet } from 'react-native';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/Field';
@@ -332,15 +333,24 @@ function CreateContactSheet({
   const [name, setName] = useState(profileName ?? '');
   const [isClient, setIsClient] = useState(false);
   const [error, setError] = useState<string>();
+  const intent = useRef({ payload: '', key: '' });
   const create = useMutation({
-    mutationFn: () =>
-      api.post<{ id: string }>('/contacts', {
+    mutationFn: () => {
+      const body = {
         kind: 'PERSON',
         name: name.trim(),
         isClient,
         phones: phone ? [{ type: 'WHATSAPP', number: phone }] : [],
-      }),
+      };
+      // Repetido com a mesma chave depois de uma resposta perdida, o pedido traz o contato já criado, e não outro.
+      const payload = JSON.stringify(body);
+      if (intent.current.payload !== payload) intent.current = { payload, key: randomUUID() };
+      return api.post<{ id: string }>('/contacts', body, {
+        headers: { 'Idempotency-Key': intent.current.key },
+      });
+    },
     onSuccess: ({ id }) => {
+      intent.current = { payload: '', key: '' };
       void client.invalidateQueries({ queryKey: ['contacts'] });
       toast.success('Contato criado.');
       onClose();
