@@ -307,6 +307,20 @@ class ResultImports
         return $matter->id;
     }
 
+    /**
+     * Dos processos já importados, os que continuam no escritório. O resultado cujo processo foi excluído volta a poder ser
+     * importado, sozinho ou em lote.
+     *
+     * @param  list<mixed>  $ids  `importedMatterId` dos resultados
+     * @return array<string, string>
+     */
+    public static function keptMatters(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter($ids, Js::truthy(...))));
+
+        return $ids === [] ? [] : Matter::query()->whereRaw('id = ANY(?::text[])', [Db::arrayParam($ids)])->whereNull('deletedAt')->pluck('id', 'id')->all();
+    }
+
     public function enqueueImportBatch(string $id, array $b): array
     {
         $mon = LawsuitMonitor::query()->where('id', $id)->first();
@@ -321,8 +335,9 @@ class ResultImports
         }
         $results = CourtLink::monitorResults($mon->result);
         $exclude = array_flip($b['exclude']);
+        $kept = self::keptMatters(array_column($results, 'importedMatterId'));
         $source = $b['all'] ? array_keys($results) : array_values(array_unique($b['resultIndexes']));
-        $indexes = array_values(array_filter($source, static fn ($index) => isset($results[$index]) && ! Js::truthy($results[$index]['importedMatterId'] ?? null) && ! isset($exclude[$index])));
+        $indexes = array_values(array_filter($source, static fn ($index) => isset($results[$index]) && ! isset($kept[$results[$index]['importedMatterId'] ?? '']) && ! isset($exclude[$index])));
         if ($indexes === []) {
             throw Errors::rule('MONITOR_NOTHING_TO_IMPORT', 'Os processos selecionados já foram importados.');
         }

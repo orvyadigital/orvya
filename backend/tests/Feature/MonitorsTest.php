@@ -305,6 +305,28 @@ class MonitorsTest extends TestCase
         $this->assertSame(0, $client->get("/lawsuit-monitors/$id")->json('importableCount'));
     }
 
+    public function test_processo_excluido_volta_a_entrar_na_importacao_em_lote(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $cnjs = [self::number(), self::number()];
+        $id = $this->seedFound($tenant->id, $user->id, array_map(fn ($n) => $this->lawsuit($n, ['provenance' => ['source' => 'ODJUD', 'complete' => true], 'movements' => [self::HISTORY]]), $cnjs));
+        foreach ([0, 1] as $i) {
+            $this->assertSame(200, $client->post("/lawsuit-monitors/$id/import", ['resultIndex' => $i])->status());
+        }
+        $this->assertSame('MONITOR_NOTHING_TO_IMPORT', $client->post("/lawsuit-monitors/$id/import-batch", ['all' => true])->json('error.code'));
+
+        Matter::admin()->where('tenantId', $tenant->id)->where('cnjNumber', $cnjs[1])->update(['deletedAt' => Carbon::now()]);
+        $view = $client->get("/lawsuit-monitors/$id");
+        $this->assertSame([1, null], [$view->json('importableCount'), $view->json('result.1.importedMatterId')]);
+        $this->assertSame(1, $client->get('/lawsuit-monitors?mode=BATCH')->json('items.0.importableCount'));
+        $queued = $client->post("/lawsuit-monitors/$id/import-batch", ['all' => true]);
+        $this->assertSame([202, 1], [$queued->status(), $queued->json('total')], $queued->getContent());
+        $done = $this->jobs()->runNow('monitors.import', $this->jobs()->find($queued->json('jobId'))['data']);
+        $this->assertSame([1, 0], [$done['done'], $done['failed']]);
+        $this->assertSame(1, Matter::admin()->where('tenantId', $tenant->id)->where('cnjNumber', $cnjs[1])->whereNull('deletedAt')->count());
+        $this->assertSame(0, $client->get("/lawsuit-monitors/$id")->json('importableCount'));
+    }
+
     public function test_falha_da_busca_gera_alerta(): void
     {
         ['client' => $client, 'tenant' => $tenant] = $this->createTenantWithOwner();
@@ -346,7 +368,8 @@ class MonitorsTest extends TestCase
         $other = $this->createTenantWithOwner();
         $this->seedFound($other['tenant']->id, $other['user']->id, [$this->lawsuit(self::number())]);
         $at = Carbon::parse('2026-12-01T12:00:00Z');
-        $this->seedFound($tenant->id, $user->id, [$this->lawsuit(self::number(), ['importedMatterId' => 'importado']), $this->lawsuit(self::number())], ['status' => 'ACTIVE', 'createdAt' => $at->copy()->subHour(), 'finishedAt' => $at]);
+        $matterId = Matter::admin()->create(['tenantId' => $tenant->id, 'type' => 'LAWSUIT', 'title' => 'Autor x Réu', 'responsibleId' => $user->id, 'createdById' => $user->id])->id;
+        $this->seedFound($tenant->id, $user->id, [$this->lawsuit(self::number(), ['importedMatterId' => $matterId]), $this->lawsuit(self::number())], ['status' => 'ACTIVE', 'createdAt' => $at->copy()->subHour(), 'finishedAt' => $at]);
         $this->seedFound($tenant->id, $user->id, [], ['status' => 'RUNNING', 'pausedAt' => $at, 'autoImportPending' => true, 'createdAt' => $at]);
 
         $this->assertSame([

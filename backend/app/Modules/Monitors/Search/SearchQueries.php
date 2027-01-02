@@ -186,14 +186,11 @@ class SearchQueries
      */
     private static function counts(array $results, bool $autoImport): array
     {
-        $imported = count(array_filter($results, static fn ($item) => Js::truthy($item['importedMatterId'] ?? null)));
-
         return [
             'resultCount' => count($results),
-            'importedCount' => $imported,
+            'importedCount' => count(array_filter($results, static fn ($item) => Js::truthy($item['importedMatterId'] ?? null))),
             'importFailedCount' => count(array_filter($results, static fn ($item) => Js::truthy($item['importError'] ?? null))),
             'importWaitingCount' => $autoImport ? count(array_filter($results, AutoImport::awaitsImport(...))) : 0,
-            'importableCount' => count($results) - $imported,
         ];
     }
 
@@ -247,8 +244,9 @@ class SearchQueries
             // Decodificado uma vez só, o resultado sai da linha; na lista, ficam apenas os contadores.
             $row->offsetUnset('result');
 
-            return ['row' => $row, 'counts' => self::counts($results, $row->autoImport), 'results' => $includeResults ? $results : []];
+            return ['row' => $row, 'counts' => self::counts($results, $row->autoImport), 'imported' => array_column($results, 'importedMatterId'), 'results' => $includeResults ? $results : []];
         }, $page['items']);
+        $kept = ResultImports::keptMatters(array_merge(...array_column($parsed, 'imported')));
         $courtIds = array_values(array_unique(array_filter(array_map(static fn ($r) => $r->courtId, $page['items']))));
         $courtBy = $courtIds !== [] ? Court::admin()->whereIn('id', $courtIds)->get(['id', 'code', 'name'])->keyBy('id') : collect();
         $matterIds = [];
@@ -271,8 +269,8 @@ class SearchQueries
         $resultPage = in_array($q['resultLimit'] ?? 0, self::RESULT_PAGE_SIZES, true) ? $q['resultLimit'] : self::RESULT_PAGE;
         $member = Ctx::member();
 
-        return [...$page, 'items' => array_map(function ($entry) use ($courtBy, $matterBy, $includeResults, $resultOffset, $resultPage, $member) {
-            ['row' => $row, 'counts' => $counts, 'results' => $results] = $entry;
+        return [...$page, 'items' => array_map(function ($entry) use ($courtBy, $matterBy, $kept, $includeResults, $resultOffset, $resultPage, $member) {
+            ['row' => $row, 'counts' => $counts, 'imported' => $imported, 'results' => $results] = $entry;
             $fields = $row->toArray();
             unset($fields['providerSearchId'], $fields['parameters'], $fields['withoutParties']);
             $court = Js::truthy($row->courtId) ? ($courtBy[$row->courtId] ?? null) : null;
@@ -291,6 +289,7 @@ class SearchQueries
                 'matterId' => $hasMatter ? $row->matterId : null,
                 'matterTitle' => $hasMatter ? $matterBy[$row->matterId] : null,
                 ...$counts,
+                'importableCount' => $counts['resultCount'] - count(array_filter($imported, static fn ($mid) => isset($kept[$mid ?? '']))),
                 'resultNextCursor' => $includeResults ? Pagination::toPage(array_slice($results, $resultOffset, $resultPage + 1), $resultOffset, $resultPage, count($results))['nextCursor'] : null,
                 ...($includeResults ? ['withoutParties' => array_map(Validators::formatCnj(...), $row->withoutParties)] : []),
                 'result' => $includeResults ? array_map(static function ($item, $index) use ($resultOffset, $matterBy) {
