@@ -7,7 +7,7 @@ import { SHELL_SIZES, ShellMenu, useMenuOpen } from './ShellFrame';
 
 /*
  * Menu lateral do app dos escritórios na moldura do Console admin (01/01/2027, pedido do dono; peças em ShellFrame.tsx):
- * - a partir de 768 px, fixo, de 220 px (01/01/2027, pedido do dono), no cinza do fundo. O botão do cabeçalho, ou Ctrl+B, recolhe aos ícones, e a
+ * - a partir de 768 px, fixo, de 208 px (02/01/2027, pedido do dono), no cinza do fundo. O botão do cabeçalho, ou Ctrl+B, recolhe aos ícones, e a
  *   escolha fica no navegador; sem escolha, abre recolhido abaixo de 1024 px;
  * - abaixo de 768 px, numa gaveta à esquerda.
  */
@@ -35,7 +35,7 @@ export function ShellProvider({
       style={
         {
           ...SHELL_SIZES,
-          '--sidebar-width': '220px',
+          '--sidebar-width': '208px',
           // Barra do topo baixa (02/01/2027, pedido do dono): 48 px no celular; no computador, a altura dos botões (app-rhea.css).
           '--shell-header-h': '3rem',
           '--shell-notice-h': noticeHeight,

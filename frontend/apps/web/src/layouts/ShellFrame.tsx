@@ -23,7 +23,7 @@ import { useShellSignOut } from './ShellUser';
  * styles/rhea.css, e as cores de cada um, em superadmin-rhea.css e app-rhea.css.
  */
 
-/** Menu de 256 px (no app, 220 px), 48 px recolhido, e a barra do topo de 64 px. */
+/** Menu de 256 px (no app, 208 px), 48 px recolhido, e a barra do topo de 64 px. */
 export const SHELL_SIZES = {
   '--sidebar-width': '16rem',
   '--sidebar-width-icon': '3rem',

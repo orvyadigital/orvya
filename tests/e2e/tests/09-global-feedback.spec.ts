@@ -84,7 +84,7 @@ test('workspace: toast no canto inferior direito do preset e Concluídas sem cai
   await page.route('**/api/v1/activities/*/complete', (route) => route.fulfill({ json: {} }));
   await page.goto(`/app/workspace?list=${taskListId}`);
   // Largura do menu do app (a do console é a da Sidebar do shadcn, 256 px).
-  await expect(page.locator('#main-navigation')).toHaveCSS('width', '220px');
+  await expect(page.locator('#main-navigation')).toHaveCSS('width', '208px');
   await expect(page.locator('body')).toHaveCSS('font-weight', '300');
   expect(await page.evaluate(() => [...document.querySelectorAll('body *')].filter((element) => element.getClientRects().length && !['400', '600'].includes(getComputedStyle(element).fontWeight)).map((element) => `${element.tagName.toLowerCase()}:${getComputedStyle(element).fontWeight}`))).toEqual([]);
   const done = page.getByRole('button', { name: /^Concluídas/ }).first();

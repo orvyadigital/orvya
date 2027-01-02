@@ -118,7 +118,7 @@ for (const width of [390, 768, 1366]) {
       const expand = header.getByRole('button', { name: 'Expandir menu', exact: true });
       // Sem escolha guardada, abre recolhido abaixo de 1024 px.
       if (width < 1024) await expand.click();
-      await expect.poll(navWidth).toBe(220);
+      await expect.poll(navWidth).toBe(208);
       await expect(first).toHaveCSS('height', '32px');
       await expect(nav.getByRole('link', { name: 'Contatos', exact: true })).toHaveAttribute('aria-current', 'page');
       await page.screenshot({ path: info.outputPath(`escritorio-${width}.png`) });
@@ -133,7 +133,7 @@ for (const width of [390, 768, 1366]) {
       await page.reload();
       await expect.poll(navWidth).toBeLessThan(80);
       await expand.click();
-      await expect.poll(navWidth).toBe(220);
+      await expect.poll(navWidth).toBe(208);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     expect(errors).toEqual([]);
