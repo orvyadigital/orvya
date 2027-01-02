@@ -1,11 +1,16 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Avatar } from '@/components/Avatar';
+import { OptionSheet } from '@/components/Select';
 import { api } from '@/lib/api';
-import { confirm } from '@/lib/dialogs';
+import { ask, confirm } from '@/lib/dialogs';
+import { plural } from '@/lib/format';
 import type { RowAction } from '../ActionRow';
 import { useAction } from '../useAction';
-import { seatError, type OfficeMember } from './members';
+import { membersQuery, seatError, transferReport, type OfficeMember, type TransferResult } from './members';
 
 /** Reativar e reenviar um convite cancelado ocupam uma vaga, e podem ser recusados por falta dela. */
-const takingSeat = <T>(request: Promise<T>) =>
+const takingSeat = <T,>(request: Promise<T>) =>
   request.catch((error: unknown) => {
     throw seatError(error);
   });
@@ -13,9 +18,14 @@ const takingSeat = <T>(request: Promise<T>) =>
 /**
  * O que dá para fazer com um usuário, conforme a situação dele, com as perguntas e os textos do web. `onRemoved` roda
  * depois da exclusão. As ações da própria pessoa ficam só em "Editar": o acesso dela quem encerra é outro administrador.
+ * `sheet` vai no fim da tela.
  */
 export function useMemberActions() {
   const { busy, run } = useAction();
+  const { data: people = [] } = useQuery(membersQuery);
+  /** Quem será desativado assim que a pessoa escolher, na folha, quem recebe as atividades dele. */
+  const [leaving, setLeaving] = useState<OfficeMember | null>(null);
+  const [choosing, setChoosing] = useState(false);
 
   const resend = (member: OfficeMember) =>
     run(
@@ -31,22 +41,44 @@ export function useMemberActions() {
       ['office', 'lookups'],
     );
 
-  const deactivate = async (member: OfficeMember) => {
-    const confirmed = await confirm({
-      title: 'Desativar usuário',
-      message: `${member.name} perderá o acesso ao escritório imediatamente e suas sessões serão encerradas. Os registros dele serão mantidos.`,
-      confirmLabel: 'Desativar',
-      destructive: true,
-    });
-    if (!confirmed) return false;
-    return run(
+  /** Com `to`, as atividades em aberto passam a essa pessoa. */
+  const leave = (member: OfficeMember, to?: OfficeMember) =>
+    run(
       {
         loading: 'Desativando acesso…',
         done: 'Acesso desativado. As sessões do usuário foram encerradas.',
+        detail: (result: TransferResult) => to && transferReport(result, member.name, to.name),
       },
-      () => api.patch(`/office/members/${member.id}`, { status: 'INACTIVE' }),
-      ['office', 'lookups'],
+      () =>
+        api.patch<TransferResult>(`/office/members/${member.id}`, {
+          status: 'INACTIVE',
+          ...(to && { transferTo: to.userId }),
+        }),
+      to ? ['office', 'lookups', 'activities'] : ['office', 'lookups'],
     );
+
+  const deactivate = async (member: OfficeMember) => {
+    const title = 'Desativar usuário';
+    const message = `${member.name} perderá o acesso ao escritório imediatamente e suas sessões serão encerradas. Os registros dele serão mantidos.`;
+    const open = member.openActivities ?? 0;
+    if (!open) {
+      if (await confirm({ title, message, confirmLabel: 'Desativar', destructive: true }))
+        await leave(member);
+      return;
+    }
+    const answer = await ask({
+      title,
+      message: `${message}\n\n${plural(open, 'atividade em aberto depende', 'atividades em aberto dependem')} de ${member.name}. Sem passar a outra pessoa, nada muda de responsável. Quem for escolhido entra nas equipes que ficariam sem ninguém ativo.`,
+      answers: [
+        { value: 'pass', label: 'Passar e desativar' },
+        { value: 'keep', label: 'Desativar sem passar', destructive: true },
+      ],
+    });
+    if (answer === 'keep') await leave(member);
+    if (answer === 'pass') {
+      setLeaving(member);
+      setChoosing(true);
+    }
   };
 
   /** No servidor, cancelar o convite é desativar quem ainda não aceitou. */
@@ -122,5 +154,25 @@ export function useMemberActions() {
     return actions.filter((action) => action !== false);
   };
 
-  return { busy, actionsOf };
+  const sheet = (
+    <OptionSheet
+      open={choosing}
+      onClose={() => setChoosing(false)}
+      title="Quem recebe as atividades?"
+      value={null}
+      options={people
+        .filter((person) => person.status === 'ACTIVE' && person.id !== leaving?.id)
+        .map((person) => ({
+          value: person.id,
+          label: person.isMe ? `${person.name} (você)` : person.name,
+          leading: <Avatar name={person.name} me={person.isMe} size={32} />,
+        }))}
+      onSelect={(id) => {
+        const to = people.find((person) => person.id === id);
+        if (leaving && to) void leave(leaving, to);
+      }}
+    />
+  );
+
+  return { busy, actionsOf, sheet };
 }

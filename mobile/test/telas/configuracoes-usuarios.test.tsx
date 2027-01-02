@@ -173,6 +173,73 @@ describe('ações', () => {
     expect(server.sent('GET /office/usage')).toHaveLength(2);
   });
 
+  test('com atividades em aberto, diz quantas são e as passa a quem for escolhido', async () => {
+    const alert = answerAlert('Passar e desativar');
+    await open(LIST, {
+      'GET /office/members': [CARLA, HELENA, PAULO, { ...RAFAEL, openActivities: 12 }],
+      'PATCH /office/members/m-rafael': {
+        ...RAFAEL,
+        status: 'INACTIVE',
+        transferredActivities: 9,
+        keptActivities: 2,
+        joinedTeams: [{ id: 'e-prazos', name: 'Prazos', openActivities: 1 }],
+        keptTeams: [],
+      },
+    });
+    await screen.findByText('Rafael Prado');
+    await act('Rafael', 'Desativar');
+    expect(alert.mock.calls[0][1]).toContain('12 atividades em aberto dependem de Rafael Prado.');
+    // Só recebe quem está ativo, e nunca quem sai.
+    const receiver = await screen.findByRole('button', { name: 'Carla Mendes (você)' });
+    for (const absent of ['Helena Duarte', 'Paulo Reis', 'Rafael Prado'])
+      expect(screen.queryByRole('button', { name: absent })).toBeNull();
+    expect(server.sent('PATCH /office/members/m-rafael')).toEqual([]);
+    await fireEvent.press(receiver);
+    expect(
+      await screen.findByText(
+        '9 atividades passaram para Carla Mendes. Carla Mendes entrou na equipe Prazos, que ficaria sem ninguém ativo. 2 atividades continuam com Rafael Prado: Carla Mendes não vê os processos restritos delas.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Acesso desativado. As sessões do usuário foram encerradas.')).toBeTruthy();
+    expect(server.sent('PATCH /office/members/m-rafael').map(({ body }) => body)).toEqual([
+      { status: 'INACTIVE', transferTo: 'u-carla' },
+    ]);
+  });
+
+  test('sem passar, as atividades continuam com quem saiu', async () => {
+    const alert = answerAlert('Desativar sem passar');
+    await open('/configuracoes/usuarios/m-rafael', {
+      'GET /office/members': [CARLA, { ...RAFAEL, openActivities: 1 }],
+      'PATCH /office/members/m-rafael': { ...RAFAEL, status: 'INACTIVE' },
+    });
+    await press('Desativar');
+    expect(alert.mock.calls[0][1]).toContain('1 atividade em aberto depende de Rafael Prado.');
+    expect(
+      await screen.findByText('Acesso desativado. As sessões do usuário foram encerradas.'),
+    ).toBeTruthy();
+    expect(server.sent('PATCH /office/members/m-rafael')[0].body).toEqual({ status: 'INACTIVE' });
+  });
+
+  test('a tela do usuário também passa as atividades, e diz quando nada passou', async () => {
+    answerAlert('Passar e desativar');
+    await open('/configuracoes/usuarios/m-rafael', {
+      'GET /office/members': [CARLA, { ...RAFAEL, openActivities: 3 }],
+      'PATCH /office/members/m-rafael': {
+        transferredActivities: 0,
+        keptActivities: 0,
+        joinedTeams: [],
+        keptTeams: [{ id: 'e-sigilo', name: 'Sigilosos' }],
+      },
+    });
+    await press('Desativar');
+    await press('Carla Mendes (você)');
+    expect(
+      await screen.findByText(
+        'Nenhuma atividade passou para Carla Mendes. A equipe Sigilosos continua sem ninguém ativo: ao entrar, Carla Mendes veria os processos restritos dela.',
+      ),
+    ).toBeTruthy();
+  });
+
   test('desistir da pergunta não muda nada', async () => {
     answerAlert('Cancelar');
     await open();

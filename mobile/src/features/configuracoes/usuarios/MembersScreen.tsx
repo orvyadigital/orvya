@@ -43,7 +43,7 @@ function Members() {
   const seats = useQuery(seatsQuery);
   useRefetchOnFocus(members);
   useRefetchOnFocus(seats);
-  const { actionsOf } = useMemberActions();
+  const { actionsOf, sheet } = useMemberActions();
   const [term, setTerm] = useState('');
   const [activeOnly, setActiveOnly] = useState(false);
   const found = useLocalSearch(members.data ?? NONE, term, searchText);
@@ -121,6 +121,7 @@ function Members() {
           }
         </QueryView>
       </ScrollScreen>
+      {sheet}
     </>
   );
 }

@@ -2,9 +2,11 @@ import { useRef, useState } from 'react';
 import { useToast } from '@/components/Toast';
 import { useRefreshAreas, type Area } from '@/lib/refresh';
 
-interface ActionTexts {
+interface ActionTexts<T> {
   loading: string;
   done: string;
+  /** O que a resposta acrescenta ao resultado. Com `warning`, algo ficou por fazer. */
+  detail?: (response: T) => { text: string; warning: boolean } | undefined;
 }
 
 /**
@@ -19,9 +21,9 @@ export function useAction() {
   const notice = useRef<number>(undefined);
   const [busy, setBusy] = useState(false);
 
-  const run = async (
-    texts: ActionTexts,
-    request: () => Promise<unknown>,
+  const run = async <T>(
+    texts: ActionTexts<T>,
+    request: () => Promise<T>,
     areas: Area[],
   ): Promise<boolean> => {
     if (running.current) return false;
@@ -30,8 +32,9 @@ export function useAction() {
     const id = toast.loading(texts.loading, { id: notice.current });
     notice.current = id;
     try {
-      await request();
-      toast.success(texts.done, { id });
+      const response = await request();
+      const detail = texts.detail?.(response);
+      (detail?.warning ? toast.warning : toast.success)(texts.done, { id, description: detail?.text });
       void refresh(...areas);
       return true;
     } catch (error) {

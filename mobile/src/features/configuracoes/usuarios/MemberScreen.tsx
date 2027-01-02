@@ -30,7 +30,7 @@ function MemberDetails() {
   const perms = usePerms();
   const member = useQuery({ ...membersQuery, select: byId<OfficeMember>(id) });
   useRefetchOnFocus(member);
-  const { busy, actionsOf } = useMemberActions();
+  const { busy, actionsOf, sheet } = useMemberActions();
   return (
     <>
       <Stack.Screen
@@ -78,6 +78,7 @@ function MemberDetails() {
           }}
         </QueryView>
       </ScrollScreen>
+      {sheet}
     </>
   );
 }

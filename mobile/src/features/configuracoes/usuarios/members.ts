@@ -4,7 +4,7 @@ import { ACCESS_PROFILES, type AccessProfile } from '@orvya/shared';
 import type { BadgeTone } from '@/components/Badge';
 import { api } from '@/lib/api';
 import { ApiError } from '@/lib/errors';
-import { date } from '@/lib/format';
+import { date, plural } from '@/lib/format';
 
 /** Usuário do escritório (GET /office/members). `id` é o vínculo com o escritório; `userId`, a pessoa. */
 export interface OfficeMember {
@@ -22,6 +22,8 @@ export interface OfficeMember {
   /** Desativado sem nunca ter aceitado: só volta a valer com um novo convite. */
   inviteCancelled: boolean;
   isMe: boolean;
+  /** Atividades em aberto que dependem da pessoa: as dela e as de equipe em que mais ninguém está ativo. */
+  openActivities?: number;
 }
 
 /** Vagas de usuário do escritório: contam os ativos e os convidados. */
@@ -75,6 +77,43 @@ export function seatError(error: unknown): unknown {
   if (!(error instanceof ApiError) || error.code !== 'PLAN_LIMIT_REACHED') return error;
   const { used = 0, max = 0 } = (error.details ?? {}) as Partial<Seats>;
   return new ApiError(error.status, 'NO_SEATS', noSeatsText({ used, max }));
+}
+
+/** O que a desativação devolve quando as atividades em aberto passam a outra pessoa. */
+export interface TransferResult {
+  transferredActivities?: number;
+  /** De processo restrito que quem recebe não vê: continuam com quem saiu. */
+  keptActivities?: number;
+  /** Equipes que ficariam sem ninguém ativo: quem recebe entrou nelas. */
+  joinedTeams?: { name: string }[];
+  /** Equipes sem ninguém ativo em que quem recebe não entrou, porque veria os processos restritos delas. */
+  keptTeams?: { name: string }[];
+}
+
+const namesOf = (teams: { name: string }[]) => {
+  const names = teams.map((team) => team.name);
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)}` : names[0];
+};
+
+/** O que passou de `from` para `to` e o que ficou para trás, com os textos do web. */
+export function transferReport(result: TransferResult, from: string, to: string) {
+  const { transferredActivities: moved = 0, keptActivities: kept = 0 } = result;
+  const { joinedTeams: joined = [], keptTeams: alone = [] } = result;
+  const received = [
+    moved > 0 && `${plural(moved, 'atividade passou', 'atividades passaram')} para ${to}.`,
+    joined.length > 0 &&
+      `${to} entrou ${joined.length === 1 ? 'na equipe' : 'nas equipes'} ${namesOf(joined)}, que ${joined.length === 1 ? 'ficaria' : 'ficariam'} sem ninguém ativo.`,
+  ].filter(Boolean);
+  const left = [
+    kept > 0 &&
+      `${plural(kept, 'atividade continua', 'atividades continuam')} com ${from}: ${to} não vê ${kept === 1 ? 'o processo restrito dela' : 'os processos restritos delas'}.`,
+    alone.length > 0 &&
+      `${alone.length === 1 ? `A equipe ${namesOf(alone)} continua` : `As equipes ${namesOf(alone)} continuam`} sem ninguém ativo: ao entrar, ${to} veria os processos restritos ${alone.length === 1 ? 'dela' : 'delas'}.`,
+  ].filter(Boolean);
+  return {
+    text: [...(received.length ? received : [`Nenhuma atividade passou para ${to}.`]), ...left].join(' '),
+    warning: left.length > 0,
+  };
 }
 
 // ---------------------------------------------------------------- formulário
