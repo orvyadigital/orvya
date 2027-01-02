@@ -3,11 +3,11 @@ import { cn } from '@orvya/ui/lib/utils';
 import type { MatterType } from './types';
 
 /**
- * O que fica ao lado do número, na lista e na ficha, e não é botão (tribunal e monitoramento): a caixa redonda e o ícone dos
- * demais botões (`CircleIconButton`), sem aumentar a linha do texto.
+ * O que fica ao lado do número, na lista e na ficha, e não é botão (tribunal e monitoramento): a caixa redonda, o fundo
+ * da página e o ícone dos demais botões (`CircleIconButton`), sem aumentar a linha do texto.
  */
 export const iconCircleClass =
-  'icon-circle -my-1.5 inline-flex size-(--control-h-md) shrink-0 items-center justify-center rounded-full text-foreground hover:bg-secondary [&_:is(svg,[data-symbol])]:size-5!';
+  'icon-circle -my-1.5 inline-flex size-(--control-h-md) shrink-0 items-center justify-center rounded-full border border-transparent bg-background bg-clip-padding text-foreground hover:bg-secondary [&_:is(svg,[data-symbol])]:size-5!';
 
 /**
  * Ícone do monitoramento automático do processo (vínculo com o tribunal), com um desenho por situação: ativo em verde

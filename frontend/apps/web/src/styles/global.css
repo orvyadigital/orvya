@@ -1420,6 +1420,11 @@ html:has(
   .app-icon[data-symbol^='wifi'] > svg {
     scale: 0.96;
   }
+  /* Com menos sinal, o desenho fica só na parte de baixo da caixa. */
+  .app-icon[data-symbol='wifi-2'] > svg {
+    scale: 1.25;
+    translate: 0 -18%;
+  }
   .app-icon:is([data-symbol='edit'], [data-symbol='pen-to-square']) > svg {
     scale: 0.96;
     translate: 0 4%;
