@@ -450,10 +450,26 @@ class PublicationsService
                 if ($ids !== []) {
                     $w->orWhereIn('id', $ids);
                 }
-            })->get(['id', 'recordNumber', 'title', 'cnjNumber', 'responsibleId'])
+            })->get(['id', 'recordNumber', 'title', 'cnjNumber', 'responsibleId', 'judicialSecrecy'])
             : collect();
         $byId = $matters->keyBy('id');
         $byCnj = $matters->filter(static fn (Matter $m) => Js::truthy($m->cnjNumber))->keyBy('cnjNumber');
+        // Processo que foi para a lixeira não segura a publicação: sugere o que está em uso com o mesmo número.
+        $gone = array_values(array_diff($ids, $byId->keys()->all()));
+        $trashed = $gone !== []
+            ? Matter::query()->whereIn('id', $gone)->whereNotNull('deletedAt')->get(['id', 'judicialSecrecy', 'visibility', 'createdById', 'responsibleId', 'responsibleTeamId', 'teamId'])
+                ->filter(static fn (Matter $m) => Permissions::canViewMatter(Ctx::member(), $m))->keyBy('id')
+            : collect();
+        $suggested = static function (Publication $r) use ($byCnj, $trashed): ?Matter {
+            $inUse = Js::truthy($r->cnjNumber) ? $byCnj->get($r->cnjNumber) : null;
+            if (! $inUse || ! Js::truthy($r->matterId)) {
+                return $inUse;
+            }
+            $old = $trashed->get($r->matterId);
+
+            // O que estava em segredo de justiça não vai para um processo comum.
+            return $old && (! $old->judicialSecrecy || $inUse->judicialSecrecy) ? $inUse : null;
+        };
         $treatedIds = $unique('treatedById');
         $userBy = $treatedIds !== [] ? User::admin()->whereIn('id', $treatedIds)->pluck('name', 'id')->all() : [];
         $actBy = $rows !== []
@@ -466,7 +482,7 @@ class PublicationsService
             'matterId' => Js::truthy($r->matterId) && $byId->has($r->matterId) ? $r->matterId : null,
             'cnjFormatted' => Js::truthy($r->cnjNumber) ? Validators::formatCnj($r->cnjNumber) : null,
             'matter' => $label(Js::truthy($r->matterId) ? $byId->get($r->matterId) : null),
-            'matterSuggestion' => ! Js::truthy($r->matterId) && Js::truthy($r->cnjNumber) ? $label($byCnj->get($r->cnjNumber)) : null,
+            'matterSuggestion' => $label($suggested($r)),
             'treatedByName' => Js::truthy($r->treatedById) ? ($userBy[$r->treatedById] ?? null) : null,
             'activitiesCount' => (int) ($actBy[$r->id] ?? 0),
         ]), $rows);

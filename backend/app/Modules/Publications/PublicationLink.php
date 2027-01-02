@@ -11,11 +11,48 @@ final class PublicationLink
      * Vincula as publicações não excluídas sem processo ao processo do escritório com o mesmo número CNJ (só quando há
      * exatamente um, não excluído) e põe cada publicação vinculada nos andamentos do processo dela. Roda na captura, na
      * importação e ao salvar processo com número novo, para alcançar também processos cadastrados depois da publicação.
-     * A regra vive na função do banco `publication_link_matters`, a mesma que a captura do DJEN (serviço Node) chama.
+     * A regra vive na função do banco `publication_link_matters`, a mesma que a captura do DJEN (serviço Node) chama;
+     * as que estavam num processo da lixeira são levadas antes, aqui.
      */
     public static function linkPublicationsToMatters(string $tenantId): int
     {
-        return (int) Db::admin()->selectOne('SELECT publication_link_matters(?) AS n', [$tenantId])->n;
+        return Db::adminTx(static function () use ($tenantId): int {
+            $taken = self::takeFromTrash($tenantId);
+
+            return $taken + (int) Db::admin()->selectOne('SELECT publication_link_matters(?) AS n', [$tenantId])->n;
+        });
+    }
+
+    /**
+     * Processo excluído e cadastrado de novo: as publicações do que está na lixeira, também as concluídas, passam para o
+     * que está em uso com o número delas (só quando há exatamente um). As de processo em segredo de justiça só passam
+     * para outro em segredo. Os andamentos acompanham em `publication_sync_movements`, que a função do vínculo chama.
+     */
+    private static function takeFromTrash(string $tenantId): int
+    {
+        return (int) Db::admin()->selectOne(<<<'SQL'
+            WITH taken AS (
+              UPDATE "Publication" p SET "matterId" = m.id
+                FROM "Matter" gone, (
+                  SELECT "cnjNumber", min(id) AS id, bool_and("judicialSecrecy") AS secret FROM "Matter"
+                   WHERE "tenantId" = ? AND "deletedAt" IS NULL AND "cnjNumber" IN (
+                     SELECT pb."cnjNumber" FROM "Publication" pb JOIN "Matter" d ON d.id = pb."matterId" AND d."tenantId" = pb."tenantId"
+                      WHERE pb."tenantId" = ? AND pb.status <> 'EXCLUDED' AND d."deletedAt" IS NOT NULL
+                   )
+                   GROUP BY "cnjNumber" HAVING count(*) = 1
+                ) m
+               WHERE p."tenantId" = ? AND p.status <> 'EXCLUDED' AND p."cnjNumber" = m."cnjNumber"
+                 AND gone.id = p."matterId" AND gone."tenantId" = p."tenantId" AND gone."deletedAt" IS NOT NULL
+                 AND (NOT gone."judicialSecrecy" OR m.secret)
+              RETURNING p."matterId", p."publishedAt"
+            ), bump AS (
+              UPDATE "Matter" m SET "lastMovementAt" = l.at
+                FROM (SELECT "matterId", max("publishedAt") AS at FROM taken GROUP BY "matterId") l
+               WHERE m.id = l."matterId" AND m."tenantId" = ? AND (m."lastMovementAt" IS NULL OR m."lastMovementAt" < l.at)
+              RETURNING 1
+            )
+            SELECT count(*) AS n FROM taken
+            SQL, [$tenantId, $tenantId, $tenantId, $tenantId])->n;
     }
 
     /** O andamento de uma publicação: criado no processo dela, ou levado junto quando ela troca de processo. */

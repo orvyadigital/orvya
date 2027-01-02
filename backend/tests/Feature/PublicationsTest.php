@@ -434,6 +434,74 @@ class PublicationsTest extends TestCase
         $this->assertNull($linkedTo($late));
     }
 
+    /** Excluído e cadastrado de novo com o mesmo número: o processo novo fica com as publicações que já tinham chegado. */
+    public function test_processo_cadastrado_de_novo_recebe_as_publicacoes_do_que_esta_na_lixeira(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $contact = Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => 'Cliente '.self::uid(), 'isClient' => true, 'createdById' => $user->id]);
+        $role = StakeholderRole::admin()->create(['tenantId' => $tenant->id, 'name' => 'Autor '.self::uid()]);
+        $number = self::cnj();
+        $publishedAt = Carbon::parse('2026-12-10T15:00:00Z');
+        $publication = static fn (string $status) => Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => 'Intimação', 'publishedAt' => $publishedAt, 'status' => $status, 'cnjNumber' => $number]);
+        $old = $this->makeMatter($tenant->id, $user->id, $number);
+        $received = $publication('RECEIVED');
+        $completed = $publication('ASSIGNED');
+        $this->assertSame(2, PublicationLink::linkPublicationsToMatters($tenant->id));
+        $c->del("/matters/{$old->id}")->assertStatus(204);
+
+        $new = $c->post('/matters', [
+            'type' => 'LAWSUIT', 'title' => 'Cadastrado de novo', 'cnjNumber' => $number, 'responsibleId' => $user->id,
+            'parties' => [['contactId' => $contact->id, 'roleId' => $role->id, 'isClient' => true, 'isMainClient' => true]],
+        ])->assertStatus(201)->json('id');
+        $this->assertSame([$new, $new], [Publication::admin()->find($received->id)->matterId, Publication::admin()->find($completed->id)->matterId]);
+        $this->assertSame($new, $c->get("/publications/{$received->id}")->assertOk()->json('matter.id'));
+        // O andamento vai junto, e o processo novo passa a ter a data dele como a última movimentação.
+        $movements = static fn (string $matterId) => Movement::admin()->where('matterId', $matterId)->where('source', 'PUBLICATION')->count();
+        $this->assertSame([0, 2], [$movements($old->id), $movements($new)]);
+        $this->assertSame('2026-12-10', Matter::admin()->find($new)->lastMovementAt?->format('Y-m-d'));
+        $this->assertSame(0, PublicationLink::linkPublicationsToMatters($tenant->id));
+    }
+
+    public function test_publicacao_de_processo_na_lixeira_sugere_o_em_uso_e_mantem_o_segredo_de_justica(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $lawyer = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $trashed = function (array $extra) use ($tenant, $user): array {
+            $number = self::cnj();
+            $old = $this->makeMatter($tenant->id, $user->id, $number, $extra + ['visibility' => 'PUBLIC', 'deletedAt' => Carbon::now()]);
+            $pub = Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => 'Intimação', 'publishedAt' => Carbon::now(), 'status' => 'RECEIVED', 'cnjNumber' => $number, 'matterId' => $old->id]);
+
+            return ['number' => $number, 'matter' => $old->id, 'publication' => $pub->id];
+        };
+        $inUse = fn (string $number) => $this->makeMatter($tenant->id, $user->id, $number, ['visibility' => 'PUBLIC'])->id;
+        $suggestion = static fn ($client, string $id) => $client->get("/publications/$id")->assertOk()->json('matterSuggestion.id');
+
+        // Dois em uso com o número: o vínculo automático não escolhe, mas a sugestão aparece para quem via o excluído.
+        $open = $trashed([]);
+        $candidates = [$inUse($open['number']), $inUse($open['number'])];
+        $private = $trashed(['visibility' => 'PRIVATE']);
+        $inUse($private['number']);
+        $inUse($private['number']);
+        // Em segredo de justiça, não vai nem é sugerida para um processo comum.
+        $secret = $trashed(['judicialSecrecy' => true]);
+        $again = $inUse($secret['number']);
+        $this->assertSame(0, PublicationLink::linkPublicationsToMatters($tenant->id));
+        $this->assertContains($suggestion($c, $open['publication']), $candidates);
+        $this->assertContains($suggestion($lawyer['client'], $open['publication']), $candidates);
+        $this->assertNull($suggestion($lawyer['client'], $private['publication']));
+        $this->assertNull($suggestion($c, $secret['publication']));
+        $this->assertSame($secret['matter'], Publication::admin()->find($secret['publication'])->matterId);
+
+        // O recadastrado também em segredo recebe as publicações.
+        Matter::admin()->where('id', $again)->update(['judicialSecrecy' => true]);
+        $this->assertSame($again, $suggestion($c, $secret['publication']));
+        $this->assertSame(1, PublicationLink::linkPublicationsToMatters($tenant->id));
+        $this->assertSame($again, Publication::admin()->find($secret['publication'])->matterId);
+
+        // A sugestão pode ser aceita: o vínculo sai do processo da lixeira.
+        $c->post("/publications/{$open['publication']}/link", ['matterId' => $candidates[0]])->assertOk()->assertJsonPath('matter.id', $candidates[0]);
+    }
+
     /** §10.7: audiência e evento criados ao tratar publicação recebem o dia de Brasília do início, como em POST /activities. */
     public function test_audiencia_e_evento_criados_pela_publicacao_tem_dia_e_entram_no_resumo(): void
     {
