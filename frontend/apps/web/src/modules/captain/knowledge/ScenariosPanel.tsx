@@ -162,7 +162,7 @@ export default function ScenariosPanel({ assistantId, create }: { assistantId: s
             label="Quando acontece"
             htmlFor="scenario-description"
             error={draft?.errors?.description}
-            hint="Como reconhecer a situação. Aparece só aqui, para a equipe."
+            hint={`O ${ia} usa este texto para reconhecer a situação. Não escreva aqui o que o cliente não pode saber.`}
           >
             <TextInput
               id="scenario-description"

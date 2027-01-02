@@ -205,7 +205,7 @@ export default function AssistantsPanel({
             label="Para que serve"
             htmlFor="assistant-description"
             error={draft?.errors?.description}
-            hint="Aparece só aqui, para a equipe."
+            hint={`O assunto da base de conhecimento. O ${ia} lê este texto ao responder à equipe.`}
           >
             <TextInput
               id="assistant-description"
