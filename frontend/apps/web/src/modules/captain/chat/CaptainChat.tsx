@@ -767,14 +767,11 @@ export default function CaptainChat({
   /** Último pedido de fora já tratado: o mesmo pedido nunca é enviado duas vezes (o StrictMode roda o efeito de novo). */
   const handledRequest = useRef(0);
 
-  const send = async (value: ComposerSubmit) => {
-    // `stream.current`, e não `busy`: um pedido vindo de fora (a pílula da Área de trabalho) envia logo depois de parar a
-    // resposta anterior, antes de o estado `busy` da tela ser atualizado.
-    if (stream.current || preparing.current) return;
-    if (threadRef.current.messages.some((m) => m.status === 'STREAMING')) return;
+  const deliver = async (value: ComposerSubmit) => {
     preparing.current = true;
-    // Lida já no envio: a pessoa pode mudar de página enquanto os anexos são preparados.
+    // Lidas já no envio: a pessoa pode mudar de página ou de conversa enquanto os anexos são preparados.
     const page = getPage();
+    const target = threadRef.current.id;
     const files = value.attachments ?? [];
     const optimistic: ChatMessage = {
       id: `local-${Date.now()}`,
@@ -805,11 +802,16 @@ export default function CaptainChat({
     }
     // `run` marca `stream.current` logo no início, antes do primeiro await: daqui em diante é ele que barra outro envio.
     preparing.current = false;
+    if (threadRef.current.id !== target) {
+      toast.error('Você mudou de conversa antes do envio. A pergunta voltou para a caixa.');
+      setRestoreValue(value);
+      return;
+    }
     void run(
       {
         kind: 'send',
         body: {
-          chatId: threadRef.current.id,
+          chatId: target,
           content: value.content,
           mentions: value.mentions.map(({ type, id }) => ({ type, id })),
           skill: value.skill?.id ?? null,
@@ -821,6 +823,16 @@ export default function CaptainChat({
       optimistic,
       value,
     );
+  };
+
+  /** Devolve `false` quando não envia (outra resposta em curso ou outro envio em preparo): o texto fica na caixa. */
+  const send = (value: ComposerSubmit) => {
+    // `stream.current`, e não `busy`: um pedido vindo de fora (a pílula da Área de trabalho) envia logo depois de parar a
+    // resposta anterior, antes de o estado `busy` da tela ser atualizado.
+    if (stream.current || preparing.current) return false;
+    if (threadRef.current.messages.some((m) => m.status === 'STREAMING')) return false;
+    void deliver(value);
+    return true;
   };
 
   /** A pessoa respondeu aos cartões de confirmação de uma resposta: grava o que ela autorizou e a resposta continua. */
@@ -859,8 +871,7 @@ export default function CaptainChat({
   };
 
   const suggest = (skill: ChatSkill) => {
-    if (INSTANT.has(skill.id) && !skill.mention)
-      void send({ content: '', mentions: [], skill, attachments: [] });
+    if (INSTANT.has(skill.id) && !skill.mention) send({ content: '', mentions: [], skill, attachments: [] });
     else composer.current?.applySkill(skill);
   };
 
@@ -895,12 +906,13 @@ export default function CaptainChat({
     setPane('chat');
     if (request.send !== undefined) {
       const mentions = (request.mentions ?? []).filter((m) => config.data.mentionTypes.includes(m.type));
-      void send({
+      const value = {
         content: request.send,
         mentions,
         skill: (request.skill && skills.find((s) => s.id === request.skill)) || null,
         attachments: [],
-      });
+      };
+      if (!send(value)) setRestoreValue(value);
       return;
     }
     const skill = request.skill ? skills.find((s) => s.id === request.skill) : undefined;
@@ -1140,7 +1152,9 @@ export default function CaptainChat({
   const manyDays = new Set(thread.messages.map((m) => dayLabel(m.createdAt)).filter(Boolean)).size > 1;
 
   /** Continuação sugerida no fim da resposta: vira a próxima pergunta. */
-  const ask = (content: string) => void send({ content, mentions: [], skill: null, attachments: [] });
+  const ask = (content: string) => {
+    send({ content, mentions: [], skill: null, attachments: [] });
+  };
   /** Habilidade da pergunta que a resposta `n` atende. */
   const skillOf = (n: number) => {
     const question = thread.messages

@@ -137,7 +137,8 @@ interface ComposerProps {
   unusableReason?: string | null;
   busy: boolean;
   autoFocus?: boolean;
-  onSubmit: (value: ComposerSubmit) => void;
+  /** Devolve `false` quando não enviou: a caixa fica como está. */
+  onSubmit: (value: ComposerSubmit) => void | boolean;
   onStop: () => void;
   onNewChat?: () => void;
 }
@@ -470,7 +471,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     const stamp = Date.now();
     const content = message.text.trim();
     const command = DEEP_COMMAND.test(content);
-    onSubmit({
+    const sent = onSubmit({
       content: command ? content.replace(DEEP_COMMAND, '').trim() : content,
       mentions,
       skill,
@@ -479,6 +480,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
       ),
       ...(deep || command ? { deep: true } : {}),
     });
+    if (sent === false) return false;
     setMentions([]);
     setSkill(null);
     setDeep(false);

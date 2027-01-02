@@ -712,6 +712,38 @@ it('os anexos seguem como arquivos, ao lado dos campos da pergunta', async () =>
   ]);
 });
 
+it('a pergunta com anexo não segue para a conversa aberta enquanto ele era lido, e a seguinte não some', async () => {
+  const other = chat({ id: 'c2', title: 'Audiência de amanhã' });
+  open('/app/captain/c1', (p) => {
+    if (p === '/captain/chats') return [chat(), other];
+    if (p === '/captain/chats/c1') return { chat: chat(), messages: [] };
+    return p === '/captain/chats/c2' ? { chat: other, messages: [] } : undefined;
+  });
+  const response = vi.spyOn(api, 'response');
+  let read = () => {};
+  const pdf = Object.assign(new File(['%PDF-1.4'], 'peticao.pdf', { type: 'application/pdf' }), {
+    arrayBuffer: () =>
+      new Promise<void>((resolve) => {
+        read = resolve;
+      }).then(() => new TextEncoder().encode('%PDF-1.4').buffer),
+  });
+  const box = (await screen.findByLabelText('Mensagem para o Orvya IA')) as HTMLTextAreaElement;
+  fireEvent.paste(box, { clipboardData: { files: [pdf], getData: () => '' } });
+  fireEvent.change(box, { target: { value: 'O que diz?' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(box.value).toBe('');
+  fireEvent.change(box, { target: { value: 'E o prazo?' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(box.value).toBe('E o prazo?');
+
+  fireEvent.click((await screen.findAllByText('Audiência de amanhã'))[0]);
+  await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain/c2'));
+  read();
+  await waitFor(() => expect(box.value).toContain('O que diz?'));
+  expect(screen.getByText('peticao.pdf')).toBeTruthy();
+  expect(response).not.toHaveBeenCalled();
+});
+
 it('ao trocar de conversa, a resposta segue em segundo plano sem fechar a leitura', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
   let signal: AbortSignal | undefined;
