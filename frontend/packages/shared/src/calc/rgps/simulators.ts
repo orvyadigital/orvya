@@ -69,7 +69,8 @@ export function ageAt(birth: LocalDate, at: LocalDate): { years: number; months:
   let days = ad - bd;
   if (days < 0) {
     months -= 1;
-    days += new Date(Date.UTC(ay, am - 1, 0)).getUTCDate();
+    // Mês sem o dia do nascimento se completa no dia 1º do seguinte: de 31/01 a 01/03 é um mês.
+    days = Math.max(ad - 1, days + new Date(Date.UTC(ay, am - 1, 0)).getUTCDate());
   }
   if (months < 0) {
     years -= 1;

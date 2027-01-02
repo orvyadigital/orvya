@@ -83,7 +83,22 @@ describe('Simulador TC', () => {
         '2026-11-24',
       ),
     ).toEqual({ ok: false, error: 'Período 1: o término é anterior ao início.' });
-    expect(ageAt('2000-02-29', '2026-02-28')).toEqual({ years: 25, months: 11, days: 30 });
+  });
+
+  it('a idade completa no dia 1º o mês que não tem o dia do nascimento, sem dias negativos', () => {
+    const ages = (birth: string, ...dates: string[]) =>
+      dates.map((at) => Object.values(ageAt(birth, at)).join(' '));
+    expect(ages('2000-02-29', '2026-02-28', '2026-03-01')).toEqual(['25 11 30', '26 0 0']);
+    expect(ages('1960-01-31', '2026-02-28', '2026-03-01', '2026-03-02', '2026-03-30', '2026-03-31')).toEqual([
+      '66 0 28',
+      '66 1 0',
+      '66 1 1',
+      '66 1 29',
+      '66 2 0',
+    ]);
+    expect(ages('1960-01-30', '2026-03-01')).toEqual(['66 1 0']);
+    // Ano bissexto: só falta o dia 31.
+    expect(ages('1960-01-31', '2024-03-01')).toEqual(['64 1 0']);
   });
 });
 
