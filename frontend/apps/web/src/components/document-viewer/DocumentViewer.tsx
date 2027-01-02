@@ -23,7 +23,7 @@ import {
 type Loaded = { blob: Blob; name: string; kind: Kind };
 
 /** Ações do cabeçalho no desenho do X do modal; o ícone é menor que o dele para os traços ficarem do mesmo tamanho. */
-const headerButton = cn(closeButtonClass, '[&_:is(svg,[data-symbol])]:size-[19px]!');
+const headerButton = cn(closeButtonClass, '[&_:is(svg,[data-symbol])]:size-[var(--close-icon,19px)]!');
 
 /** Visualizador em tela cheia (PDF, Word e imagens), montado uma vez na raiz do app. */
 export function DocumentViewerHost() {

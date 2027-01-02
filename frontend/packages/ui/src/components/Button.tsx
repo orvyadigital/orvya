@@ -94,6 +94,7 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonProps & { label: s
       ref={ref}
       variant={variant}
       size={size}
+      data-icon-button=""
       aria-label={label}
       title={label}
       className={cn(

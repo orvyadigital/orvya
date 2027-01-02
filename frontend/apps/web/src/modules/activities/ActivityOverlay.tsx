@@ -22,7 +22,7 @@ import {
   DateTimeCalendar,
   Dropdown,
   EmptyState,
-  IconButton,
+  CircleIconButton,
   RowActionButton,
   MiniCalendar,
   PeriodCalendar,
@@ -32,7 +32,6 @@ import {
   Popover,
   RichTextView,
   Spinner,
-  Tooltip,
   addDaysIso,
   draftRegistry,
   nextWeekdayIso,
@@ -422,14 +421,14 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
       );
     const p = a.permissions;
     const deleteButton = (
-      <IconButton
+      <CircleIconButton
         label="Excluir"
-        className="size-(--icon-md)! justify-self-start self-center p-0 text-destructive! hover:bg-transparent! hover:text-destructive/80! sm:mr-auto"
+        className="justify-self-start self-center text-destructive! sm:mr-auto"
         disabled={!p.canDelete}
         onClick={remove}
       >
         <Icon name="trash-alt" />
-      </IconButton>
+      </CircleIconButton>
     );
     if (a.type === 'RECORD')
       return (
@@ -514,20 +513,15 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
   // Ao lado do título, na janela e na página, com o mesmo desenho (31/12/2026, pedido do dono; antes, "Editar" no rodapé).
   const titleActions = a && (
     // Os botões têm 32 px e a linha do título, 30: 1 px acima, ficam no centro dela.
-    <span className="-mt-px flex shrink-0 items-center gap-2">
+    <span className="-mt-px flex shrink-0 items-center gap-0.5">
       {a.type !== 'RECORD' && <ActivityReminderButton activity={a} />}
-      <Tooltip content="Editar">
-        <Button
-          variant="filter"
-          size="icon-sm"
-          className="size-8! shrink-0"
-          aria-label="Editar"
-          disabled={!a.permissions.canEdit}
-          onClick={() => quickAdd(a.type, { editId: a.id })}
-        >
-          <Icon name="pen-to-square" />
-        </Button>
-      </Tooltip>
+      <CircleIconButton
+        label="Editar"
+        disabled={!a.permissions.canEdit}
+        onClick={() => quickAdd(a.type, { editId: a.id })}
+      >
+        <Icon name="pen-to-square" />
+      </CircleIconButton>
     </span>
   );
   if (inline)

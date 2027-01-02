@@ -1,23 +1,13 @@
 import { Icon, Tooltip, type IconSize, type TabItem } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { namePillClass } from '@/components/RecordPreview';
 import type { MatterType } from './types';
 
-/** O botão de copiar o número, na lista: a mesma pílula, com o ícone de 12 px. */
-export const copyPillClass = cn(namePillClass, 'text-foreground [&_:is(svg,[data-symbol])]:size-3!');
-
-/** A caixa do ícone de monitoramento, na lista: a pílula da prévia, mais larga que alta, com o ícone de 18 px. */
-export const monitorPillClass = cn(
-  namePillClass,
-  'items-center justify-center rounded-full border border-border bg-background [&_:is(svg,[data-symbol])]:size-4.5!',
-);
-
 /**
- * Na ficha, o que fica ao lado do número (tribunal e monitoramento): a caixa redonda e o ícone dos botões do cabeçalho
- * (`CircleIconButton`), sem aumentar a linha do texto.
+ * O que fica ao lado do número, na lista e na ficha, e não é botão (tribunal e monitoramento): a caixa redonda e o ícone dos
+ * demais botões (`CircleIconButton`), sem aumentar a linha do texto.
  */
-export const headerCircleClass =
-  '-my-1.5 inline-flex size-(--control-h-md) shrink-0 items-center justify-center rounded-full text-foreground hover:bg-secondary [&_:is(svg,[data-symbol])]:size-5!';
+export const iconCircleClass =
+  'icon-circle -my-1.5 inline-flex size-(--control-h-md) shrink-0 items-center justify-center rounded-full text-foreground hover:bg-secondary [&_:is(svg,[data-symbol])]:size-5!';
 
 /**
  * Ícone do monitoramento automático do processo (vínculo com o tribunal), com um desenho por situação: ativo em verde

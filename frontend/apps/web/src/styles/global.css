@@ -1363,29 +1363,82 @@ html:has(
   pointer-events: auto;
 }
 
-/* Ícones do cabeçalho das páginas do app no mesmo tamanho à vista (02/01/2027, pedido do dono): a caixa é a mesma, mas cada desenho
-   a ocupa de um jeito (o do WhatsApp, inteira; o de gerar documento, pouco mais da metade). A escala leva todos a uns 14 px. */
-:root[data-shell='app'] [data-slot='page-header'] {
-  .app-icon[data-symbol='plus'] > svg {
+/* Botões só de ícone do app num tamanho só (02/01/2027, pedido do dono; antes, 28, 32 e 36 px, com ícone de 16, 20 ou 28 px):
+   a caixa dos do cabeçalho da página, com o ícone de 20 px, também nos blocos, nas listas e no cabeçalho dos modais, com o X.
+   Ficam de fora os do topo do app, do menu, dos campos e dos calendários, e a caixa de entrada e o Orvya IA, que têm desenho
+   próprio. Os que pedem outra medida usam `!` na própria tela. */
+:root[data-shell='app'] {
+  --close-icon: 20px;
+}
+:root[data-shell='app']
+  :is([data-icon-button], [data-slot='modal-header-actions'] [data-size^='icon'], .close-button):not(
+    [data-app-header] *,
+    [data-slot^='sidebar'] *,
+    [data-field-frame] *,
+    [data-slot='calendar'] *,
+    [class*='captain-'],
+    [class*='captain-'] *,
+    .wa-chat *,
+    .wa-dialog *,
+    .wa-viewer *
+  ) {
+  width: var(--control-h-md);
+  min-width: 0;
+  height: var(--control-h-md);
+  padding: 0;
+
+  & :is(.app-icon, .app-icon > svg) {
+    --icon-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+}
+/* A caixa do ícone é a mesma, mas cada desenho a ocupa de um jeito (o do WhatsApp, inteira; o de gerar documento, pouco mais da
+   metade). A escala leva todos a uns 14 px à vista. */
+:root[data-shell='app']
+  :is(
+    [data-slot='page-header'],
+    .icon-circle,
+    [data-icon-button]:not(
+      [class*='captain-'],
+      [class*='captain-'] *,
+      .wa-chat *,
+      .wa-dialog *,
+      .wa-viewer *
+    ),
+    .close-button
+  ) {
+  .app-icon:is([data-symbol='plus'], [data-symbol='times'], [data-symbol='trash-alt']) > svg {
     scale: 1.08;
   }
-  .app-icon[data-symbol='whatsapp'] > svg {
-    scale: 0.88;
+  .app-icon:is([data-symbol='external-link'], [data-symbol='download'], [data-symbol='upload']) > svg {
+    scale: 1.12;
   }
   .app-icon[data-symbol='bell-slash'] > svg {
     scale: 1.06;
   }
-  .app-icon:is([data-symbol='bell'], [data-symbol='copy']) > svg {
+  .app-icon[data-symbol^='wifi'] > svg {
+    scale: 0.96;
+  }
+  .app-icon:is([data-symbol='edit'], [data-symbol='pen-to-square']) > svg {
+    scale: 0.96;
+    translate: 0 4%;
+  }
+  .app-icon:is(
+      [data-symbol='bell'],
+      [data-symbol='copy'],
+      [data-symbol='star'],
+      [data-symbol='cog'],
+      [data-symbol='sync-alt']
+    )
+    > svg {
     scale: 0.94;
+  }
+  .app-icon:is([data-symbol='whatsapp'], [data-symbol='eye']) > svg {
+    scale: 0.88;
   }
   .app-icon[data-symbol='file-edit'] > svg {
     scale: 1.15;
     translate: 0 -6%;
-  }
-  .app-icon[data-symbol='external-link'] > svg {
-    scale: 1.12;
-  }
-  .app-icon[data-symbol^='wifi'] > svg {
-    scale: 0.96;
   }
 }

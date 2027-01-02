@@ -53,7 +53,7 @@ import { api, errorMessage } from '@/lib/api';
 import { addDaysIso, date, todayIso, plural } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
 import { usePerms } from '@/lib/auth';
-import { copyPillClass, MatterSides, MonitorIcon, monitorPillClass, useJobPolling } from './components';
+import { iconCircleClass, MatterSides, MonitorIcon, useJobPolling } from './components';
 import { jobSummary, jobToastId, type JobMessages } from '@/lib/backgroundJobs';
 import { DEFAULT_FILTERS, type MatterListItem, type MattersPage } from './types';
 import { ListPageActions } from '@/modules/views/ListPageActions';
@@ -607,7 +607,7 @@ export default function MattersListPage() {
                   <MonitorIcon
                     monitored={m.isMonitored}
                     status={m.monitorStatus}
-                    className={monitorPillClass}
+                    className={iconCircleClass}
                   />
                 </span>
                 {m.cnjNumber && (
@@ -617,7 +617,7 @@ export default function MattersListPage() {
                       text={formatCnj(m.cnjNumber)}
                       label="Copiar número do processo"
                       message="Número do processo copiado."
-                      className={copyPillClass}
+                      className="-my-1.5"
                     />
                   </NameHoverActions>
                 )}

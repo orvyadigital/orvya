@@ -146,17 +146,12 @@ function PanelTabs({
   );
 }
 
-/** Ação do cartão: círculo de 28 px com borda, sobre o fundo do painel. */
+/** Ação do cartão, no tamanho dos demais botões. */
 function RoundAction({ action, title, onClick }: { action: Action; title: string; onClick: () => void }) {
   const { label, icon } = ACTION[action];
   return (
-    <CircleIconButton
-      label={label}
-      aria-label={`${label}: ${title}`}
-      className="size-7 text-foreground [&_:is(svg,[data-symbol])]:size-(--icon-xs)!"
-      onClick={onClick}
-    >
-      <Icon name={icon} size="xs" aria-hidden />
+    <CircleIconButton label={label} aria-label={`${label}: ${title}`} onClick={onClick}>
+      <Icon name={icon} aria-hidden />
     </CircleIconButton>
   );
 }

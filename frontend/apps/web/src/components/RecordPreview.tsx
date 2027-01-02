@@ -3,9 +3,6 @@ import { Link } from 'react-router-dom';
 import { Button, CircleIconButton, Icon, Modal, rowActionsClass } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 
-/** Medidas da pílula ao lado do nome nas listas: o botão da prévia e, nos processos, o de copiar e o do monitoramento. */
-export const namePillClass = 'h-6! w-9! [&_:is(svg,[data-symbol])]:size-4!';
-
 /** Botões ao lado do nome que só aparecem com o mouse ou o foco na linha (sempre, no toque e nos cartões). */
 export const NameHoverActions = ({ children }: { children: ReactNode }) => (
   <span
@@ -21,7 +18,7 @@ export const NameHoverActions = ({ children }: { children: ReactNode }) => (
 /** O botão da prévia, logo depois do nome nas listas de contatos, processos e envelopes. */
 export const PreviewButton = ({ name, onClick }: { name: string; onClick: () => void }) => (
   <NameHoverActions>
-    <CircleIconButton label={`Prévia de ${name}`} title="Prévia" onClick={onClick} className={namePillClass}>
+    <CircleIconButton label={`Prévia de ${name}`} title="Prévia" onClick={onClick} className="-my-1.5">
       <Icon name="preview-panel" />
     </CircleIconButton>
   </NameHoverActions>

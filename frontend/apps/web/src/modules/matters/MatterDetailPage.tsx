@@ -1,6 +1,6 @@
 import { useMatterSectionScroll } from './useMatterSectionScroll';
 import { FieldHistoryModal } from '@/modules/history/FieldHistory';
-import { financialSections, headerCircleClass, MonitorIcon } from './components';
+import { financialSections, iconCircleClass, MonitorIcon } from './components';
 import { Badge, Tabs, Skeleton, ModalActions, type IconName, type TabSection } from '@orvya/ui';
 import { TagPicker } from '../tags/TagPicker';
 import { Link } from 'react-router-dom';
@@ -470,7 +470,7 @@ export default function MatterDetailPage() {
                         rel="noopener noreferrer"
                         aria-label="Abrir no tribunal (nova aba)"
                         title="Abrir no tribunal"
-                        className={headerCircleClass}
+                        className={iconCircleClass}
                       >
                         <Icon name="external-link" />
                       </a>
@@ -484,7 +484,7 @@ export default function MatterDetailPage() {
                   <MonitorIcon
                     monitored={m.isMonitored}
                     status={m.monitorStatus}
-                    className={headerCircleClass}
+                    className={iconCircleClass}
                   />
                 )}
               </span>
