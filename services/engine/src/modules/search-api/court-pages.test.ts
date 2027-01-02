@@ -187,6 +187,22 @@ describe('demais sistemas: vazio e desconhecido são coisas diferentes', () => {
     expect(parsePjeJtDetail({ ...detail, itensProcesso: [] }, digits, { court: 'TRT9' }).movements).toEqual([]);
   });
 
+  it('API do PJe: polo maior que o teto de páginas fica com as partes lidas, marcado como incompleto', async () => {
+    const digits = '00000015020268070001';
+    const json = (result: unknown, last = 1) =>
+      new Response(JSON.stringify({ status: 'ok', result, pageInfo: { last } }), { headers: { 'content-type': 'application/json' } });
+    const process = await run('TJDFT', digits, portal((url) => {
+      if (url.pathname.endsWith('/processos')) return json([{ numeroProcesso: digits, idProcesso: 'abc' }]);
+      if (url.pathname.endsWith('/dados')) return json({ numeroProcesso: digits, classeJudicial: 'FALÊNCIA (108)' });
+      if (url.pathname.endsWith('/poloAtivo'))
+        return json(Array.from({ length: 10 }, (_, index) => ({ nome: `Credor ${url.searchParams.get('page')}.${index}`, tipo: 'AUTOR' })), 150);
+      if (url.pathname.endsWith('/poloPassivo')) return json([{ nome: 'Empresa', tipo: 'RÉU' }]);
+      return url.pathname.endsWith('/movimentacoes') ? json([{ dataAtualizacao: '2026-05-24T10:00:00', movimento: 'Conclusos' }]) : json([], 0);
+    }));
+    expect(process.parties).toHaveLength(1_001);
+    expect(process).toMatchObject({ partiesCut: true, movementsComplete: true });
+  });
+
   it('e-SAJ: tabela com andamentos que o leitor não entende é erro; tabela vazia, não', async () => {
     const table = (rows: string) => `<table><tbody id="tabelaTodasMovimentacoes">${rows}</tbody></table>`;
     expect(await failure(() => parseEsajMovements(table('<tr class="novoFormato"><td>24/05/2026</td><td>Conclusos</td></tr>')))).toMatchObject({ code: 'INVALID_RESPONSE' });

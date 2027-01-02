@@ -150,6 +150,19 @@ describe('registro da coleta parcial', () => {
     // Outro escritório aproveita a coleta por 15 minutos, como na falha: repetir na hora não traria o que faltou.
     expect(ttl).toBe(900_000);
   });
+  it('com partes além do teto, o processo é lido com as primeiras de cada polo', async () => {
+    const party = (role: string, name: string) => `<tr><td>${role}:</td><td>${name}</td></tr>`;
+    const creditors = Array.from({ length: 1_200 }, (_, index) => party('Autor', `Credor ${index + 1}`)).join('');
+    const result = await collect((url) =>
+      html(url.pathname.endsWith('search.do')
+        ? `${detail}<table id="tableTodasPartes">${creditors}${party('Réu', 'Empresa')}</table>`
+        : table(line('24/05/2026', 'Conclusos'))));
+    const { process } = result as { process: PublicProcess };
+    expect(process).toMatchObject({ movementsComplete: true, partiesCut: true });
+    expect(process.parties).toHaveLength(1_000);
+    expect([process.parties[0].name, process.parties.at(-1)!.name]).toEqual(['Credor 1', 'Empresa']);
+    expect(events[0].message).toBe('Lista de partes incompleta: ficaram as primeiras de cada polo.');
+  });
 });
 
 describe('e-SAJ com histórico maior que o teto de páginas', () => {

@@ -31,7 +31,7 @@ const text = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.replace(/\s+/g, ' ').trim() : null;
 const digitsOf = (value: unknown) => String(value ?? '').replace(/\D/g, '');
 
-/** Teto de segurança por polo (10 por página); atingi-lo é falha, nunca uma lista completa. */
+/** Teto de segurança por polo (10 por página); atingi-lo corta a lista, que sai marcada (`partiesCut`). */
 const PARTY_PAGES = 100;
 
 type Page = { items: unknown[]; last: number };
@@ -277,8 +277,6 @@ export async function runTjdft(digits: string, deps: ConnectorDeps): Promise<Pub
     controller.abort(error);
     throw error;
   });
-  if (![active, passive, others].every((list) => list.complete))
-    throw new PublicCourtError('INVALID_RESPONSE', 'A coleta das partes atingiu o limite de páginas.');
   // Atravessa todo o instante já conhecido: atos novos podem ter a mesma data/hora na página seguinte.
   const occurrences = new Map<string, number>();
   let knownAt: string | null = null;
@@ -294,7 +292,7 @@ export async function runTjdft(digits: string, deps: ConnectorDeps): Promise<Pub
     Math.max(1, deps.config.maxMovementPages),
     reachedKnown,
   );
-  return parseTjdftProcess(
+  const process = parseTjdftProcess(
     {
       data,
       active: active.items,
@@ -306,4 +304,5 @@ export async function runTjdft(digits: string, deps: ConnectorDeps): Promise<Pub
     digits,
     deps,
   );
+  return [active, passive, others].every((list) => list.complete) ? process : { ...process, partiesCut: true };
 }

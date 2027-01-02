@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { PUBLIC_COURTS, PUBLIC_GRADES, PUBLIC_SYSTEMS } from './courts';
 import { isDateKey } from '../../lib/dates';
-import { PUBLIC_ERROR_MESSAGES, type PublicCourtErrorCode, type PublicProcess } from './types';
+import { PUBLIC_ERROR_MESSAGES, type PublicCourtErrorCode, type PublicParty, type PublicProcess } from './types';
 
 const localAt = z
   .string()
@@ -10,6 +10,9 @@ const localAt = z
       isDateKey(value.slice(0, 10)) &&
       /^\d{4}-\d{2}-\d{2}(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?$/.test(value),
   );
+/** Partes do processo e advogados de cada parte; acima disso, `withinPartyLimits` corta a lista. */
+const MAX_PARTIES = 1000;
+const MAX_LAWYERS = 500;
 /** Allowlist da coleta pública; metadados privados e respostas brutas nunca entram no cache. */
 export const publicProcessSchema = z.object({
   court: z.enum(PUBLIC_COURTS),
@@ -48,10 +51,11 @@ export const publicProcessSchema = z.object({
               oab: z.string().max(100).nullable(),
             }),
           )
-          .max(500),
+          .max(MAX_LAWYERS),
       }),
     )
-    .max(1000),
+    .max(MAX_PARTIES),
+  partiesCut: z.boolean().optional(),
   claimAmount: z.number().nonnegative().nullable(),
   movements: z
     .array(
@@ -90,6 +94,26 @@ export const publicProcessSchema = z.object({
     .nullable()
     .optional(),
 });
+
+/**
+ * Processo com partes demais (recuperação judicial com milhares de credores): ficam as primeiras de cada polo, para nenhum
+ * sumir e os andamentos não se perderem com a lista.
+ */
+export function withinPartyLimits(process: PublicProcess): PublicProcess {
+  const { parties } = process;
+  if (parties.length <= MAX_PARTIES && parties.every((party) => party.lawyers.length <= MAX_LAWYERS)) return process;
+  const turns = new Map<PublicParty['pole'], number>();
+  const kept = parties
+    .map((party, index) => {
+      const turn = turns.get(party.pole) ?? 0;
+      turns.set(party.pole, turn + 1);
+      return { party: { ...party, lawyers: party.lawyers.slice(0, MAX_LAWYERS) }, index, turn };
+    })
+    .sort((a, b) => a.turn - b.turn)
+    .slice(0, MAX_PARTIES)
+    .sort((a, b) => a.index - b.index);
+  return { ...process, parties: kept.map(({ party }) => party), partiesCut: true };
+}
 
 export function readPublicProcess(value: unknown): PublicProcess | null {
   const parsed = publicProcessSchema.safeParse(value);

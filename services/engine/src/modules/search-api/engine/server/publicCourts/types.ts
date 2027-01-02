@@ -72,6 +72,8 @@ export type PublicProcess = {
     code?: number | null;
   }[];
   parties: PublicParty[];
+  /** O tribunal tem mais partes que o teto: ficaram as primeiras de cada polo (`withinPartyLimits`). */
+  partiesCut?: boolean;
   claimAmount: number | null;
   /** Do mais recente para o mais antigo. */
   movements: PublicMovement[];

@@ -40,7 +40,7 @@ import {
   type PublicCourtErrorCode,
 } from './types';
 import { publicCollectionKey, sharedPublicCollect, SHARED_TIMING } from './shared';
-import { readPublicProcess } from './payload';
+import { readPublicProcess, withinPartyLimits } from './payload';
 import { browserHostsOfProfiles, createBrowserFetch } from './browserFetch';
 import { courtFetch } from './egress';
 import { appealFromMovements, appealHint, mergeAppeal } from './appeal';
@@ -465,7 +465,7 @@ async function gradeQuery(
         const solvesBefore = solves;
         try {
           const process = readPublicProcess(
-            withGrade(await connector(digits, { ...deps, definition }), grade),
+            withinPartyLimits(withGrade(await connector(digits, { ...deps, definition }), grade)),
           );
           if (!process || process.court !== court || process.digits !== digits)
             throw new PublicCourtError('INVALID_RESPONSE');
@@ -529,9 +529,11 @@ async function gradeQuery(
     if (process) {
       complete = process.movementsComplete;
       // O começo da frase identifica a coleta parcial na situação do conector (`courtStatusFrom`).
-      const message = process.movementsComplete
-        ? null
-        : `Coleta parcial dos andamentos públicos${process.partialReason ? `: ${process.partialReason}` : ''}.`;
+      const message = !process.movementsComplete
+        ? `Coleta parcial dos andamentos públicos${process.partialReason ? `: ${process.partialReason}` : ''}.`
+        : process.partiesCut
+          ? 'Lista de partes incompleta: ficaram as primeiras de cada polo.'
+          : null;
       // Parou de novo no mesmo ponto: é a página do tribunal, e esperar deixaria o processo sem andamento nenhum.
       if (process.movementsRetry && message && (await stoppedBefore({ court, numberDigits: digits, grade, message })))
         process.movementsRetry = false;
