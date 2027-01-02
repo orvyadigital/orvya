@@ -625,7 +625,16 @@ class EntriesService
 
             return $this->get($id);
         }
-        if (! FinancialEntry::query()->where('id', $id)->where('settled', true)->update(self::UNSETTLED)) {
+        $undone = Db::tx(static function () use ($id, $e): int {
+            $now = self::lock($e);
+            // O pagamento do provedor pode ter entrado depois da leitura acima, e a baixa dele não se desfaz à mão.
+            if ($now->settled && self::paidCharge($now) && self::chargeLocks($now)) {
+                throw self::paidByProvider();
+            }
+
+            return FinancialEntry::query()->where('id', $id)->where('settled', true)->update(self::UNSETTLED);
+        });
+        if (! $undone) {
             return $this->get($id);
         }
         $this->audit->log(['action' => 'financial.entry.unsettle', 'entity' => 'FinancialEntry', 'entityId' => $id, 'before' => ['settled' => $e->settled, 'settledAt' => $e->settledAt]]);
