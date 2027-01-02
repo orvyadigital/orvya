@@ -13,8 +13,8 @@ import { PAGE_FETCH } from './courtBrowserPage';
  *
  * Não há disfarce: sem plugin stealth, sem alterar `navigator`, sem trocar IP e sem resolver
  * CAPTCHA (um desafio que o navegador não vence continua sendo recusa do tribunal). Só atende a
- * consulta pública já usada pelos conectores, em hosts `*.jus.br` por HTTPS, e fica numa rede só
- * com o app e o worker (sem banco nem segredos, sem o `.env`).
+ * consulta pública já usada pelos conectores, em hosts `*.jus.br` por HTTPS, e fica na rede
+ * `tribunais` do Compose, só com o engine: sem o banco, o Redis e o PHP, e sem segredo nem `.env`.
  *
  * Uma sessão por consulta, num contexto anônimo do navegador (cookies próprios, descartados ao
  * fechar). O primeiro pedido de cada origem abre a página (o navegador vence o desafio e recebe os

@@ -6,7 +6,7 @@ A produção usa as imagens compiladas, com `COMPOSE_FILE=docker-compose.yml:doc
 
 1. Traga para a pasta da instalação só o que foi aprovado na VPS de teste, com avanço direto (`git merge --ff-only teste/main`; [CLAUDE.md](../CLAUDE.md), Do teste à produção).
 2. Anote a versão e o commit que estão no ar (`GET /api/v1/version`): a volta à mão precisa dos dois. A volta de versão não desfaz migrations.
-3. Confira e monte as imagens com antecedência: `scripts/montar.sh <versão>` só confere, e `scripts/montar.sh <versão> --montar` monta, com limite de memória e de processador. Sem isso, o agente monta na hora da troca, pelo mesmo roteiro.
+3. Confira e monte as imagens com antecedência: `scripts/montar.sh <versão>` só confere, e `scripts/montar.sh <versão> --montar` monta, com limite de memória e de processador. Sem isso, o agente monta na hora da troca, pelo mesmo roteiro. A imagem que não mudou é reaproveitada da versão no ar; a do `court-browser`, só por 30 dias: depois disso é refeita, para trazer o Chromium atual.
 4. Em Super Admin › Orvya › Sistema, use **Alterar versão**: informe o número (MAIOR.MENOR.CORREÇÃO, maior que o atual) e as notas.
 
 O painel grava o pedido, e o agente do servidor (`scripts/deploy-agent.sh`) faz a troca:

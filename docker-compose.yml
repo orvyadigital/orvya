@@ -456,9 +456,10 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-    networks: [internal]
+    networks: [internal, tribunais]
 
-  # Chromium para os conectores judiciais que exigem navegador.
+  # Chromium para os conectores judiciais que exigem navegador. Abre páginas de fora sem a sandbox do próprio Chromium, que
+  # pediria mais privilégio ao contêiner: quem o contém é a rede, só com o engine, e a falta de capacidades.
   court-browser:
     build:
       context: .
@@ -469,10 +470,12 @@ services:
     environment:
       COURT_BROWSER_SESSIONS: ${COURT_BROWSER_SESSIONS:-2}
     read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     tmpfs: ['/tmp:mode=1777,size=512m']
     shm_size: 512mb
     mem_limit: ${COURT_BROWSER_MEM_LIMIT:-1280m}
-    networks: [internal]
+    networks: [tribunais]
 
   # ---------------------------------------------------------------- Git pelo painel (perfil "review")
   # Executor das operações de Git do Super Admin (Repositório): roda o código da própria imagem, enxerga o repositório
@@ -652,6 +655,13 @@ networks:
       config:
         - subnet: 172.18.0.0/16
         - subnet: fd42:6f72:7679::/64
+  # Só o engine e o navegador dos tribunais: daqui não se chega ao banco, ao Redis nem ao PHP. Tem saída e IPv6, como a
+  # internal, que continua a ser a saída do engine: entre duas redes iguais, o Docker usa a primeira em ordem alfabética.
+  tribunais:
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: fd42:6f72:7679:1::/64
   # Sem saída externa: só as verificações e os serviços de teste.
   checks:
     internal: true

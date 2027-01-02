@@ -92,7 +92,7 @@ Comandos operacionais do Artisan: `orvya:cli monitoring:verify`, `orvya:cli moni
 | `embeddings` | Modelo local de embeddings da base de conhecimento do Orvya IA |
 | `onlyoffice` | Editor de .docx. Sem `ONLYOFFICE_JWT_SECRET`, o botão Editar não aparece, mas o contêiner sobe e ocupa memória do mesmo jeito |
 | `engine` | Node: PDF, DOCX e conectores judiciais ([rotas](services/engine/README.md)) |
-| `court-browser` | Chromium para os conectores que exigem navegador |
+| `court-browser` | Chromium para os conectores que exigem navegador, numa rede só com o `engine` |
 | `realtime` | Node: eventos ao vivo (SSE) sem um processo PHP por conexão |
 | `reviewer` (perfil `review`) | Operações de Git do Super Admin › Repositório; ferramenta de desenvolvimento |
 | `checks` e `checks-*` (perfil `checks`) | Verificações do CI numa rede sem saída externa |

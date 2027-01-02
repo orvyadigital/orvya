@@ -13,7 +13,7 @@
 | Documentos | PDF e DOCX, sem regra de negócio | `services/engine` |
 | Edição de .docx | ONLYOFFICE, servido em `/office/` na mesma origem do app | serviço `onlyoffice`, `backend/app/Modules/DocEditor` |
 | Tribunais | DJEN, JUS.BR e portais dos tribunais, chamados e agendados pelo Laravel | `services/engine/src/modules/search-api` |
-| Navegador | Chromium para os conectores que exigem navegador | `services/court-browser` |
+| Navegador | Chromium para os conectores que exigem navegador, numa rede só com o engine | `services/court-browser` |
 | Tempo real | Relay SSE em Node; a autorização continua no PHP | `services/realtime` |
 | Orvya IA | API da Anthropic, base de conhecimento com embeddings locais | `backend/app/Modules/Captain`, serviço `embeddings` |
 | Arquivos | S3 compatível: o MinIO do Compose ou o bucket escolhido em Super Admin › Integrações | `backend/app/Core/Services/StorageService.php` |

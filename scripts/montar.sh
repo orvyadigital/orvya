@@ -7,15 +7,17 @@
 # - Só o que está no commit entra: o código sai do git para uma pasta temporária, apagada no fim.
 # - A montagem roda num contêiner do BuildKit com limite de memória e de processador, e é a primeira a ser encerrada se
 #   faltar memória. Um vigia a interrompe se a memória livre da máquina ficar baixa.
-# - A imagem que não mudou desde a versão no ar é reaproveitada, desde que também tenha saído deste roteiro.
+# - A imagem que não mudou desde a versão no ar é reaproveitada, desde que também tenha saído deste roteiro. A do navegador
+#   dos tribunais (court-browser) só até MONTAGEM_NAVEGADOR_DIAS: depois disso é refeita, para trazer o Chromium atual.
 # - Uma tarefa pesada por vez, contando as do ODSign, que divide a máquina: a trava é a mesma.
 # Limites, por variável: MONTAGEM_MEM_MB, MONTAGEM_CPUS, MONTAGEM_FOLGA_MB (o que deve sobrar livre além do limite),
-# MONTAGEM_MINIMO_MB (abaixo disso o vigia interrompe), MONTAGEM_DISCO_GB e MONTAGEM_CACHE_GB.
+# MONTAGEM_MINIMO_MB (abaixo disso o vigia interrompe), MONTAGEM_DISCO_GB, MONTAGEM_CACHE_GB e MONTAGEM_NAVEGADOR_DIAS.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 MEM_MB=${MONTAGEM_MEM_MB:-3072}; CPUS=${MONTAGEM_CPUS:-2}; FOLGA_MB=${MONTAGEM_FOLGA_MB:-2500}
 MINIMO_MB=${MONTAGEM_MINIMO_MB:-1200}; DISCO_GB=${MONTAGEM_DISCO_GB:-25}; CACHE_GB=${MONTAGEM_CACHE_GB:-10}
+NAVEGADOR_DIAS=${MONTAGEM_NAVEGADOR_DIAS:-30}
 BUILDKIT='moby/buildkit:v0.27.1@sha256:1e110c71d389d6d24f67b9438e2f7b8da749a6ff407b22a1631e025c95599368'
 BOX=montagem-orvya
 LABEL=net.orvya.commit
@@ -57,6 +59,13 @@ serves() { # serves <imagem> <serviço>
   # shellcheck disable=SC2086
   git diff --quiet "$from" "$COMMIT" -- .dockerignore "infra/docker/${FILE[$2]}.Dockerfile" ${INPUTS[$2]} 2>/dev/null
 }
+# O Chromium entra na imagem sem versão fixa: sem mudança no código, só a data dela diz que ele ficou velho.
+outdated() { # outdated <imagem> <serviço>
+  local created
+  [[ $2 == court-browser ]] || return 1
+  created=$(docker image inspect --format '{{.Created}}' "$1" 2>/dev/null) && created=$(date -d "$created" +%s 2>/dev/null) || return 1
+  (( created < $(date +%s) - NAVEGADOR_DIAS * 86400 ))
+}
 
 if [[ $MODE == --pronta ]]; then
   for s in "${SERVICES[@]}"; do serves "orvya-php/$s:$VERSION" "$s" || { say "Falta montar orvya-php/$s:$VERSION para o commit ${COMMIT:0:8}."; exit 1; }; done
@@ -90,7 +99,7 @@ dirty=$(git status --porcelain)
 declare -A FROM=(); build=()
 for s in "${SERVICES[@]}"; do
   if serves "orvya-php/$s:$VERSION" "$s"; then FROM[$s]=pronta; say "  $s: já montada"
-  elif serves "orvya-php/$s:$LIVE_VERSION" "$s"; then FROM[$s]=reaproveitar; say "  $s: igual à $LIVE_VERSION, reaproveita"
+  elif serves "orvya-php/$s:$LIVE_VERSION" "$s" && ! outdated "orvya-php/$s:$LIVE_VERSION" "$s"; then FROM[$s]=reaproveitar; say "  $s: igual à $LIVE_VERSION, reaproveita"
   else FROM[$s]=montar; build+=("$s"); say "  $s: monta"; fi
 done
 say "Limites: ${MEM_MB} MB de memória, $CPUS núcleos; interrompe com menos de $MINIMO_MB MB livres na máquina."
@@ -144,6 +153,8 @@ for s in "${SERVICES[@]}"; do
   opts=(--opt "filename=${FILE[$s]}.Dockerfile" --opt "label:$LABEL=$COMMIT" --opt "label:$LABEL.args=$(args_of "$s")")
   [[ -z ${STAGE[$s]:-} ]] || opts+=(--opt "target=${STAGE[$s]}")
   [[ -z $(args_of "$s") ]] || opts+=(--opt "build-arg:$(args_of "$s")")
+  # Com o cache, a camada do apt viria com o Chromium da montagem anterior.
+  [[ $s != court-browser ]] || opts+=(--no-cache)
   t=$SECONDS; say "Montando $s..."; made+=("$ref")
   docker exec "$BOX" buildctl build --progress plain --frontend dockerfile.v0 --local context=/src --local dockerfile=/src/infra/docker \
     "${opts[@]}" --output "type=docker,name=$ref" 2>>"$log" | docker load >>"$log" 2>&1 || die "a imagem $s não foi montada."
