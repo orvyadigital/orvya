@@ -300,14 +300,16 @@ class ConversionsService
         $payload = ['data' => [$this->metaEvent($row)]] + ($cfg['testEventCode'] ? ['test_event_code' => $cfg['testEventCode']] : []);
         $attempts = $row->attempts + 1;
         try {
-            $response = Http::timeout(15)->acceptJson()->asJson()
-                ->post('https://graph.facebook.com/'.self::META_API_VERSION."/{$cfg['datasetId']}/events?access_token=".rawurlencode($cfg['token']), $payload);
+            $response = Http::timeout(15)->acceptJson()->asJson()->withToken($cfg['token'])
+                ->post('https://graph.facebook.com/'.self::META_API_VERSION."/{$cfg['datasetId']}/events", $payload);
             $ok = $response->successful();
-            $summary = mb_substr((string) $response->body(), 0, 500);
+            $summary = (string) $response->body();
         } catch (Throwable $e) {
             $ok = false;
-            $summary = mb_substr($e->getMessage(), 0, 500);
+            $summary = 'Sem resposta da Meta: '.$e->getMessage();
         }
+        // A resposta aparece no Super Admin, e a Meta costuma repetir o token ao recusá-lo.
+        $summary = mb_substr(str_replace($cfg['token'], '••••', $summary), 0, 500);
         MarketingConversion::admin()->where('id', $id)->where('status', 'PENDING')->update([
             'status' => $ok ? 'SENT' : ($attempts >= self::MAX_ATTEMPTS ? 'FAILED' : 'PENDING'),
             'attempts' => $attempts, 'lastResponse' => $summary, 'sentAt' => $ok ? Carbon::now() : null, 'updatedAt' => Carbon::now(),

@@ -232,7 +232,7 @@ class MarketingTest extends TestCase
         Http::fake(function (ClientRequest $request) use (&$sent) {
             $sent[] = $request;
 
-            return count($sent) === 1 ? Http::response(['error' => ['message' => 'indisponível']], 500) : Http::response(['events_received' => 1], 200);
+            return count($sent) === 1 ? Http::response(['error' => ['message' => 'Malformed access token token-meta']], 500) : Http::response(['events_received' => 1], 200);
         });
         $this->comConversoes(['policyPublishedAt' => '2026-12-01', 'meta' => ['enabled' => true, 'datasetId' => '123456789', 'tokenEnc' => Crypto::encrypt('token-meta')]], function () use ($tenantId, $userId, &$sent) {
             $rows = app(ConversionsService::class)->record($tenantId, 'pagamento_1', 'fatura-meta', 11900, Carbon::now(), null);
@@ -244,6 +244,7 @@ class MarketingTest extends TestCase
             } catch (RuntimeException) {
             }
             $this->assertSame(['PENDING', 1], [MarketingConversion::admin()->where('id', $id)->value('status'), MarketingConversion::admin()->where('id', $id)->value('attempts')]);
+            $this->assertStringContainsString('Malformed access token ••••', (string) MarketingConversion::admin()->where('id', $id)->value('lastResponse'));
             app(ConversionsService::class)->deliverMeta($id);
             $this->assertSame('SENT', MarketingConversion::admin()->where('id', $id)->value('status'));
             $body = json_decode($sent[1]->body(), true);
@@ -252,7 +253,9 @@ class MarketingTest extends TestCase
             $this->assertSame(['Purchase', $id, 119.0, 'BRL'], [$event['event_name'], $event['event_id'], (float) $event['custom_data']['value'], $event['custom_data']['currency']]);
             $this->assertSame([hash('sha256', $email)], $event['user_data']['em']);
             $this->assertSame('fb.1.'.Carbon::parse('2026-11-18T14:03:00Z')->getTimestampMs().'.FBCLID123', $event['user_data']['fbc']);
-            $this->assertStringContainsString('/123456789/events?access_token=token-meta', $sent[1]->url());
+            // O token vai no cabeçalho: a mensagem de falha de conexão traz o endereço inteiro.
+            $this->assertStringEndsWith('/123456789/events', $sent[1]->url());
+            $this->assertSame('Bearer token-meta', $sent[1]->header('Authorization')[0]);
         });
     }
 
