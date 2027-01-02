@@ -2,7 +2,8 @@ import { useSearchParams } from 'react-router-dom';
 import { Avatar, Banner, Button, Card, EmptyState } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
-import { date, dateTime, todayIso } from '@/lib/format';
+import { peekWhen } from '@/components/RowPeek';
+import { todayIso } from '@/lib/format';
 import type { QuickAddContext, QuickAddKind } from '@/app/quickAdd';
 import { MatterDataCard, type EditMatterGroup } from './MatterDataCard';
 import {
@@ -17,14 +18,6 @@ import type { Overview } from './types';
 
 type Navigate = (tab: string, updates?: Record<string, string>) => void;
 type Add = (kind: QuickAddKind, extra?: QuickAddContext) => void;
-type NextActivity = Overview['nextActivities']['items'][number];
-
-function activityWhen(a: NextActivity) {
-  if (a.startAt && !a.allDay) return dateTime(a.startAt);
-  if (a.dueDate) return date(a.dueDate);
-  return a.startAt ? date(a.startAt) : 'Sem data';
-}
-
 function UpcomingActivities({ data, onNavigate }: { data: Overview; onNavigate: Navigate }) {
   const [, setParams] = useSearchParams();
   const { open, items } = data.nextActivities;
@@ -69,7 +62,7 @@ function UpcomingActivities({ data, onNavigate }: { data: Overview; onNavigate: 
                       late && 'font-normal text-destructive',
                     )}
                   >
-                    {activityWhen(a)}
+                    {peekWhen(a)}
                   </span>
                 </div>
                 <Avatar name={a.responsibleName ?? 'Responsável'} size="sm" />

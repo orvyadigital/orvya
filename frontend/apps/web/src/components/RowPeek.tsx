@@ -102,9 +102,11 @@ export function useContactPeek(id: string | null) {
   });
 }
 
-/** Quando a atividade vence ou acontece. */
-export const peekWhen = (a: Pick<PeekDeadline, 'dueDate' | 'startAt' | 'allDay'>) =>
-  a.dueDate ? date(a.dueDate) : a.startAt ? (a.allDay ? date(a.startAt) : dateTime(a.startAt)) : 'Sem data';
+/** Quando a atividade vence ou acontece. O compromisso com hora traz também `dueDate`, que é o dia dele em Brasília. */
+export const peekWhen = (a: Pick<PeekDeadline, 'dueDate' | 'startAt' | 'allDay'>) => {
+  if (a.startAt && !a.allDay) return dateTime(a.startAt);
+  return date(a.dueDate ?? a.startAt) || 'Sem data';
+};
 
 export const linkClass = 'text-primary-text no-underline hover:underline';
 
