@@ -215,3 +215,22 @@
     max-width: min(350px, calc(100vw - 16px));
   }
 }
+
+/* Ícones do menu, dos menus secundários e das listas suspensas do mesmo tamanho à vista, como na Intercom (02/01/2027, pedido do
+   dono): a caixa de 16 px e o desenho de uns 14, pela escala de cada um (layouts/iconScale.ts). */
+:is(#app-rhea, :root[data-shell='app'])
+  :is(
+    [data-slot='sidebar-menu-button'],
+    .sidebar-nav-item,
+    .captain-breeze-recent,
+    [data-slot='dropdown-menu-item'],
+    [data-slot='dropdown-menu-radio-item'],
+    [data-slot='dropdown-menu-sub-trigger'],
+    [data-slot='select-item'],
+    [data-slot='command-item'],
+    .field-option
+  )
+  > .app-icon
+  > svg {
+  scale: var(--icon-fit, 1);
+}

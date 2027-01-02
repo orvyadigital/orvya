@@ -3,6 +3,7 @@
 // tem, como a casa do Início, vem do Material preenchido, reduzido à mesma grade de 16. As marcas (WhatsApp, ODSign e Orvya IA)
 // e o que não está aqui seguem o catálogo do app.
 // Gera também apps/web/src/layouts/appIcons.ts: o mesmo conjunto no app dos escritórios, mais os nomes que só ele usa (`APP`).
+// Depois, rodar scripts/icon-scale.mjs, que iguala o tamanho deles à vista.
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -392,11 +393,13 @@ write('appIcons.ts', [
   '// Gerado por packages/ui/scripts/console-icons.mjs: os ícones do console e os nomes que só o app usa, do',
   '/*! Material Icons (Google) - https://fonts.google.com/icons - License: Apache 2.0 */',
   "import type { IconSet } from '@orvya/ui';",
+  "import { APP_ICON_SCALE } from './iconScale';",
   "import { CONSOLE_ICONS } from './superAdminIcons';",
   '',
   '/** Ícones do app dos escritórios (01/01/2027, pedido do dono): o pacote do console, também nas listas suspensas. */',
   'export const APP_ICONS: IconSet = {',
   '  ...CONSOLE_ICONS,',
+  '  scale: APP_ICON_SCALE,',
   '  paths: {',
   '    ...CONSOLE_ICONS.paths,',
   ...extras.map(line),

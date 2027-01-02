@@ -31,6 +31,8 @@ export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'chi
 export interface IconSet {
   viewBox: string;
   paths: Partial<Record<IconName, string>>;
+  /** A escala que iguala o tamanho do desenho à vista, usada pelo menu e pelas listas (`--icon-fit`, app-rhea.css do app). */
+  scale?: Partial<Record<IconName, number>>;
   /** O conjunto das listas suspensas (menu-icons.tsx). */
   menu?: boolean;
   /** Vale também nas listas suspensas da área, no lugar do conjunto delas (o Console Admin). */
@@ -70,6 +72,7 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Ico
   const symbol: IconName = known ? name : 'question-circle';
   const set = area?.paths[symbol] ? area : base;
   const swapped = set?.paths[symbol];
+  const fit = swapped ? set?.scale?.[symbol] : undefined;
   const entry: { viewBox: string; d: string; stroke?: true } =
     set && swapped ? { viewBox: set.viewBox, d: swapped } : ICON_PATHS[symbol];
   const { viewBox, d } = entry;
@@ -102,7 +105,13 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Ico
       }
     >
       {/* A marca do Orvya IA tem duas cores: o primeiro arco é o azul (styles/orvya-ia.css). */}
-      <svg viewBox={viewBox} {...drawing} aria-hidden="true" focusable="false">
+      <svg
+        viewBox={viewBox}
+        {...drawing}
+        aria-hidden="true"
+        focusable="false"
+        style={fit ? ({ '--icon-fit': fit } as CSSProperties) : undefined}
+      >
         {symbol === 'captain' && !swapped ? (
           d
             .split(/(?=M)/)

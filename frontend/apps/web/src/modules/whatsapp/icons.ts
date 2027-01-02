@@ -1,6 +1,7 @@
 /*! Material Icons e Material Symbols (Google) - https://fonts.google.com/icons - License: Apache 2.0 */
 import type { IconSet } from '@orvya/ui';
 import { PIN_PATH } from '@/components/PinIcon';
+import { WHATSAPP_ICON_SCALE } from '@/layouts/iconScale';
 
 /**
  * Ícones da caixa de entrada: do Material, no desenho cheio (01/01/2027, pedido do dono), que é o que se lê bem em 16 px. Os
@@ -13,6 +14,7 @@ import { PIN_PATH } from '@/components/PinIcon';
  */
 export const WHATSAPP_ICONS: IconSet = {
   viewBox: '0 0 24 24',
+  scale: WHATSAPP_ICON_SCALE,
   paths: {
     // Navegação e ações
     times:
