@@ -97,25 +97,25 @@ const BOTH = {
 
 it('quem também trabalha num escritório volta a ele pelo menu da conta', async () => {
   session.me = BOTH;
-  const post = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
+  const change = vi.spyOn(api, 'switchSession').mockResolvedValue(undefined);
   portal();
   fireEvent.keyDown(await screen.findByRole('button', { name: 'Cliente Portal' }), { key: 'Enter' });
   const open = await screen.findByRole('menuitem', { name: 'Portal do Cliente · Silva Advogados' });
   expect(open.getAttribute('aria-disabled')).toBe('true');
   fireEvent.click(screen.getByRole('menuitem', { name: 'Lima Advocacia' }));
   expect(await screen.findByText('Aplicativo do escritório')).toBeTruthy();
-  expect(post).toHaveBeenCalledWith('/auth/switch-tenant', { tenantId: 't-lima' });
+  expect(change).toHaveBeenCalledWith('/auth/switch-tenant', { tenantId: 't-lima' });
 });
 
 it('com o portal fora do plano, oferece o escritório além do "Sair"', async () => {
   session.me = { ...BOTH, features: { customerPortal: false } };
-  const post = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
+  const change = vi.spyOn(api, 'switchSession').mockResolvedValue(undefined);
   portal();
   await screen.findByText('Portal indisponível');
   expect(screen.getByRole('button', { name: 'Sair' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Lima Advocacia' }));
   expect(await screen.findByText('Aplicativo do escritório')).toBeTruthy();
-  expect(post).toHaveBeenCalledWith('/auth/switch-tenant', { tenantId: 't-lima' });
+  expect(change).toHaveBeenCalledWith('/auth/switch-tenant', { tenantId: 't-lima' });
 });
 
 it('sem outro acesso, o menu da conta não oferece troca', async () => {

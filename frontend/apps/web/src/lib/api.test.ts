@@ -353,7 +353,7 @@ const heldServer = () => {
   };
 };
 
-describe('401 na troca de sessão', () => {
+describe('requisições da sessão anterior na troca de sessão', () => {
   const END = '/superadmin/impersonation/end';
   const onUnauthenticated = vi.fn();
   beforeEach(() => {
@@ -404,6 +404,32 @@ describe('401 na troca de sessão', () => {
     expect(await end).toMatchObject({ status: 500 });
     expect(await early).toMatchObject({ status: 401 });
     expect(onUnauthenticated).toHaveBeenCalledOnce();
+  });
+
+  it('a recusa de contexto que chega no meio da troca de escritório não bloqueia a aba nem descarta a troca', async () => {
+    const changed = () =>
+      new Response(JSON.stringify({ error: { code: 'SESSION_CONTEXT_CHANGED', message: 'Mudou.' } }), {
+        status: 409,
+      });
+    const SWITCH = '/auth/switch-tenant';
+    const deliver = heldServer();
+    const poll = api.get('/documents/bulk-jobs/a').catch((e) => e);
+    const end = api.switchSession(SWITCH, { tenantId: 'b' });
+    await deliver('/documents/bulk-jobs/a', changed());
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(sessionContext.snapshot()).toBeNull();
+    await deliver(SWITCH, new Response('{}'));
+    await expect(end).resolves.toEqual({});
+    expect(await poll).toMatchObject({ name: 'AbortError' });
+    expect(sessionContext.snapshot()).toBeNull();
+    // Se a troca falha, vale o aviso de que o contexto mudou em outra aba.
+    const late = api.get('/documents/bulk-jobs/b').catch((e) => e);
+    const failed = api.switchSession(END).catch((e) => e);
+    await deliver('/documents/bulk-jobs/b', changed());
+    await deliver(END, new Response('{}', { status: 500 }));
+    expect(await failed).toMatchObject({ status: 500 });
+    expect(await late).toMatchObject({ status: 409 });
+    expect(sessionContext.snapshot()).toBe('changed');
   });
 
   it('401 da própria troca encerra a sessão', async () => {

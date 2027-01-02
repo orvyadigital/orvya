@@ -121,8 +121,8 @@ async function request<T>(
     if (contextual && (identity !== sessionContext.identity() || generation !== sessionContext.generation()))
       throw new DOMException('Contexto alterado', 'AbortError');
   };
-  // O 401 de uma requisição que saiu com o cookie da sessão anterior não diz nada sobre a atual. Ele pode chegar antes
-  // da resposta que confirma a troca: por isso espera por ela, menos na própria troca.
+  // O 401 ou a recusa de contexto de uma requisição que saiu com a sessão anterior não diz nada sobre a atual. Pode
+  // chegar antes da resposta que confirma a troca: por isso espera por ela, menos na própria troca.
   const assertSameSession = async () => {
     const switching = opts.switchesSession ? null : sessionContext.switching();
     if (switching) await switching;
@@ -160,7 +160,10 @@ async function toError(
     body?.error?.details,
     body?.error?.requestId ?? res.headers.get('X-Request-Id') ?? undefined,
   );
-  if (e.code === 'SESSION_CONTEXT_CHANGED') sessionContext.block('changed');
+  if (e.code === 'SESSION_CONTEXT_CHANGED') {
+    await assertSameSession?.();
+    sessionContext.block('changed');
+  }
   if (res.status === 401 || e.code === 'UNAUTHENTICATED') {
     await assertSameSession?.();
     onUnauthenticated?.();
@@ -212,8 +215,9 @@ export const api = {
     options: { signal?: AbortSignal; headers?: Record<string, string> } = {},
   ) => request<T>('POST', path, body ?? {}, { query, ...options }),
   /**
-   * POST que revoga a sessão atual e troca o cookie por outra sessão. O 401 das requisições que saíram com o cookie
-   * antigo é descartado, chegue antes ou depois desta resposta. Quem chama recarrega `/auth/me` em seguida.
+   * POST que troca a sessão desta aba: por outra, com outro cookie, ou a mesma em outro escritório. O 401 e a recusa de
+   * contexto das requisições que saíram antes são descartados, cheguem antes ou depois desta resposta. Quem chama
+   * recarrega `/auth/me` em seguida.
    */
   async switchSession<T>(path: string, body?: unknown) {
     const finish = sessionContext.beginSwitch();

@@ -6,7 +6,6 @@ import { cn } from '@orvya/ui/lib/utils';
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator } from '@orvya/ui/shadcn/dropdown-menu';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, useRefreshMe, useSignOut, type Me } from '@/lib/auth';
-import { sessionContext } from '@/lib/sessionContext';
 
 /*
  * Peças da conta da pessoa: o botão do menu no cabeçalho do Portal do Cliente, a troca de escritório ou de portal e o
@@ -48,8 +47,7 @@ function useAccesses() {
     if (!(await draftRegistry.requestExit(confirm))) return;
     const id = toast.loading(portal ? 'Abrindo o Portal do Cliente…' : 'Trocando de escritório…');
     try {
-      await api.post('/auth/switch-tenant', { tenantId });
-      sessionContext.approveTransition();
+      await api.switchSession('/auth/switch-tenant', { tenantId });
       draftRegistry.discardAll();
       await refresh();
       navigate(portal ? '/portal' : '/app/workspace');

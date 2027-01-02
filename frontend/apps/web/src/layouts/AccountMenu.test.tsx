@@ -49,7 +49,7 @@ async function openMenu(access: Pick<Me, 'memberships' | 'accesses'>) {
 }
 
 it('leva ao Portal do Cliente do escritório que atende a pessoa', async () => {
-  const post = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
+  const change = vi.spyOn(api, 'switchSession').mockResolvedValue(undefined);
   await openMenu({
     memberships: [{ ...silva, tenantStatus: 'ACTIVE' }],
     accesses: [
@@ -60,7 +60,7 @@ it('leva ao Portal do Cliente do escritório que atende a pessoa', async () => {
   expect(screen.getByRole('menuitem', { name: 'Silva Advogados' }).getAttribute('aria-disabled')).toBe('true');
   fireEvent.click(screen.getByRole('menuitem', { name: 'Portal do Cliente · Lima Advocacia' }));
   expect(await screen.findByText('Portal aberto')).toBeTruthy();
-  expect(post).toHaveBeenCalledWith('/auth/switch-tenant', { tenantId: 't-lima' });
+  expect(change).toHaveBeenCalledWith('/auth/switch-tenant', { tenantId: 't-lima' });
 });
 
 it('com a API anterior, troca entre os escritórios; com um só, não oferece a troca', async () => {
