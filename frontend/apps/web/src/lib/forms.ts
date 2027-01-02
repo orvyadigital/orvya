@@ -4,6 +4,7 @@ import { useToast, type ToastId } from '@orvya/ui';
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
 import { VALIDATION_MESSAGE } from '@orvya/shared';
 import { ApiError, errorMessage } from './api';
+import { contentSignature } from './useEditorGuard';
 
 type ErrorToast = { error: (m: string, options?: { id?: ToastId }) => unknown };
 
@@ -43,6 +44,19 @@ export function changedFields<T extends object>(body: T, opened: object): Partia
   return Object.fromEntries(
     entries.filter(([key, value]) => (LINK.includes(key) ? linkChanged : !same(key, value))),
   ) as Partial<T>;
+}
+
+/**
+ * Para o PUT que troca o registro inteiro: o campo que a pessoa não mudou, e outro administrador gravou com o formulário
+ * aberto, vai como está agora. Com o valor da abertura, salvar desfaria a alteração dele.
+ */
+export function withNewerFields(body: object, opened: object, now: object) {
+  const [mine, before, current] = [body, opened, now] as Record<string, unknown>[];
+  const same = (a: unknown, b: unknown) => contentSignature(a) === contentSignature(b);
+  const newer = Object.keys(mine).filter(
+    (key) => same(mine[key], before[key]) && !same(current[key], before[key]),
+  );
+  return { ...mine, ...Object.fromEntries(newer.map((key) => [key, current[key]])) };
 }
 
 /** Mensagem de erro de um campo (inclusive caminhos aninhados "a.b.0.c"). */

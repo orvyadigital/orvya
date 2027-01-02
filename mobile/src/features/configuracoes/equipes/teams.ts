@@ -34,5 +34,21 @@ const schema = z.object({
   memberIds: z.array(z.string()).min(1, 'Adicione pelo menos uma pessoa'),
 });
 
+/**
+ * O PUT troca a equipe inteira: o que mudou no formulário é aplicado à equipe como está agora, para não trazer de volta
+ * quem outro administrador retirou com ele aberto.
+ */
+export function teamToSave({ name, memberIds }: TeamValues, opened: OfficeTeam, now: OfficeTeam) {
+  const before = opened.members.map((member) => member.userId);
+  const chosen = memberIds.map((member) => member.id);
+  const removed = before.filter((id) => !chosen.includes(id));
+  const kept = now.members.map((member) => member.userId).filter((id) => !removed.includes(id));
+  const added = chosen.filter((id) => !before.includes(id));
+  return {
+    name: name.trim() === opened.name ? now.name : name.trim(),
+    memberIds: [...new Set([...kept, ...added])],
+  };
+}
+
 export const parseTeam = ({ name, memberIds }: TeamValues) =>
   schema.safeParse({ name, memberIds: memberIds.map((member) => member.id) });

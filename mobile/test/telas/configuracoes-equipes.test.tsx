@@ -125,6 +125,24 @@ test('a edição parte de quem está na equipe agora, e não da lista que ficou 
   });
 });
 
+test('salvar não traz de volta quem outro administrador retirou com o formulário aberto', async () => {
+  await open(LIST, { 'PUT /office/teams/e-civel': TEAMS[0] });
+  await press(/^Equipe Cível/);
+  await fireEvent.changeText(await screen.findByLabelText('Nome'), 'Equipe Cível e Família');
+  // Nesse meio-tempo, a Carla saiu e o Rafael entrou.
+  const members = [
+    { userId: 'u-paulo', name: 'Paulo Reis' },
+    { userId: 'u-rafael', name: 'Rafael Prado' },
+  ];
+  server.on({ 'GET /office/teams': [{ ...TEAMS[0], members }, TEAMS[1]] });
+  await press('Salvar');
+  expect(await screen.findByText('Equipe atualizada.')).toBeTruthy();
+  expect(server.sent('PUT /office/teams/e-civel')[0].body).toEqual({
+    name: 'Equipe Cível e Família',
+    memberIds: ['u-paulo', 'u-rafael'],
+  });
+});
+
 test('excluir no fim do formulário fecha a folha, mesmo com alterações', async () => {
   const alert = answerAlert('Excluir');
   await open(LIST, { 'DELETE /office/teams/e-civel': undefined });

@@ -18,7 +18,11 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   access.admin = true;
+  openedNumber.current = 8;
 });
+
+/** Número da próxima fatura no servidor, que pode mudar com a tela aberta. */
+const openedNumber = { current: 8 };
 
 function openSettings(extra: { taxes?: { name: string; pct: number; minRetention: number }[] } = {}) {
   const billing = {
@@ -30,7 +34,10 @@ function openSettings(extra: { taxes?: { name: string; pct: number; minRetention
     ...extra,
   };
   vi.spyOn(api, 'get').mockImplementation(
-    async (path) => (path === '/office/billing-settings' ? billing : []) as never,
+    async (path) =>
+      (path === '/office/billing-settings'
+        ? { ...billing, nextInvoiceNumber: openedNumber.current }
+        : []) as never,
   );
   render(
     <MemoryRouter initialEntries={['/app/config/finance/billing']}>
@@ -61,6 +68,23 @@ it('edita somente os campos de faturamento exibidos no Financeiro', async () => 
       taxes: [],
       simplesNacional: true,
     }),
+  );
+});
+
+it('salvar os impostos não volta o número, que avançou com uma fatura emitida com a tela aberta', async () => {
+  const save = vi.spyOn(api, 'put').mockResolvedValue({});
+  openSettings({ taxes: [{ name: 'ISS', pct: 1.5, minRetention: 10 }] });
+  fireEvent.change(await screen.findByLabelText('Nome do imposto'), { target: { value: 'ISSQN' } });
+  openedNumber.current = 12;
+  fireEvent.click(await saveButton());
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith(
+      '/office/billing-settings',
+      expect.objectContaining({
+        nextInvoiceNumber: 12,
+        taxes: [expect.objectContaining({ name: 'ISSQN' })],
+      }),
+    ),
   );
 });
 

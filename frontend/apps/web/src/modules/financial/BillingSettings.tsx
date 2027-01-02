@@ -17,7 +17,7 @@ import {
 import { ErrorCard } from '@/components/ErrorCard';
 import { SettingsSave, SettingsSection, useFormSource } from '@/components/SettingsSection';
 import { api } from '@/lib/api';
-import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
+import { applyApiErrors, fieldError, onInvalid, withNewerFields } from '@/lib/forms';
 
 const formSchema = billingSettingsSchema.pick({
   nextInvoiceNumber: true,
@@ -74,7 +74,12 @@ function BillingForm({
     },
   });
   const save = useMutation({
-    mutationFn: (v: BillingFV) => api.put('/office/billing-settings', v),
+    // O número avança a cada fatura emitida, também com esta tela aberta.
+    mutationFn: async (v: BillingFV) =>
+      api.put(
+        '/office/billing-settings',
+        withNewerFields(v, billing, await api.get<Billing>('/office/billing-settings')),
+      ),
     onMutate: () => toast.loading('Salvando dados do faturamento…'),
     onSuccess: (_r, values, id) => {
       toast.success('Dados do faturamento atualizados.', { id });

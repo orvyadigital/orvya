@@ -22,6 +22,8 @@ import {
 import { formatCpfCnpj, SUSPEND_REASON_LABEL } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
+import { changedFields } from '@/lib/forms';
+import { contentSignature } from '@/lib/useEditorGuard';
 import { useOperationToast, type AdminPage, type OperationTracking } from '../ui';
 import { CYCLE_OPTIONS } from '../format';
 import type { AuditItem } from './shared';
@@ -200,7 +202,7 @@ export function useExportTracker(tenantId: string): TrackExport {
 function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const [v, setV] = useState({
+  const [opened] = useState({
     name: t.name,
     slug: t.slug,
     document: t.document ? formatCpfCnpj(t.document) : '',
@@ -210,14 +212,21 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
     phone: t.phone ?? '',
     website: t.website ?? '',
   });
-  const [addr, setAddr] = useState<Record<string, string>>(() =>
+  const [openedAddress] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(officeAddress(t)).map(([k, x]) => [k, x ?? ''])),
   );
+  const [v, setV] = useState(opened);
+  const [addr, setAddr] = useState(openedAddress);
   const [errs, setErrs] = useState<Record<string, string>>({});
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) =>
     setV((o) => ({ ...o, [k]: e.target.value }));
   const m = useMutation({
-    mutationFn: () => api.patch(`/superadmin/tenants/${t.id}`, { ...v, address: addr }),
+    // Só o que mudou nesta janela: o escritório pode ter atualizado o resto enquanto ela estava aberta.
+    mutationFn: () =>
+      api.patch(`/superadmin/tenants/${t.id}`, {
+        ...changedFields(v, opened),
+        ...(contentSignature(addr) !== contentSignature(openedAddress) ? { address: addr } : {}),
+      }),
     onMutate: () => toast.loading('Salvando dados do escritório…'),
     onSuccess: (_r, _v, id) => {
       toast.success('Dados do escritório atualizados.', { id });

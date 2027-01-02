@@ -16,6 +16,7 @@ import {
 import { cleanCpfCnpj } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
+import { withNewerFields } from '@/lib/forms';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useIaName } from '@/modules/captain/brand';
 
@@ -107,17 +108,23 @@ function OfficeLegalForm({
   const [piecesCity, setPiecesCity] = useState(office.piecesCity ?? '');
   const [p, setP] = useState<LegalProfile>(() => profileOf(office.legalProfile));
   const save = useMutation({
-    mutationFn: () =>
-      api.put('/office/legal', {
-        legalName,
-        piecesCity,
-        legalProfile: {
-          ...p,
-          signers: p.signers.filter((s) => s.name.trim()),
-          defaultProxy: { ...p.defaultProxy, cpf: cleanCpfCnpj(p.defaultProxy.cpf) },
-          payoutAccount: { ...p.payoutAccount, document: cleanCpfCnpj(p.payoutAccount.document) },
-        },
-      }),
+    mutationFn: async () => {
+      const now = await api.get<OfficeLegal>('/office');
+      const profile = {
+        ...p,
+        signers: p.signers.filter((s) => s.name.trim()),
+        defaultProxy: { ...p.defaultProxy, cpf: cleanCpfCnpj(p.defaultProxy.cpf) },
+        payoutAccount: { ...p.payoutAccount, document: cleanCpfCnpj(p.payoutAccount.document) },
+      };
+      return api.put('/office/legal', {
+        ...withNewerFields({ legalName, piecesCity }, office, now),
+        legalProfile: withNewerFields(
+          profile,
+          profileOf(office.legalProfile),
+          profileOf(now.legalProfile),
+        ),
+      });
+    },
     onMutate: () => toast.loading('Salvando…'),
     onSuccess: (_r, _v, id) => {
       toast.success('Peças e assinaturas atualizadas.', { id });

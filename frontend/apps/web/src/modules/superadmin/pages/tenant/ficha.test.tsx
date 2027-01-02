@@ -195,19 +195,20 @@ it('as observações não mudam enquanto são salvas, e o que se digita logo dep
   expect(screen.queryByText(/Os dados salvos foram atualizados durante sua edição/)).toBeNull();
 });
 
-it('mostra o CEP que o escritório cadastrou e o devolve ao salvar o cadastro', async () => {
+it('mostra o CEP que o escritório cadastrou e, mudado o endereço, manda só ele', async () => {
   const address = { zipCode: '01310-100', street: 'Avenida Paulista', city: 'São Paulo', state: 'SP' };
   open(office('A', { address }));
   const patch = vi.spyOn(api, 'patch').mockResolvedValue({} as never);
   await screen.findByText(/01310-100/);
   fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
   const drawer = await screen.findByRole('dialog', { name: 'Editar escritório' });
-  expect((within(drawer).getByLabelText('CEP') as HTMLInputElement).value).toBe('01310-100');
+  const zipCode = within(drawer).getByLabelText('CEP') as HTMLInputElement;
+  expect(zipCode.value).toBe('01310-100');
+  fireEvent.change(zipCode, { target: { value: '01310-200' } });
   fireEvent.click(within(drawer).getByRole('button', { name: 'Salvar alterações' }));
   await waitFor(() => expect(patch).toHaveBeenCalled());
-  expect(patch.mock.calls[0][1]).toMatchObject({ address });
   // As observações ficam em outro cartão: esta gaveta não as manda.
-  expect(patch.mock.calls[0][1]).not.toHaveProperty('internalNotes');
+  expect(patch.mock.calls[0][1]).toEqual({ address: { ...address, zipCode: '01310-200' } });
 });
 
 it('lê também o CEP gravado com o nome antigo e o manda no campo certo', async () => {
@@ -216,11 +217,12 @@ it('lê também o CEP gravado com o nome antigo e o manda no campo certo', async
   await screen.findByText(/80010-000/);
   fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
   const drawer = await screen.findByRole('dialog', { name: 'Editar escritório' });
+  fireEvent.change(within(drawer).getByLabelText('Cidade'), { target: { value: 'Londrina' } });
   fireEvent.click(within(drawer).getByRole('button', { name: 'Salvar alterações' }));
   await waitFor(() => expect(patch).toHaveBeenCalled());
   expect((patch.mock.calls[0][1] as { address: unknown }).address).toEqual({
     zipCode: '80010-000',
-    city: 'Curitiba',
+    city: 'Londrina',
   });
 });
 

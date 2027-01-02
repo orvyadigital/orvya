@@ -1,5 +1,5 @@
 import { SettingsSave, SettingsSection, useFormSource } from '@/components/SettingsSection';
-import { contentSignature, useEditorGuard } from '@/lib/useEditorGuard';
+import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useRef, useState, useId } from 'react';
 import { Input as FileInput } from '@orvya/ui/shadcn/input';
@@ -24,7 +24,7 @@ import { officeSchema, onlyDigits, UFS } from '@orvya/shared';
 import type { z } from 'zod';
 import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
-import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
+import { applyApiErrors, fieldError, onInvalid, withNewerFields } from '@/lib/forms';
 import { useIaName } from '@/modules/captain/brand';
 
 interface Office {
@@ -273,18 +273,11 @@ function DangerZone({ office: o }: { office?: Office }) {
 
 type OfficeFV = z.input<typeof officeSchema> & { areasText?: string };
 
-/**
- * O PUT /office troca todos os dados: o campo que a pessoa não mudou, e outro administrador gravou com o formulário
- * aberto, vai como está agora. Com o valor da abertura, salvar desfaria a alteração dele.
- */
-function withNewerFields(body: object, opened: object, now: object) {
-  const [mine, before, current] = [body, opened, now] as Record<string, unknown>[];
-  const same = (a: unknown, b: unknown) => contentSignature(a) === contentSignature(b);
-  const newer = Object.keys(mine).filter(
-    (key) => same(mine[key], before[key]) && !same(current[key], before[key]),
-  );
-  return { ...mine, ...Object.fromEntries(newer.map((key) => [key, current[key]])) };
-}
+/** O endereço como este formulário o manda: o cadastrado no Super Admin vem sem o tipo, e pode vir sem o país. */
+const withAddressDefaults = ({ address, ...office }: Office) => ({
+  ...office,
+  address: address && { ...address, type: 'BUSINESS', country: address.country ?? 'Brasil' },
+});
 
 function OfficeForm({
   office,
@@ -347,7 +340,11 @@ function OfficeForm({
           : {}),
         ...(typeof office.consultationWaitDays === 'number' ? { consultationWaitDays: waitDaysValue } : {}),
       };
-      return api.put('/office', withNewerFields(body, office, await api.get<Office>('/office')));
+      const now = await api.get<Office>('/office');
+      return api.put(
+        '/office',
+        withNewerFields(body, withAddressDefaults(office), withAddressDefaults(now)),
+      );
     },
     onMutate: () => toast.loading('Salvando dados do escritório…'),
     onSuccess: (_r, _v, id) => {

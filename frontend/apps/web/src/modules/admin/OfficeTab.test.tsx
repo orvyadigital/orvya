@@ -14,7 +14,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(logo?: boolean) {
+function open(logo?: boolean, address: { city: string } | null = null) {
   const office = {
     id: 't1',
     name: 'Silva Advogados',
@@ -24,7 +24,7 @@ function open(logo?: boolean) {
     email: null,
     phone: null,
     website: null,
-    address: null,
+    address,
     practiceAreas: [],
     ...(logo === undefined ? {} : { hasLogo: logo }),
   };
@@ -72,9 +72,15 @@ it('os dados são editados na própria página: o Salvar só acende com alteraç
 });
 
 it('salvar não desfaz o que outro administrador gravou com o formulário aberto', async () => {
-  const office = open();
+  // O endereço cadastrado no Super Admin não traz o tipo nem o país.
+  const office = open(undefined, { city: 'Curitiba' });
   const name = await screen.findByDisplayValue('Silva Advogados');
-  vi.mocked(api.get).mockResolvedValue({ ...office, phone: '(41) 3333-4444', practiceAreas: ['Cível'] });
+  vi.mocked(api.get).mockResolvedValue({
+    ...office,
+    phone: '(41) 3333-4444',
+    practiceAreas: ['Cível'],
+    address: { city: 'Londrina' },
+  });
   const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
   fireEvent.change(name, { target: { value: 'Silva e Souza Advogados' } });
   const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar' });
@@ -87,6 +93,7 @@ it('salvar não desfaz o que outro administrador gravou com o formulário aberto
         name: 'Silva e Souza Advogados',
         phone: '(41) 3333-4444',
         practiceAreas: ['Cível'],
+        address: expect.objectContaining({ city: 'Londrina' }),
       }),
     ),
   );

@@ -148,15 +148,8 @@ it('edita os dados do escritório na gaveta e mostra o erro do identificador já
   });
   fireEvent.click(within(drawer).getByRole('button', { name: 'Salvar alterações' }));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-  expect(patch).toHaveBeenLastCalledWith(
-    '/superadmin/tenants/office',
-    expect.objectContaining({
-      name: 'Silva Advocacia',
-      slug: 'silva-advocacia',
-      email: 'contato@silva.example.test',
-      address: { city: 'Campinas' },
-    }),
-  );
+  // O resto pode ter sido atualizado pelo próprio escritório com a janela aberta.
+  expect(patch).toHaveBeenLastCalledWith('/superadmin/tenants/office', { slug: 'silva-advocacia' });
 });
 
 const DAY = 86_400_000;

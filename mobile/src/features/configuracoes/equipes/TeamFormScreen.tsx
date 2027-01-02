@@ -10,7 +10,7 @@ import { adminForm } from '../adminOnly';
 import { FormQuery } from '../FormQuery';
 import { invalidLabels, useEditedRecord } from '../records';
 import { useFormRemoval } from '../useFormRemoval';
-import { parseTeam, teamValues, type OfficeTeam } from './teams';
+import { parseTeam, teamToSave, teamValues, type OfficeTeam } from './teams';
 import { useTeamRemoval } from './useTeamRemoval';
 
 const NEW_TITLE = 'Adicionar equipe';
@@ -43,8 +43,11 @@ function TeamForm({ team }: { team?: OfficeTeam }) {
     return form.submit(
       () => problemsOf(parsed),
       async () => {
-        if (team) await api.put(`/office/teams/${team.id}`, parsed.data);
-        else await api.post('/office/teams', parsed.data);
+        if (team) {
+          const teams = await api.get<OfficeTeam[]>('/office/teams');
+          const now = teams.find(({ id }) => id === team.id) ?? team;
+          await api.put(`/office/teams/${team.id}`, teamToSave(values, team, now));
+        } else await api.post('/office/teams', parsed.data);
         toast.success(team ? 'Equipe atualizada.' : 'Equipe adicionada.');
         void refresh('office', 'lookups');
       },
