@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
   Autocomplete,
   Banner,
@@ -140,6 +140,23 @@ const Detail = ({ late, children }: { late?: boolean; children: ReactNode }) => 
 );
 
 export const muted = 'm-0 px-5 py-1 text-[13px] text-muted-foreground';
+
+/** No lugar da lista vazia: que não há nada, só a resposta do servidor diz. Sem ela, a linha busca de novo. */
+const Empty = ({
+  query,
+  children,
+}: {
+  query: Pick<UseQueryResult, 'isError' | 'isPending' | 'refetch'>;
+  children: ReactNode;
+}) =>
+  query.isError ? (
+    <Row icon="sync-alt" onClick={() => void query.refetch()}>
+      Não foi possível carregar.
+      <Detail>Tentar de novo</Detail>
+    </Row>
+  ) : (
+    <p className={muted}>{query.isPending ? 'Carregando…' : children}</p>
+  );
 
 /**
  * Quem está do outro lado: ficha, responsável, processo da conversa e o que o escritório tem em aberto com o cliente
@@ -349,9 +366,7 @@ export function ContactPanel({
               {m.title}
             </Row>
           ))}
-          {!matters.length && (
-            <p className={muted}>{context.isLoading ? 'Carregando…' : 'Nenhum processo.'}</p>
-          )}
+          {!matters.length && <Empty query={context}>Nenhum processo.</Empty>}
           {(context.data?.mattersTotal ?? matters.length) > 5 && (
             <Row icon="user" to={`/app/contacts/${contactId}`}>
               Ver todos na ficha
@@ -367,9 +382,7 @@ export function ContactPanel({
               {x.subject}
             </Row>
           ))}
-          {!consultations.data?.items.length && (
-            <p className={muted}>{consultations.isLoading ? 'Carregando…' : 'Nenhum atendimento.'}</p>
-          )}
+          {!consultations.data?.items.length && <Empty query={consultations}>Nenhum atendimento.</Empty>}
         </Block>
       )}
 

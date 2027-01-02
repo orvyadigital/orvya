@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Checkbox, Modal, ModalActions } from '@orvya/ui';
+import { ErrorCard } from '@/components/ErrorCard';
 import { usePerms } from '@/lib/auth';
 import { useTags } from '@/modules/tags/api';
 import { TagLabel } from '@/modules/tags/TagChips';
@@ -43,8 +44,10 @@ export function ListsModal({
       <p className="mt-0 text-sm text-muted-foreground">
         São as etiquetas do escritório, e aparecem para todos que atendem este número.
       </p>
-      {tags.isLoading ? (
+      {tags.isPending ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
+      ) : tags.isError && !tags.data ? (
+        <ErrorCard error={tags.error} onRetry={() => tags.refetch()} />
       ) : (
         <div role="group" aria-label="Etiquetas" className="flex max-h-72 flex-col gap-2 overflow-y-auto">
           {list.map((tag) => (

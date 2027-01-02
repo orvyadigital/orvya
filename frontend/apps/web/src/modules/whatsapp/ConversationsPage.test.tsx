@@ -93,12 +93,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(id: string) {
+function open(id: string, other: (path: string) => unknown = () => []) {
   vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
     if (path === '/whatsapp/summary') return summary;
     if (path === '/whatsapp/conversations') return { items: CONVERSATIONS, nextCursor: null };
     if (path === '/contacts') return { items: CONTACTS, nextCursor: null, total: 3, totalAll: 3 };
-    return CONVERSATIONS.find((c) => path === `/whatsapp/conversations/${c.id}`) ?? [];
+    return CONVERSATIONS.find((c) => path === `/whatsapp/conversations/${c.id}`) ?? other(path);
   }) as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
@@ -136,6 +136,51 @@ it('os dados do contato começam abertos, fecham no X e voltam pelo nome', async
 
   fireEvent.click(name);
   expect(panel()).not.toBeNull();
+});
+
+it('sem resposta do servidor, a tela oferece buscar de novo em vez de dizer que não há nada', async () => {
+  CONVERSATIONS[0]!.contact = { id: 'p1', name: 'Maria da Silva', isClient: true };
+  try {
+    let down = true;
+    open('c1', (path) => {
+      if (down && ['/messages/context', '/consultations', '/tags'].includes(path))
+        throw new TypeError('Failed to fetch');
+      if (path === '/messages/context') return { matters: [{ id: 'm1', title: 'Inventário' }] };
+      return path === '/consultations' ? { items: [] } : [];
+    });
+    const retries = () => screen.getAllByRole('button', { name: /Tentar de novo/ });
+    await waitFor(() => expect(retries()).toHaveLength(2));
+    const [matters, consultations] = retries();
+    expect(screen.queryByText('Nenhum processo.')).toBeNull();
+    expect(screen.queryByText('Nenhum atendimento.')).toBeNull();
+    fireEvent.keyDown(document.body, { key: '#' });
+    const dialog = await screen.findByRole('dialog', { name: 'Etiquetas da conversa' });
+    expect(await within(dialog).findByRole('button', { name: 'Tentar novamente' })).toBeTruthy();
+    expect(within(dialog).queryByText('Nenhuma etiqueta cadastrada.')).toBeNull();
+
+    down = false;
+    fireEvent.click(matters!);
+    expect(await screen.findByText('Inventário')).toBeTruthy();
+    fireEvent.click(consultations!);
+    expect(await screen.findByText('Nenhum atendimento.')).toBeTruthy();
+  } finally {
+    CONVERSATIONS[0]!.contact = null;
+  }
+});
+
+it('se a lista de quem atende a conversa não vem, dá para atribuir a quem atende algum número', async () => {
+  summary.people = [{ id: 'u1', name: 'Paula Responsável', open: 1 }];
+  try {
+    open('c1', (path) => {
+      if (path.endsWith('/people')) throw new TypeError('Failed to fetch');
+      return [];
+    });
+    await screen.findByRole('button', { name: 'Maria da Silva' });
+    fireEvent.keyDown(document.body, { key: 'a' });
+    expect(await screen.findByRole('option', { name: 'Paula Responsável' })).toBeTruthy();
+  } finally {
+    delete summary.people;
+  }
 });
 
 it('uma atualização que falha não derruba a conversa aberta; a que some, sim', async () => {

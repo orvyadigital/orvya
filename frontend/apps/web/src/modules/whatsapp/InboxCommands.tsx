@@ -374,14 +374,14 @@ function AssignPalette({
   const me = useMe().user.id;
   const single = targets.length === 1 ? targets[0]! : null;
   const people = usePeople(single?.id ?? '', !!single);
-  // Em lote, todos que atendem algum número; o servidor recusa quem não atende o daquela conversa.
-  const list = (single ? people.data : summary.people) ?? [];
+  // Em lote, ou se a busca falhar, todos que atendem algum número; o servidor recusa quem não atende o daquela conversa.
+  const list = people.data ?? (single && !people.isError ? [] : (summary.people ?? []));
   const ordered = [...list.filter((p) => p.id === me), ...list.filter((p) => p.id !== me)];
   return (
     <Palette
       title="Atribuir a"
       placeholder="Procurar uma pessoa"
-      empty={single && people.isLoading ? 'Carregando…' : undefined}
+      empty={single && people.isPending ? 'Carregando…' : undefined}
       options={(term) =>
         match(
           [
