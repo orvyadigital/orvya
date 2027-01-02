@@ -35,6 +35,20 @@ class SubscriptionRows
         return strcmp((string) B::isoOf($at), B::todaySP()) > 0 ? $at : B::dateOf(B::addDaysIso(B::todaySP(), 1));
     }
 
+    /** Valor e ciclo da recorrência no provedor: os da mudança agendada, que vão para lá ao agendar. @return array{0: float, 1: string} */
+    public static function recurrence(Subscription $s): array
+    {
+        $value = $s->pendingChangeAt && $s->pendingPrice !== null ? (float) Js::number($s->pendingPrice) : B::subscriptionValue($s, $s->plan);
+
+        return [$value, ($s->pendingChangeAt ? $s->pendingCycle : null) ?? $s->cycle];
+    }
+
+    /** A renovação da mudança agendada já foi paga: o período gravado é o dela, com o plano e o preço novos. */
+    public static function changePaid(Subscription $s): bool
+    {
+        return $s->currentPeriodStart !== null && PlatformInvoiceWrites::afterScheduledChange($s, $s->currentPeriodStart);
+    }
+
     /** Marca `planVersion: { increment: 1 }` nos dados de `saveSub`. */
     public static function planVersionUp(): mixed
     {

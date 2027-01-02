@@ -81,6 +81,36 @@ class AssinaturaReativacaoTest extends TestCase
         $this->assertSame('700.00', B::fixed2($this->renovar($t)->value));
     }
 
+    /** O período seguinte já foi pago pelo preço do plano menor: cancelar não deixa o plano maior valendo nele. */
+    public function test_cancelar_mantem_a_mudanca_agendada_que_ja_teve_a_renovacao_paga(): void
+    {
+        $t = $this->ativo('BUSINESS');
+        $troca = B::isoOf($this->sub($t)->currentPeriodEnd);
+        $t['client']->post('/subscription/change-plan', ['planCode' => 'ESSENCIAL', 'cycle' => 'MONTHLY'])->assertOk();
+        $t['sa']['client']->post("/superadmin/invoices/{$this->aberta($t)->id}/simulate", ['event' => 'PAYMENT_RECEIVED'])->assertStatus(202);
+        $fim = B::isoOf($this->sub($t)->currentPeriodEnd);
+
+        $r = $t['client']->post('/subscription/cancel', ['reason' => 'x'])->assertOk();
+        $this->assertSame(['ESSENCIAL', $troca, $fim], [$r->json('pendingPlan.code'), substr((string) $r->json('pendingChangeAt'), 0, 10), substr((string) $r->json('cancelAt'), 0, 10)]);
+
+        // Desfeito o cancelamento, a recorrência volta com o que a próxima renovação vai custar.
+        $t['client']->post('/subscription/reactivate')->assertOk();
+        $remota = $this->remota($t);
+        $this->assertEquals([119, 'ACTIVE', $fim], [$remota['value'], $remota['status'], $remota['nextDueDate']]);
+
+        // Na data, a mudança vale só aqui: a recorrência continua parada até o acesso terminar.
+        $t['client']->post('/subscription/cancel', ['reason' => 'x'])->assertOk();
+        $this->em($t, $troca, '12:00');
+        app(SubscriptionService::class)->applyScheduled();
+        $s = $this->sub($t);
+        $this->assertSame(['ESSENCIAL', '119.00', null, 'ACTIVE'], [$s->plan->code, B::fixed2($s->contractedPrice), $s->pendingPlanId, $s->status]);
+        $this->assertSame('INACTIVE', $this->remota($t)['status']);
+
+        $this->em($t, $fim, '12:00');
+        app(SubscriptionService::class)->applyScheduled();
+        $this->assertSame('CANCELED', $this->sub($t)->status);
+    }
+
     private function em(array &$t, string $dia, string $hora): void
     {
         Carbon::setTestNow(Carbon::parse("{$dia}T{$hora}:00-03:00"));

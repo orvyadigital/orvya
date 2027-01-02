@@ -238,17 +238,17 @@ export function SubscriptionsTab() {
               key: 'pending',
               width: 160,
               header: 'Mudança agendada',
-              render: (r) =>
-                r.pendingPlan ? (
+              render: (r) => {
+                const cancels = r.cancelAt && r.status !== 'CANCELED' ? `Cancela em ${date(r.cancelAt)}` : '';
+                if (!r.pendingPlan) return cancels || '—';
+                return (
                   <>
                     <Icon name="arrow-right" size="sm" className="align-[-4px]" />{' '}
                     {`${r.pendingPlan.code} em ${date(r.pendingChangeAt)}`}
+                    {cancels && <Sub>{cancels}</Sub>}
                   </>
-                ) : r.cancelAt && r.status !== 'CANCELED' ? (
-                  `Cancela em ${date(r.cancelAt)}`
-                ) : (
-                  '—'
-                ),
+                );
+              },
             },
           ]}
           rowMenuLabel={(r) => `Ações para ${r.tenant.name}`}

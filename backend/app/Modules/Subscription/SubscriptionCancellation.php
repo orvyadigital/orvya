@@ -7,6 +7,7 @@ use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Support\Js;
+use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Models\Subscription;
 use App\Modules\Coupons\CouponsService;
@@ -108,8 +109,10 @@ class SubscriptionCancellation
                         }
                     }
                 }
-                Db::adminTx(function () use ($s, $cancelAt, $reason, $tenantId) {
-                    SubscriptionRows::saveSub($s->id, ['cancelAt' => $cancelAt, 'cancelReason' => $reason, 'asaasStatus' => Js::truthy($s->asaasSubscriptionId) ? 'INACTIVE' : $s->asaasStatus, 'lastAsaasOpAt' => Carbon::now()] + SubscriptionRows::PENDING_CLEAR);
+                // A mudança agendada com a renovação já paga continua valendo na data dela, até o fim do acesso.
+                $pending = $end && SubscriptionRows::changePaid($s) ? [] : SubscriptionRows::PENDING_CLEAR;
+                Db::adminTx(function () use ($s, $cancelAt, $reason, $tenantId, $pending) {
+                    SubscriptionRows::saveSub($s->id, ['cancelAt' => $cancelAt, 'cancelReason' => $reason, 'asaasStatus' => Js::truthy($s->asaasSubscriptionId) ? 'INACTIVE' : $s->asaasStatus, 'lastAsaasOpAt' => Carbon::now()] + $pending);
                     $this->audit->log(['action' => 'subscription.cancel', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['status' => $s->status], 'after' => ['when' => 'PERIOD_END', 'cancelAt' => $cancelAt], 'reason' => $reason]);
                 });
                 if (! $end) {
@@ -233,17 +236,19 @@ class SubscriptionCancellation
             if (self::reached($s->cancelAt)) {
                 throw Errors::conflict('CANCEL_ALREADY_EFFECTIVE', 'A data do cancelamento já foi atingida. Aguarde a conclusão para solicitar uma nova contratação.');
             }
-            $value = B::subscriptionValue($s, $s->plan);
+            [$value, $cycle] = SubscriptionRows::recurrence($s);
             $recurring = Js::truthy($s->asaasSubscriptionId) && $value > 0;
             $gw = $recurring ? $this->gateway->asaas()->platform() : null;
             // Assinatura de outro ambiente: o cancelamento valeu só no Orvya e é desfeito só nele.
             if (SubscriptionGateway::inEnvironment($gw, $s->asaasSubscriptionId)) {
                 try {
                     // A mudança agendada já tinha levado ao provedor o valor e o ciclo novos, e o cancelamento a descartou:
-                    // a recorrência volta com as condições do plano atual, não com as que estavam gravadas lá.
+                    // a recorrência volta com as condições do plano atual, não com as que estavam gravadas lá. A que já teve a
+                    // renovação paga segue agendada, e é com as condições dela que a próxima sai.
+                    $plan = $s->pendingChangeAt && Js::truthy($s->pendingPlanId) ? Plan::admin()->find($s->pendingPlanId) : $s->plan;
                     $gw->updateSubscription($s->asaasSubscriptionId, [
                         'status' => 'ACTIVE', 'billingType' => B::hostedBillingType($s->billingType), 'nextDueDate' => B::isoOf($s->currentPeriodEnd) ?? B::addDaysIso(B::todaySP(), 1),
-                        'value' => $value, 'cycle' => $s->cycle, 'description' => SubscriptionRows::description($s->plan, $s->cycle),
+                        'value' => $value, 'cycle' => $cycle, 'description' => SubscriptionRows::description($plan, $cycle),
                     ]);
                 } catch (AppError $e) {
                     throw $e;

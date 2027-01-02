@@ -78,7 +78,7 @@ class SubscriptionSchedules
             try {
                 $this->lock->withLock($row->tenantId, function () use ($row, $now, &$changed) {
                     $full = $this->lookup->load($row->tenantId);
-                    if (! $full->pendingChangeAt || $full->pendingChangeAt->gt($now) || $full->status === 'CANCELED' || $full->cancelAt) {
+                    if (! $full->pendingChangeAt || $full->pendingChangeAt->gt($now) || $full->status === 'CANCELED' || ($full->cancelAt && ! SubscriptionRows::changePaid($full))) {
                         return;
                     }
                     $plan = Js::truthy($full->pendingPlanId) ? Plan::admin()->with('prices')->find($full->pendingPlanId) : $full->plan;
@@ -90,7 +90,8 @@ class SubscriptionSchedules
                     if ($value === null) {
                         throw Errors::conflict('PLAN_CYCLE_UNAVAILABLE', 'O ciclo da mudança agendada não está disponível.');
                     }
-                    if (Js::truthy($full->asaasSubscriptionId) && ! $full->isComplimentary) {
+                    // Com o cancelamento agendado, a recorrência fica parada no provedor, e alterá-la a religaria.
+                    if (Js::truthy($full->asaasSubscriptionId) && ! $full->isComplimentary && ! $full->cancelAt) {
                         $this->gateway->updateRemoteValue($this->gateway->asaas()->platform(), $full, $value, $cycle, $plan, B::isoOf($full->pendingChangeAt));
                     }
                     // Como em MetricsService::paying: quem não paga (cortesia, suspenso) não entra na receita recorrente.

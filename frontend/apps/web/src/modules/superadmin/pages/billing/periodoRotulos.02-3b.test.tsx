@@ -72,6 +72,19 @@ it('a lista de assinaturas separa o período já pago que ainda vai começar', a
   expect(screen.getAllByText('Já pago, ainda vai começar')).toHaveLength(1);
 });
 
+it('mostra a mudança agendada e o cancelamento de quem já pagou a renovação dela', async () => {
+  show(<SubscriptionsTab />, [
+    {
+      ...AHEAD,
+      pendingPlan: { code: 'B', name: 'PlanoB' },
+      pendingChangeAt: '2099-01-23T00:00:00.000Z',
+      cancelAt: '2099-02-23T00:00:00.000Z',
+    },
+  ]);
+  expect(await screen.findByText(/B em 23\/01\/2099/)).toBeTruthy();
+  expect(screen.getByText('Cancela em 23/02/2099')).toBeTruthy();
+});
+
 it.each([
   [AHEAD, 'Período já pago'],
   [CURRENT, 'Período atual'],

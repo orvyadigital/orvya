@@ -313,7 +313,7 @@ class ReconcileService
         $subs = Subscription::admin()->whereNotNull('asaasSubscriptionId')->whereIn('status', ['ACTIVE', 'PAST_DUE', 'PENDING_PAYMENT'])->whereNull('cancelAt')->with('plan.prices')->get();
         foreach ($subs as $s) {
             $r = B::arr($gw->getSubscription($s->asaasSubscriptionId));
-            [$value, $cycle] = self::recurrence($s);
+            [$value, $cycle] = SubscriptionRows::recurrence($s);
             $add(['types' => self::recurrenceDiffers($s, $r) ? ['SUBSCRIPTION_MISMATCH'] : [], 'tenantId' => $s->tenantId, 'localRef' => $s->id,
                 'local' => ['status' => $s->status, 'asaasSubscriptionId' => $s->asaasSubscriptionId, 'value' => B::fixed2($value), 'cycle' => $cycle],
                 'remote' => $r ? ['status' => $r['status'] ?? null, 'deleted' => ! empty($r['deleted']), 'value' => B::fixed2($r['value'] ?? null), 'cycle' => $r['cycle'] ?? null] : null]);
@@ -332,14 +332,6 @@ class ReconcileService
             || (str_starts_with($ref, 'inv:') && PlatformInvoice::admin()->where('id', substr($ref, 4))->exists());
     }
 
-    /** Valor e ciclo da recorrência no provedor: os da mudança agendada, que vão para lá ao agendar. @return array{0: float, 1: string} */
-    private static function recurrence(Subscription $s): array
-    {
-        $value = $s->pendingChangeAt && $s->pendingPrice !== null ? (float) Js::number($s->pendingPrice) : B::subscriptionValue($s, $s->plan);
-
-        return [$value, ($s->pendingChangeAt ? $s->pendingCycle : null) ?? $s->cycle];
-    }
-
     /** Recorrência removida, parada com plano a cobrar, ou ativa com valor ou ciclo de outra contratação. @param array<string, mixed>|null $r */
     private static function recurrenceDiffers(Subscription $s, ?array $r): bool
     {
@@ -353,7 +345,7 @@ class ReconcileService
         if ($s->isComplimentary || $s->status === 'PENDING_PAYMENT') {
             return false;
         }
-        [$value, $cycle] = self::recurrence($s);
+        [$value, $cycle] = SubscriptionRows::recurrence($s);
 
         return B::cents($r['value'] ?? 0) !== B::cents($value) || ($r['cycle'] ?? null) !== $cycle;
     }

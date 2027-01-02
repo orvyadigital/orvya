@@ -229,6 +229,44 @@ class AssinaturaTrocaDePlanoTest extends TestCase
         $this->assertSame(B::fixed2($anual - 219), $previa('PROFISSIONAL', 'YEARLY'));
     }
 
+    /** Agenda a mudança e paga adiantada a renovação, que já sai com o preço dela. */
+    private function agendarEPagar(array $t, string $plano, string $ciclo = 'MONTHLY'): void
+    {
+        $this->trocar($t, $plano, $ciclo)->assertOk()->assertJsonPath('scheduled', true);
+        $t['sa']['client']->post("/superadmin/invoices/{$this->aberta($t)->id}/simulate", ['event' => 'PAYMENT_RECEIVED'])->assertStatus(202);
+    }
+
+    public function test_renovacao_da_mudanca_agendada_entra_na_conta_pelo_preco_que_foi_pago(): void
+    {
+        $previa = fn (array $t, string $plano, string $ciclo) => $t['client']->post('/subscription/change-plan/preview', ['planCode' => $plano, 'cycle' => $ciclo])->assertOk();
+        $t = $this->ativo();
+        $anual = (float) $previa($t, 'PROFISSIONAL', 'YEARLY')->json('prorationAmount');
+        $this->agendarEPagar($t, 'ESSENCIAL');
+        // O mês atual vale 219 e o seguinte, 119: 200 de um e 300 do outro.
+        $this->assertSame('500.00', $previa($t, 'BUSINESS', 'MONTHLY')->json('prorationAmount'));
+        $this->assertSame(B::fixed2($anual - 119), $previa($t, 'PROFISSIONAL', 'YEARLY')->json('prorationAmount'));
+        $this->assertSame('500.00', $this->trocar($t, 'BUSINESS')->assertOk()->json('prorationInvoice.value'));
+
+        // No anual que passa a mensal, o mês já pago vale um mês do plano novo, e não o ano inteiro.
+        $t = $this->ativo('PROFISSIONAL', 'YEARLY');
+        $antes = $previa($t, 'BUSINESS', 'YEARLY');
+        $this->agendarEPagar($t, 'PROFISSIONAL');
+        $mes = round((float) $antes->json('next.price') / 12, 2) - 219;
+        $this->assertSame(B::fixed2((float) $antes->json('prorationAmount') + $mes), $previa($t, 'BUSINESS', 'YEARLY')->json('prorationAmount'));
+    }
+
+    public function test_com_a_renovacao_da_mudanca_paga_outra_mudanca_so_depois_da_data(): void
+    {
+        $t = $this->ativo('BUSINESS');
+        $this->agendarEPagar($t, 'ESSENCIAL');
+        $em = $this->sub($t)->pendingChangeAt;
+        $r = $this->trocar($t, 'PROFISSIONAL')->assertStatus(409);
+        $this->assertSame('RENEWAL_PAID', $r->json('error.code'));
+        $this->assertStringContainsString(B::brDate($em), $r->json('error.message'));
+        $s = $this->sub($t);
+        $this->assertSame([Plan::admin()->where('code', 'ESSENCIAL')->value('id'), B::isoOf($em)], [$s->pendingPlanId, B::isoOf($s->pendingChangeAt)]);
+    }
+
     /** No meio do primeiro período, com o segundo já pago: só os dias que faltam do primeiro, mais o segundo inteiro. */
     public function test_dias_que_ja_passaram_do_periodo_atual_nao_viram_credito(): void
     {

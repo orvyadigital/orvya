@@ -132,6 +132,10 @@ class PlanChange
         if (! $paid && $when === 'NOW_PRORATA') {
             $when = 'NOW_NO_CHARGE';
         }
+        // Outra mudança tomaria o lugar da que já está agendada, e o plano de hoje seguiria pelo período pago com o preço dela.
+        if ($when === 'NEXT_RENEWAL' && SubscriptionRows::changePaid($s)) {
+            throw Errors::conflict('RENEWAL_PAID', 'A renovação da mudança agendada já foi paga, e a mudança vale a partir de '.B::brDate(SubscriptionRows::effectiveOn($s->pendingChangeAt)).'. Depois dessa data, você pode mudar de plano de novo.');
+        }
 
         $now = Carbon::now();
         $excess = $this->limitExcess($tenantId, $plan, $when === 'NEXT_RENEWAL' ? ($s->currentPeriodEnd ?? $now) : $now);
@@ -143,10 +147,10 @@ class PlanChange
         if ($paid && $when === 'NOW_PRORATA') {
             $periods = $this->paidPeriods($s, $today, $start, $end);
             if ($s->cycle === $cycle) {
-                $charge = array_sum(array_map(static fn ($p) => B::proration($newPrice, $curPrice, $p[0], $p[1]), $periods));
+                $charge = array_sum(array_map(static fn ($p) => B::proration(self::periodPrice($newPrice, $cycle, $p[1]), $p[2], $p[0], $p[1]), $periods));
             } elseif ($s->cycle === 'MONTHLY' && $cycle === 'YEARLY') {
-                $earlier = array_sum(array_map(static fn ($p) => B::proration($curPrice, 0, $p[0], $p[1]), array_slice($periods, 1)));
-                $charge = B::yearlyUpgradeCharge($newPrice, $curPrice, $periods[0][0], $periods[0][1]) - $earlier;
+                $earlier = array_sum(array_map(static fn ($p) => B::proration($p[2], 0, $p[0], $p[1]), array_slice($periods, 1)));
+                $charge = B::yearlyUpgradeCharge($newPrice, $periods[0][2], $periods[0][0], $periods[0][1]) - $earlier;
             }
             if (! Js::truthy($s->asaasCustomerId)) {
                 throw Errors::conflict('NO_ASAAS_CUSTOMER', 'A assinatura não possui cliente de cobrança. Revise o cadastro antes de alterar o plano.');
@@ -180,16 +184,30 @@ class PlanChange
         ];
     }
 
+    /** Preço de um período inteiro: no de um mês o anual vale um doze avos, e no de um ano o mensal vale doze vezes. */
+    private static function periodPrice(float $price, string $cycle, int $days): float
+    {
+        $yearly = $days > 31;
+
+        return $yearly === ($cycle === 'YEARLY') ? $price : ($yearly ? $price * 12 : $price / 12);
+    }
+
     /**
-     * Dias pagos de hoje em diante, período a período: [dias que faltam, dias do período]. Quem pagou a renovação
-     * adiantada tem, além do período gravado na assinatura, os que vêm antes dele.
+     * Dias pagos de hoje em diante, período a período: [dias que faltam, dias do período, preço do período]. Quem pagou a
+     * renovação adiantada tem, além do período gravado na assinatura, os que vêm antes dele.
      *
-     * @return non-empty-list<array{0: int, 1: int}>
+     * @return non-empty-list<array{0: int, 1: int, 2: float}>
      */
     private function paidPeriods(Subscription $s, Carbon $today, Carbon $start, Carbon $end): array
     {
+        // A renovação da mudança agendada foi paga pelo preço dela; antes, cada troca já cobrou a diferença até o preço atual.
+        $price = static function (Carbon $from, int $days) use ($s): float {
+            [$value, $cycle] = PlatformInvoiceWrites::afterScheduledChange($s, $from) ? SubscriptionRows::recurrence($s) : [B::subscriptionValue($s, $s->plan), $s->cycle];
+
+            return self::periodPrice($value, $cycle, $days);
+        };
         $days = max(1, B::daysBetween($start, $end));
-        $periods = [[min($days, B::daysBetween($today, $end)), $days]];
+        $periods = [[min($days, B::daysBetween($today, $end)), $days, $price($start, $days)]];
         if ($start->lte($today)) {
             return $periods;
         }
@@ -205,7 +223,7 @@ class PlanChange
                 break;
             }
             $days = max(1, B::daysBetween($from, $start));
-            $periods[] = [min($days, B::daysBetween($today, $start)), $days];
+            $periods[] = [min($days, B::daysBetween($today, $start)), $days, $price($from, $days)];
             $start = $from;
         }
 
