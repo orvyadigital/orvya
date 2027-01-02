@@ -173,6 +173,46 @@ class EfiTelasTest extends TestCase
         $sa['client']->post("/superadmin/billing/reconciliation/items/{$open->id}/resolve", ['action' => 'IGNORE'])->assertStatus(409)->assertJsonPath('error.code', 'ALREADY_RESOLVED');
     }
 
+    public function test_vinculo_que_ficou_so_na_efi_pode_ser_refeito_e_a_cobranca_fica_em_um_lancamento(): void
+    {
+        $t = $this->office();
+        $id = $this->efi->addExternal(['total' => 150000, 'customer' => ['name' => 'Cliente', 'cpf' => '52998224725']])['charge_id'];
+        $link = static fn (FinancialEntry $e) => $t['client']->post("/financial/charges/$id/link-entry", ['accountId' => $t['account']->id, 'entryId' => $e->id]);
+        $linked = static fn (FinancialEntry $e) => FinancialEntry::admin()->findOrFail($e->id)->chargeExternalId;
+        [$first, $second] = [$this->entry($t), $this->entry($t)];
+
+        // A Efí grava a referência, e a resposta se perde: nenhum lançamento fica com a cobrança.
+        $this->efi->loseNext["/v1/charge/$id/metadata"] = 500;
+        $link($first)->assertStatus(502);
+        $this->assertSame(["entry-{$first->id}", null], [$this->efi->charges[$id]['custom_id'], $linked($first)]);
+
+        // Enquanto um vínculo está em andamento, outro espera; terminado, a cobrança é só do primeiro.
+        [$meanwhile, $done] = [null, false];
+        Http::globalRequestMiddleware(static function ($request) use ($link, $first, &$meanwhile, &$done) {
+            if (! $done && str_ends_with($request->getUri()->getPath(), '/metadata')) {
+                $done = true;
+                $meanwhile = $link($first);
+            }
+
+            return $request;
+        });
+        $link($second)->assertOk()->assertJsonPath('chargeExternalId', (string) $id);
+        $this->assertSame([409, 'CHARGE_IN_PROGRESS'], [$meanwhile?->status(), $meanwhile?->json('error.code')]);
+        $link($first)->assertStatus(409)->assertJsonPath('error.code', 'CHARGE_ALREADY_LINKED');
+        $this->assertSame(["entry-{$second->id}", (string) $id, null], [$this->efi->charges[$id]['custom_id'], $linked($second), $linked($first)]);
+    }
+
+    public function test_cobranca_avulsa_ou_de_outro_sistema_nao_e_vinculada_a_lancamento(): void
+    {
+        $t = $this->office();
+        $entry = $this->entry($t);
+        foreach (['charge-'.self::uid(), 'pedido-77', 'entry-'.self::uid()] as $ref) {
+            $id = $this->efi->addExternal(['total' => 150000, 'custom_id' => $ref])['charge_id'];
+            $t['client']->post("/financial/charges/$id/link-entry", ['accountId' => $t['account']->id, 'entryId' => $entry->id])->assertStatus(409)->assertJsonPath('error.code', 'CHARGE_ALREADY_LINKED');
+            $this->assertSame($ref, $this->efi->charges[$id]['custom_id']);
+        }
+    }
+
     public function test_painel_do_carne_com_o_gateway_real(): void
     {
         $t = $this->office();
