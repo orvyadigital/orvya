@@ -18,6 +18,7 @@ use App\Modules\Captain\Knowledge\Embeddings;
 use App\Modules\Captain\Knowledge\FakeEmbeddings;
 use App\Modules\Captain\Knowledge\FaqGenerator;
 use App\Modules\Captain\Knowledge\KnowledgeSearch;
+use App\Modules\Captain\Knowledge\ReadingPaused;
 use App\Modules\Captain\Knowledge\ResponseService;
 use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeLlm;
@@ -25,6 +26,7 @@ use App\Modules\Captain\Office\OfficePolicy;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Tests\TestCase;
 
 require_once __DIR__.'/PlanosFixtures.php';
@@ -743,9 +745,9 @@ class CaptainKnowledgeTest extends TestCase
         $this->assertSame(['Que horas abre?', 'Quem recebe?'], $perguntas());
     }
 
-    public function test_documento_que_nao_cabe_no_prazo_continua_em_outra_volta(): void
+    /** Cada chamada ao modelo leva cinco minutos: cabem duas numa volta da leitura. */
+    private function slowLlm(): void
     {
-        // Cada chamada leva cinco minutos: cabem duas numa volta.
         $this->llm = new class extends FakeOfficeLlm
         {
             public function run(string $apiKey, string $model, string $system, array $messages, mixed ...$rest): array
@@ -756,6 +758,21 @@ class CaptainKnowledgeTest extends TestCase
             }
         };
         $this->app->instance(OfficeLlm::class, $this->llm);
+    }
+
+    /** Os jobs postos na fila para o documento, na ordem. @return list<array<string, mixed>> */
+    private function queued(string $documentId): array
+    {
+        $jobs = array_filter(app(JobsService::class)->records(), static fn (array $j) => ($j['data']['documentId'] ?? null) === $documentId);
+        $data = array_column($jobs, 'data', 'id');
+        ksort($data);
+
+        return array_values($data);
+    }
+
+    public function test_documento_que_nao_cabe_no_prazo_continua_em_outra_volta(): void
+    {
+        $this->slowLlm();
         $this->enable();
         $t = $this->createTenantWithOwner();
         $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
@@ -764,15 +781,137 @@ class CaptainKnowledgeTest extends TestCase
             $this->scriptFaqs([[$question, 'Está no manual.']]);
         }
         $jobs = app(JobsService::class);
-        $ler = static fn () => $jobs->runNow(DocumentService::JOB, ['documentId' => $id, '__tenantId' => $t['tenant']->id]);
-        $naFila = static fn () => count(array_filter($jobs->records(), static fn (array $j) => ($j['data']['documentId'] ?? null) === $id));
 
-        $before = $naFila();
-        $this->assertSame(['status' => 'PAUSED'], $ler());
-        $this->assertSame(['PENDING', $before + 1], [CaptainDocument::admin()->find($id)->status, $naFila()]);
-        $this->assertSame(['status' => 'READY', 'faqs' => 3], $ler());
+        $this->assertSame(['status' => 'PAUSED'], $jobs->runNow(DocumentService::JOB, $this->queued($id)[0]));
+        $this->assertSame('PENDING', CaptainDocument::admin()->find($id)->status);
+        $this->assertSame(['status' => 'READY', 'faqs' => 3], $jobs->runNow(DocumentService::JOB, $this->queued($id)[1]));
+        $this->assertSame(['parte 1 de 3', 'parte 2 de 3', 'parte 3 de 3'], $this->partsAsked());
+        $this->assertCount(2, $this->queued($id));
+        Carbon::setTestNow();
+    }
+
+    public function test_leitura_para_na_ultima_volta_e_espera_outro_pedido(): void
+    {
+        $this->slowLlm();
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $id = $t['client']->post('/captain/knowledge/assistants/'.$assistantId.'/documents', ['kind' => 'TEXT', 'content' => self::longText()])->assertStatus(201)->json('id');
+        foreach (['Qual o horário?', 'Qual o prazo?', 'Quem atende?'] as $question) {
+            $this->scriptFaqs([[$question, 'Está no manual.']]);
+        }
+        $jobs = app(JobsService::class);
+
+        try {
+            $jobs->runNow(DocumentService::JOB, ['round' => DocumentService::MAX_ROUNDS] + $this->queued($id)[0]);
+            $this->fail('A leitura deveria ter parado.');
+        } catch (ReadingPaused) {
+            $d = CaptainDocument::admin()->find($id);
+        }
+        $this->assertSame(['READY', 2], [$d->status, $d->responseCount]);
+        $this->assertStringContainsString('continua de onde parou', $d->error);
+        $this->assertCount(1, $this->queued($id), 'nenhuma volta nova entra na fila');
+
+        $t['client']->post("/captain/knowledge/documents/$id/reindex")->assertSuccessful();
+        $this->assertSame(['status' => 'READY', 'faqs' => 3], $jobs->runNow(DocumentService::JOB, $this->queued($id)[1]));
         $this->assertSame(['parte 1 de 3', 'parte 2 de 3', 'parte 3 de 3'], $this->partsAsked());
         Carbon::setTestNow();
+    }
+
+    public function test_pagina_que_muda_entre_as_voltas_segue_no_texto_ja_baixado(): void
+    {
+        $this->slowLlm();
+        $downloads = 0;
+        Http::fake(['ferramenta.teste/*' => static function () use (&$downloads) {
+            $downloads++;
+
+            return Http::response("Edição $downloads.\n\n".self::longText(), 200, ['Content-Type' => 'text/plain']);
+        }]);
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $id = $t['client']->post('/captain/knowledge/assistants/'.$assistantId.'/documents', ['kind' => 'URL', 'sourceUrl' => 'https://ferramenta.teste/manual'])->assertStatus(201)->json('id');
+        foreach (['Qual o horário?', 'Qual o prazo?', 'Quem atende?'] as $question) {
+            $this->scriptFaqs([[$question, 'Está no manual.']]);
+        }
+        $jobs = app(JobsService::class);
+
+        $this->assertSame(['status' => 'PAUSED'], $jobs->runNow(DocumentService::JOB, $this->queued($id)[0]));
+        $this->assertSame(['status' => 'READY', 'faqs' => 3], $jobs->runNow(DocumentService::JOB, $this->queued($id)[1]));
+        $this->assertSame(1, $downloads);
+        $this->assertSame(['parte 1 de 3', 'parte 2 de 3', 'parte 3 de 3'], $this->partsAsked());
+        $this->assertSame(3, CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->count(), 'cada parte foi cobrada uma vez');
+
+        // Acabada a leitura, a seguinte baixa a página de novo.
+        $t['client']->post("/captain/knowledge/documents/$id/reindex")->assertSuccessful();
+        $jobs->runNow(DocumentService::JOB, $this->queued($id)[2]);
+        $this->assertSame(2, $downloads);
+        Carbon::setTestNow();
+    }
+
+    public function test_dois_pedidos_do_mesmo_documento_fazem_uma_leitura_so(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $id = $t['client']->post('/captain/knowledge/assistants/'.$assistantId.'/documents', ['kind' => 'TEXT', 'content' => 'As reuniões presenciais são de terça a quinta.'])->assertStatus(201)->json('id');
+        $jobs = app(JobsService::class);
+        $pedido = fn (int $n) => $jobs->runNow(DocumentService::JOB, $this->queued($id)[$n]);
+        $diaria = static fn () => $jobs->runNow(DocumentService::JOB, ['documentId' => $id, '__tenantId' => $t['tenant']->id]);
+        $lerDeNovo = static fn () => $t['client']->post("/captain/knowledge/documents/$id/reindex")->assertSuccessful()->assertJsonPath('status', 'PENDING');
+
+        $this->scriptFaqs([['Quando há reunião presencial?', 'De terça a quinta.']]);
+        $this->assertSame(['status' => 'READY', 'faqs' => 1], $pedido(0));
+
+        // O segundo pedido é aceito (o job do primeiro poderia ter se perdido), mas só um deles lê.
+        $lerDeNovo();
+        $lerDeNovo();
+        $this->scriptFaqs([['Em que dias há reunião presencial?', 'De terça a quinta.']]);
+        $this->assertSame(['status' => 'READY', 'faqs' => 1], $pedido(2));
+        $this->assertSame(['status' => 'SKIPPED'], $pedido(1));
+
+        // A releitura diária que chega antes atende o pedido, mesmo com o conteúdo igual.
+        $lerDeNovo();
+        $this->scriptFaqs([['Há reunião presencial na quarta?', 'Sim.']]);
+        $this->assertSame(['status' => 'READY', 'faqs' => 1], $diaria());
+        $this->assertSame(['status' => 'SKIPPED'], $pedido(3));
+
+        // Com uma leitura em curso, a diária não abre outra; interrompida, sim.
+        CaptainDocument::admin()->where('id', $id)->update(['status' => 'PROCESSING', 'lastSyncAttemptedAt' => Carbon::now()]);
+        $this->assertSame(['status' => 'SKIPPED'], $diaria());
+        $this->assertSame('PROCESSING', CaptainDocument::admin()->find($id)->status);
+        CaptainDocument::admin()->where('id', $id)->update(['lastSyncAttemptedAt' => Carbon::now()->subMinutes(21)]);
+        $this->assertSame(['status' => 'UNCHANGED', 'faqs' => 1], $diaria());
+
+        $this->assertCount(3, $this->llm->calls);
+        $this->assertSame(3, CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->count());
+    }
+
+    public function test_pedido_que_falhou_pode_ser_reprocessado_e_o_ja_lido_nao_gasta_de_novo(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $id = $t['client']->post('/captain/knowledge/assistants/'.$assistantId.'/documents', ['kind' => 'TEXT', 'content' => 'As reuniões presenciais são de terça a quinta.'])->assertStatus(201)->json('id');
+        $pedido = fn () => app(JobsService::class)->runNow(DocumentService::JOB, $this->queued($id)[0]);
+
+        $this->llm->script[] = ['throw' => ['UPSTREAM', 'overloaded_error']];
+        try {
+            $pedido();
+            $this->fail('A leitura deveria ter falhado.');
+        } catch (AppError) {
+            $this->assertSame('FAILED', CaptainDocument::admin()->find($id)->status);
+        }
+        $this->scriptFaqs([['Quando há reunião presencial?', 'De terça a quinta.']]);
+        $this->assertSame(['status' => 'READY', 'faqs' => 1], $pedido());
+        $this->assertSame(['status' => 'SKIPPED'], $pedido());
+        $this->assertCount(2, $this->llm->calls);
+
+        // O documento sem conteúdo aproveitável também foi lido até o fim.
+        CaptainDocument::admin()->where('id', $id)->update(['status' => 'PENDING']);
+        $this->scriptFaqs([]);
+        $this->assertSame(['status' => 'EMPTY'], $pedido());
+        $this->assertSame(['status' => 'SKIPPED'], $pedido());
     }
 
     public function test_desvio_da_pagina_passa_pela_mesma_conferencia_do_endereco(): void
@@ -996,6 +1135,20 @@ class CaptainKnowledgeTest extends TestCase
             $this->assertSame($pdf, base64_decode($call['messages'][0]['attachments'][0]['data'], true));
         }
         $this->assertSame('', CaptainDocument::admin()->find($doc->json('id'))->content);
+
+        // Vazia e dizendo que havia mais, a resposta não serve: a leitura falha, e a seguinte pergunta de novo.
+        $ler = static fn () => app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $doc->json('id'), 'force' => true, '__tenantId' => $t['tenant']->id]);
+        $this->llm->script = [];
+        $this->scriptFaqs([], hasMore: true);
+        try {
+            $ler();
+            $this->fail('A leitura deveria ter falhado.');
+        } catch (RuntimeException) {
+            $this->assertSame('FAILED', CaptainDocument::admin()->find($doc->json('id'))->status);
+        }
+        $this->scriptFaqs([['O que é a cartilha?', 'Um guia do escritório.']]);
+        $this->assertSame(['status' => 'READY', 'faqs' => 1], $ler());
+        $this->assertCount(4, $this->llm->calls);
     }
 
     public function test_o_texto_de_uma_pagina_html_sai_sem_menu_script_nem_rodape(): void

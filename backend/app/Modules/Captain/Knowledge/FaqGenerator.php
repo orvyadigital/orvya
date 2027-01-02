@@ -93,7 +93,7 @@ class FaqGenerator
      * pergunta aproveitada, é falha: quem relê a página precisa tentar de novo.
      *
      * `complete` é falso quando alguma parte pode não ter virado pergunta (um teto foi atingido ou uma resposta se perdeu).
-     * `stopped` é o que parou a leitura no meio ({@see ReadingPaused}, se foi só o prazo); `faqs` traz o que já havia.
+     * `stopped` é o que parou a leitura ({@see ReadingPaused}, se foi só o prazo); `faqs` traz o que já havia.
      *
      * @param  list<array{name: string, mime: string, bytes: string}>  $attachments
      * @return array{faqs: list<array{question: string, answer: string}>, complete: bool, stopped: Throwable|null}
@@ -104,20 +104,21 @@ class FaqGenerator
         $collected = new FaqCollection;
         try {
             $complete = $attachments !== [] ? $this->fromAttachment($d, $attachments, $collected) : $this->fromText($d, $text, $collected);
+            if (! $complete && $collected->count() === 0) {
+                throw new RuntimeException('A resposta da geração de perguntas veio fora do formato.');
+            }
         } catch (Throwable $e) {
             if (! $e instanceof ReadingPaused) {
-                // Quem pede para ler de novo quer também a parte cuja resposta não se aproveitou.
-                Cache::put(self::key($d->id), array_filter(self::done($d->id), static fn (array $pass) => $pass['valid']), self::KEEP);
+                // Quem pede para ler de novo quer também a parte cuja resposta não se aproveitou: fora do formato ou,
+                // no PDF, vazia e dizendo que havia mais.
+                $useful = static fn (array $pass) => $pass['valid'] && ($attachments === [] || $pass['faqs'] !== [] || ! $pass['hasMore']);
+                Cache::put(self::key($d->id), array_filter(self::done($d->id), $useful), self::KEEP);
             }
 
             return ['faqs' => $collected->all(), 'complete' => false, 'stopped' => $e];
         }
-        $faqs = $collected->all();
-        if ($faqs === [] && ! $complete) {
-            throw new RuntimeException('A resposta da geração de perguntas veio fora do formato.');
-        }
 
-        return ['faqs' => $faqs, 'complete' => $complete, 'stopped' => null];
+        return ['faqs' => $collected->all(), 'complete' => $complete, 'stopped' => null];
     }
 
     /** A leitura acabou e as perguntas estão na base (ou o documento saiu dela): a próxima começa do início. */

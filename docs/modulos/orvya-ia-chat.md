@@ -41,6 +41,8 @@ O cartão abre o formulário de sempre, preenchido, e só libera o botão quando
 
 `knowledge/KnowledgeHub.tsx`, só para administradores (`admin.access`). Cada cartão mostra o que já existe de uma fonte e leva a adicionar ou a gerenciar, nas mesmas telas de Configurações › Orvya IA › Assistente do escritório. As contagens são do assistente padrão, que é quem responde nas conversas. Aberto de um painel, passa para a tela cheia.
 
-**Leitura de um documento:** o texto longo vai em partes, e cada uma é cobrada ao terminar. Se a leitura para no meio (créditos, limite de pedidos, queda do servidor), as perguntas da parte lida já entram na base e "Ler de novo" continua dali, sem cobrar de novo; numa releitura, as de antes só saem quando a nova termina. O que não cabe nos 15 minutos de uma volta segue sozinho em outra.
+**Leitura de um documento:** o texto longo vai em partes, e cada uma é cobrada ao terminar. Se a leitura para no meio (créditos, limite de pedidos, queda do servidor), as perguntas da parte lida já entram na base e "Ler de novo" continua dali, sem cobrar de novo; numa releitura, as de antes só saem quando a nova termina. O que não cabe nos 15 minutos de uma volta segue sozinho em outra, até 10 voltas.
+
+A leitura que continua usa o texto já baixado da página, mesmo que ela tenha mudado; a seguinte baixa a página de novo. Cada documento tem uma leitura por vez, e dois pedidos seguidos fazem uma só.
 
 **Prévia** (`knowledge/KnowledgePreview.tsx`): pergunta de teste com a base de agora, por `POST captain/playground`. Não fica nas conversas e gasta créditos como no chat. As ferramentas de fora do Orvya só existem aqui, não no chat, e cada chamada espera a confirmação de quem testa (`POST captain/runs/{id}/resume`).

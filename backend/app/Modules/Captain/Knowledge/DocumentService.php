@@ -45,8 +45,11 @@ class DocumentService
 
     private const STOPPED = 'A leitura parou antes do fim. Peça para ler de novo: ela continua de onde parou, sem gastar créditos com a parte já lida.';
 
-    /** Prazo da leitura, em segundos. */
+    /** Prazo de uma volta da leitura, em segundos. */
     public const TIMEOUT = 900;
+
+    /** Voltas seguidas de uma leitura: cabem as {@see FaqGenerator::MAX_PASSES} chamadas, mesmo com só duas em cada. */
+    public const MAX_ROUNDS = 10;
 
     /** Páginas relidas por minuto na volta do cron, para não disparar tudo de uma vez. */
     public const SYNC_BATCH = 20;
@@ -141,7 +144,7 @@ class DocumentService
             default => throw Errors::field('kind', 'Escolha arquivo, endereço ou texto.'),
         };
         $this->audit->log(['action' => 'captain.document.create', 'entity' => 'CaptainDocument', 'entityId' => $document->id, 'after' => ['title' => $document->title, 'kind' => $document->kind]]);
-        $this->jobs->enqueue(self::JOB, ['documentId' => $document->id], self::INDEX_OPTS);
+        $this->jobs->enqueue(self::JOB, ['documentId' => $document->id, 'round' => 1], self::INDEX_OPTS);
 
         return self::view($document);
     }
@@ -251,12 +254,12 @@ class DocumentService
     {
         self::releaseInterrupted();
         $d = $this->find($id);
-        if ($d->status === 'PROCESSING') {
+        // O que já está na fila também vale: o job dele pode ter se perdido e, se não se perdeu, só um dos dois lê.
+        if (CaptainDocument::query()->where('id', $d->id)->where('status', '<>', 'PROCESSING')->update(['status' => 'PENDING', 'error' => null]) === 0) {
             throw Errors::conflict('CAPTAIN_DOCUMENT_BUSY', 'Este documento já está sendo lido.');
         }
-        $d->update(['status' => 'PENDING', 'error' => null]);
         // Sem o hash a releitura regera as FAQs mesmo que o conteúdo não tenha mudado: foi um pedido explícito.
-        $this->jobs->enqueue(self::JOB, ['documentId' => $d->id, 'force' => true], self::INDEX_OPTS);
+        $this->jobs->enqueue(self::JOB, ['documentId' => $d->id, 'force' => true, 'round' => 1], self::INDEX_OPTS);
 
         return self::view($d->refresh());
     }
@@ -278,12 +281,33 @@ class DocumentService
     }
 
     /**
+     * Toma o documento para ler: uma leitura por vez, ou a mesma parte seria cobrada duas vezes. O job de um pedido
+     * (`$asked`) também não relê o que outro já leu até o fim.
+     */
+    private static function take(CaptainDocument $d, bool $asked): bool
+    {
+        $read = $d->status !== 'PENDING' && in_array($d->error, [null, self::EMPTY, self::PARTIAL], true);
+        if ($d->status === 'PROCESSING' || ($asked && $read)) {
+            return false;
+        }
+        $taken = CaptainDocument::query()->where('id', $d->id)->where('status', $d->status)
+            ->update(['status' => 'PROCESSING', 'error' => null, 'lastSyncAttemptedAt' => Carbon::now()]);
+        if ($taken === 0) {
+            return false;
+        }
+        $d->refresh();
+
+        return true;
+    }
+
+    /**
      * O trabalho de fundo: lê o conteúdo, gera as FAQs e grava.
      *
      * Como no `ResponseBuilderJob` do Chatwoot, as FAQs anteriores deste documento que ninguém editou saem antes de as
      * novas entrarem; as editadas à mão ficam, e também as que voltam iguais, com a aprovação que já tinham.
      *
-     * O documento que não cabe no prazo é lido em mais de uma volta ({@see ReadingPaused}).
+     * O documento que não cabe no prazo é lido em mais de uma volta ({@see ReadingPaused}). O job de um pedido traz em
+     * `round` a volta em que a leitura está; o da releitura diária não tem `round`.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -291,18 +315,28 @@ class DocumentService
     public function index(array $data): array
     {
         $documentId = (string) ($data['documentId'] ?? '');
-        $force = ($data['force'] ?? false) === true;
+        $asked = isset($data['round']);
+        $round = (int) ($data['round'] ?? 1);
+        self::releaseInterrupted();
         $d = CaptainDocument::query()->where('id', $documentId)->first();
         if ($d === null) {
             // Documento excluído entre o enfileiramento e a execução.
             return ['status' => 'GONE'];
         }
+        // O documento na fila foi pedido por alguém ou parou no meio, mesmo que a releitura diária chegue antes.
+        $force = $asked || $d->status === 'PENDING' || ($data['force'] ?? false) === true;
         $wasEmpty = $d->error === self::EMPTY;
         $wasPartial = $d->error === self::PARTIAL;
-        $d->update(['status' => 'PROCESSING', 'error' => null, 'lastSyncAttemptedAt' => Carbon::now()]);
+        if (! self::take($d, $asked)) {
+            return ['status' => 'SKIPPED'];
+        }
         $faqs = [];
         try {
-            $read = $this->source->read($d);
+            // A leitura que parou no meio segue no texto já baixado: a página pode ter mudado, e a parte já lida seria
+            // cobrada de novo.
+            $read = $force && $d->kind === 'URL' && FaqGenerator::resumes($d->id)
+                ? ['text' => $d->content, 'attachments' => []]
+                : $this->source->read($d);
             // O texto lido fica guardado: é o que a releitura compara e o que a tela mostra.
             if ($read['text'] !== $d->content) {
                 $d->update(['content' => $read['text']]);
@@ -324,12 +358,13 @@ class DocumentService
             if ($stopped !== null) {
                 throw $stopped;
             }
-        } catch (ReadingPaused) {
-            $d->update(['status' => 'PENDING']);
-            $this->jobs->enqueue(self::JOB, ['documentId' => $d->id, 'force' => $force, '__tenantId' => $d->tenantId], self::INDEX_OPTS);
-
-            return ['status' => 'PAUSED'];
         } catch (Throwable $e) {
+            if ($e instanceof ReadingPaused && $round < self::MAX_ROUNDS) {
+                $d->update(['status' => 'PENDING']);
+                $this->jobs->enqueue(self::JOB, ['documentId' => $d->id, 'round' => $round + 1, '__tenantId' => $d->tenantId], self::INDEX_OPTS);
+
+                return ['status' => 'PAUSED'];
+            }
             $this->stop($d, $faqs, $e);
 
             throw $e;
