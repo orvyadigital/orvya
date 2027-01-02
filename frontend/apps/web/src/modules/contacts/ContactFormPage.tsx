@@ -102,6 +102,7 @@ const NOT_IN_FORM = [
   'id',
   'createdAt',
   'createdByName',
+  'lastInteractionAt',
   'canEdit',
   'canDelete',
   'notificationsCount',

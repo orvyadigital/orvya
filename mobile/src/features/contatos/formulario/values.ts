@@ -193,6 +193,7 @@ const READ_ONLY = [
   'updatedAt',
   'deletedAt',
   'messagesOptOutAt',
+  'lastInteractionAt',
   'notificationsCount',
   'tagIds',
   'tags',

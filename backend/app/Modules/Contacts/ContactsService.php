@@ -230,6 +230,7 @@ class ContactsService
         return $contact->toArray() + [
             'tags' => TagsService::present($contact->tagIds, TagsService::lookup([$contact->tagIds])),
             'createdByName' => $creator,
+            'lastInteractionAt' => $this->timeline->lastInteractions([$id])[$id] ?? null,
             'canEdit' => Permissions::canEditRecord($member, $contact),
             'canDelete' => Permissions::canDeleteRecord($member, $contact),
         ];

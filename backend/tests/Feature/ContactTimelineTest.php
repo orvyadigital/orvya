@@ -110,6 +110,9 @@ class ContactTimelineTest extends TestCase
         $rows = array_column($c->get('/contacts')->json('items'), 'lastInteractionAt', 'id');
         $this->assertNull($rows[$never->id]);
         $this->assertNotNull($rows[$recent->id]);
+        // A ficha diz a mesma data da lista.
+        $this->assertSame($rows[$recent->id], $c->get("/contacts/{$recent->id}")->assertOk()->json('lastInteractionAt'));
+        $this->assertNull($c->get("/contacts/{$never->id}")->assertOk()->json('lastInteractionAt'));
     }
 
     public function test_conversas_do_processo(): void
