@@ -3,6 +3,7 @@
 namespace App\Modules\Charges;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Jobs\JobsService;
 use App\Core\Shared\Validators;
@@ -183,7 +184,12 @@ class ProviderChargeMirrorService
             return $out;
         }
         $wanted = array_flip($docs);
-        foreach (Contact::admin()->where('tenantId', $tenantId)->whereNull('deletedAt')->get(['id', 'documents']) as $c) {
+        $list = Db::arrayParam($docs);
+        $found = Contact::admin()->where('tenantId', $tenantId)->whereNull('deletedAt')
+            ->where(static fn ($w) => $w->whereRaw("regexp_replace(coalesce(documents->>'cpf', ''), '\\D', '', 'g') = ANY(?::text[])", [$list])
+                ->orWhereRaw("upper(regexp_replace(coalesce(documents->>'cnpj', ''), '[^0-9A-Za-z]', '', 'g')) = ANY(?::text[])", [$list]))
+            ->get(['id', 'documents']);
+        foreach ($found as $c) {
             $d = (array) ($c->documents ?? []);
             foreach ([$d['cpf'] ?? null, $d['cnpj'] ?? null] as $raw) {
                 $doc = Validators::cleanCpfCnpj(is_string($raw) ? $raw : '');
@@ -220,8 +226,8 @@ class ProviderChargeMirrorService
         $customer = static fn (array $p) => Validators::cleanCpfCnpj(is_scalar($p['customer'] ?? null) ? (string) $p['customer'] : '');
         $needContact = [];
         foreach ($payments as $p) {
-            if (! Js::truthy($byId->get((string) $p['id'])?->contactId) && Js::truthy($p['customer'] ?? null)) {
-                $needContact[$customer($p)] = true;
+            if (! Js::truthy($byId->get((string) $p['id'])?->contactId) && ($doc = $customer($p)) !== '') {
+                $needContact[$doc] = true;
             }
         }
         $docs = array_map('strval', array_keys($needContact));

@@ -151,6 +151,23 @@ class ChargesTest extends TestCase
         $this->assertSame([$contact->id, null], [$this->row($a, 'c1')->contactId, $this->row($b, 'c1')->contactId]);
     }
 
+    public function test_upsert_le_so_os_contatos_com_o_documento_do_pagador(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        [$person, $company] = array_map(
+            static fn (array $documents) => Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => 'Cliente '.self::uid(), 'documents' => $documents, 'createdById' => $user->id])->id,
+            [['cpf' => '529.982.247-25'], ['cnpj' => '12.ABC.345/01DE-35'], ['cpf' => '11144477735'], []],
+        );
+        $a = $this->account($tenant->id);
+        $read = 0;
+        Contact::retrieved(static function () use (&$read): void {
+            $read++;
+        });
+        $this->mirror()->upsert($a, [self::pay('d1'), self::pay('d2', ['customer' => '12ABC34501DE35']), self::pay('d3', ['customer' => 'sem documento'])]);
+        $this->assertSame(2, $read);
+        $this->assertSame([$person, $company, null], [$this->row($a, 'd1')->contactId, $this->row($a, 'd2')->contactId, $this->row($a, 'd3')->contactId]);
+    }
+
     public function test_sync_cobre_o_periodo_grava_a_versao_lida_e_estende_a_cobertura(): void
     {
         ['tenant' => $tenant] = $this->createTenantWithOwner();
