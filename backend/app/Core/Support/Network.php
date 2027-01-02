@@ -2,7 +2,7 @@
 
 namespace App\Core\Support;
 
-/** Regras de IP: listas de acesso. */
+/** Regras de IP: listas de acesso e a faixa pela qual as tentativas são contadas. */
 final class Network
 {
     /** Forma binária do IP; endereço IPv4 mapeado em IPv6 vira IPv4. */
@@ -35,6 +35,20 @@ final class Network
         $mask = 0xFF << (8 - $rest) & 0xFF;
 
         return (ord($ip[$bytes]) & $mask) === (ord($network[$bytes]) & $mask);
+    }
+
+    /**
+     * Origem de um acesso para contar tentativas: o endereço IPv4 ou a faixa /64 do IPv6, que é o que cada conexão recebe.
+     * Trocar de endereço dentro da própria faixa não recomeça a contagem.
+     */
+    public static function origin(string $ip): string
+    {
+        $bin = self::packed($ip);
+        if ($bin === null) {
+            return $ip;
+        }
+
+        return strlen($bin) === 4 ? (string) inet_ntop($bin) : inet_ntop(substr($bin, 0, 8).str_repeat("\0", 8)).'/64';
     }
 
     /** IPv4, IPv6 e IPv4 mapeado em IPv6. Regra malformada nunca casa: numa lista preenchida, isso nega. */

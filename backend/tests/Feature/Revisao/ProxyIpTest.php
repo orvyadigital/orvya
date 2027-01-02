@@ -112,6 +112,24 @@ class ProxyIpTest extends TestCase
         }
     }
 
+    public function test_limite_por_ip_conta_a_faixa_do_ipv6_e_o_endereco_ipv4(): void
+    {
+        config(['orvya.node_env' => 'development']); // na suíte os limites por IP ficam desligados
+        $rate = app(RateLimitService::class);
+        $key = 'teste-'.self::uid().':ip:';
+        try {
+            $hits = fn (string ...$ips): array => array_map(fn (string $ip) => $rate->hit($key.$ip, 10, 60), $ips);
+            $this->assertSame([1, 2, 1], $hits('2001:db8:0:1::1', '2001:db8:0:1:ffff:ffff:ffff:9', '2001:db8:0:2::1'));
+            $rate->refund($key.'2001:db8:0:1::5');
+            $this->assertSame([2], $hits('2001:db8:0:1::7'));
+            $this->assertSame([1, 2, 1], $hits('203.0.113.7', '::ffff:203.0.113.7', '203.0.113.8'));
+            $rate->reset($key.'2001:db8:0:1::8');
+            $this->assertSame([1], $hits('2001:db8:0:1::1'));
+        } finally {
+            $rate->resetPrefix($key);
+        }
+    }
+
     public function test_trusted_proxies_troca_as_faixas_confiaveis_e_o_padrao_e_o_anterior(): void
     {
         $this->assertSame(

@@ -21,6 +21,7 @@ use App\Core\Shared\Permissions;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
 use App\Core\Support\MemberIdentity;
+use App\Core\Support\Network;
 use App\Core\Support\PasswordResetIssue;
 use App\Core\Support\Phone;
 use App\Core\Support\PreferenceView;
@@ -268,7 +269,7 @@ class AuthService
 
     private function loginPairKey(Request $req, string $email): string
     {
-        return self::loginPairRatePrefix(Crypto::sha256(mb_strtolower($email, 'UTF-8'))).$req->ip();
+        return self::loginPairRatePrefix(Crypto::sha256(mb_strtolower($email, 'UTF-8'))).Network::origin((string) $req->ip());
     }
 
     private function loginEmailKey(string $email): string

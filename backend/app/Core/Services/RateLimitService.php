@@ -4,6 +4,7 @@ namespace App\Core\Services;
 
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
+use App\Core\Support\Network;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 use Throwable;
@@ -17,6 +18,14 @@ if n == 1 or redis.call('TTL', KEYS[1]) < 0 then
 end
 return n
 LUA;
+
+    /** Chave no Redis. As contagens por IP (`...:ip:<endereço>`) usam a origem do acesso (`Network::origin`). */
+    private static function key(string $key): string
+    {
+        $parts = explode(':ip:', $key, 2);
+
+        return 'rl:'.(isset($parts[1]) ? $parts[0].':ip:'.Network::origin($parts[1]) : $key);
+    }
 
     /**
      * Janela fixa: lança 429 ao exceder `max` em `windowSec`.
@@ -36,7 +45,7 @@ LUA;
         try {
             $client = Redis::connection()->client();
             // O phpredis aplica OPT_PREFIX às chaves do EVAL: `reset` e `resetPrefix` precisam achar a mesma chave.
-            $n = (int) $client->eval(self::SCRIPT, ["rl:$key", $windowSec], 1);
+            $n = (int) $client->eval(self::SCRIPT, [self::key($key), $windowSec], 1);
         } catch (Throwable $e) {
             Log::warning('Limite indisponível: '.$e->getMessage());
             throw new AppError(503, 'RATE_LIMIT_UNAVAILABLE', 'Serviço temporariamente indisponível. Tente novamente em instantes.');
@@ -55,7 +64,7 @@ LUA;
     public function refund(string $key): void
     {
         try {
-            Redis::connection()->client()->eval("if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then return redis.call('DECR', KEYS[1]) end return 0", ["rl:$key"], 1);
+            Redis::connection()->client()->eval("if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then return redis.call('DECR', KEYS[1]) end return 0", [self::key($key)], 1);
         } catch (Throwable $e) {
             Log::warning('Limite não devolvido: '.$e->getMessage());
         }
@@ -63,7 +72,7 @@ LUA;
 
     public function reset(string $key): void
     {
-        Redis::connection()->del("rl:$key");
+        Redis::connection()->del(self::key($key));
     }
 
     /** Remove todas as janelas cujo nome começa com `prefix`. Devolve quantas apagou. */
