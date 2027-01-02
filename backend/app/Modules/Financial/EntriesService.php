@@ -168,6 +168,11 @@ class EntriesService
             if ($status === 'overdue') {
                 $w->where('settled', false)->where('dueDate', '<', $today);
             }
+            // As mesmas condições do vínculo (`TenantAsaasService::adoptCharge`).
+            if (Js::truthy($q['chargeValue'] ?? null)) {
+                $w->where('direction', 'IN')->where('settled', false)->whereNull('billId')->where('value', $q['chargeValue'])
+                    ->where(static fn ($c) => $c->whereNull('chargeExternalId')->orWhereIn('chargeStatus', self::INACTIVE_CHARGE));
+            }
             $term = Js::trim((string) ($q['q'] ?? ''));
             if ($term !== '') {
                 $like = '%'.Db::likeEscape($term).'%';

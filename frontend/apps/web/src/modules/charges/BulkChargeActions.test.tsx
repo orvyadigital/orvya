@@ -169,6 +169,45 @@ it('vincula a cobrança ao lançamento escolhido na lista de opções do design 
   await waitFor(() => expect(close).toHaveBeenCalled());
 });
 
+it('o lançamento de uma página seguinte também aparece para o vínculo', async () => {
+  const get = vi.spyOn(api, 'get').mockImplementation(
+    async (_path, query) =>
+      (query?.cursor
+        ? { items: [entry('e2', '100.00')], nextCursor: null, total: 2 }
+        : { items: [entry('e1', '250.00')], nextCursor: 'p2', total: 2 }) as never,
+  );
+  openOnce(
+    <LinkEntryModal accountId="account" charge={row('a', { dueDate: '2026-11-20' })} onClose={vi.fn()} />,
+  );
+  expect(await screen.findByRole('radio', { name: /^Honorários e2/ })).toBeTruthy();
+  // O servidor já devolve só as entradas em aberto com o valor da cobrança.
+  expect(get).toHaveBeenCalledWith(
+    '/financial/entries',
+    expect.objectContaining({ accountId: 'account', direction: 'IN', chargeValue: '100.00' }),
+    expect.anything(),
+  );
+});
+
+it('a escolha que a busca esconde não pode ser vinculada', async () => {
+  vi.spyOn(api, 'get').mockImplementation(
+    async (_path, query) =>
+      ({
+        items: query?.q ? [entry('e2', '100.00')] : [entry('e1', '100.00'), entry('e2', '100.00')],
+        nextCursor: null,
+        total: 2,
+      }) as never,
+  );
+  openOnce(
+    <LinkEntryModal accountId="account" charge={row('a', { dueDate: '2026-11-20' })} onClose={vi.fn()} />,
+  );
+  const disabled = () => (screen.getByRole('button', { name: 'Vincular' }) as HTMLButtonElement).disabled;
+  fireEvent.click(await screen.findByRole('radio', { name: /^Honorários e1/ }));
+  expect(disabled()).toBe(false);
+  fireEvent.change(screen.getByLabelText('Buscar lançamento'), { target: { value: 'e2' } });
+  await waitFor(() => expect(screen.getAllByRole('radio')).toHaveLength(1));
+  expect(disabled()).toBe(true);
+});
+
 it('com falha ao carregar os lançamentos, mostra o erro com "Tentar novamente" e não o vazio', async () => {
   const get = vi.spyOn(api, 'get').mockRejectedValue(new Error('falha'));
   openOnce(

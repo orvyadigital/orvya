@@ -162,6 +162,8 @@ export const entryListQuery = z.object({
   status: z.enum(['settled', 'pending', 'overdue']).optional(),
   counterpartId: z.string().optional(),
   matterId: z.string().optional(),
+  /** Valor de uma cobrança emitida fora do Orvya: só as entradas que ela ainda pode ter como lançamento. */
+  chargeValue: fPositive.optional(),
 });
 
 export const transferSchema = z

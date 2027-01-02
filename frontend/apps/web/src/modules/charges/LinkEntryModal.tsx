@@ -14,6 +14,7 @@ import {
 import { formatBRL } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
+import { collectCursorResults } from '@/lib/bulkSelection';
 import { date } from '@/lib/format';
 import { useDebounced } from '@/lib/useDebounced';
 import { isDeadCharge, type EntriesPage } from '@/modules/financial/api';
@@ -43,25 +44,34 @@ export function LinkEntryModal({
   const dq = useDebounced(q);
   const [entryId, setEntryId] = useState<string | null>(null);
   const entries = useQuery({
-    queryKey: ['financial', 'entries', 'link-charge', accountId, dq],
+    queryKey: ['financial', 'entries', 'link-charge', accountId, charge.value, dq],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<EntriesPage>(
-        '/financial/entries',
-        { accountId, direction: 'IN', q: dq || undefined, limit: 200 },
-        { signal },
+      collectCursorResults(
+        (cursor) =>
+          api.get<EntriesPage>(
+            '/financial/entries',
+            { accountId, direction: 'IN', chargeValue: charge.value, q: dq || undefined, cursor, limit: 200 },
+            { signal },
+          ),
+        signal,
       ),
   });
   const cents = (v: string) => Math.round(Number(v) * 100);
-  const options = (entries.data?.items ?? []).filter(
+  const options = (entries.data ?? []).filter(
     (e) =>
       !e.settled &&
       !e.billId &&
       (!e.chargeExternalId || isDeadCharge(e.chargeStatus)) &&
       cents(e.value) === cents(charge.value),
   );
+  // Só vale a escolha que está à vista: a que a busca escondeu não pode ser vinculada sem a pessoa ver.
+  const chosen = options.some((e) => e.id === entryId) ? entryId : null;
   const link = useMutation({
     mutationFn: () =>
-      api.post(`/financial/charges/${encodeURIComponent(charge.id)}/link-entry`, { accountId, entryId }),
+      api.post(`/financial/charges/${encodeURIComponent(charge.id)}/link-entry`, {
+        accountId,
+        entryId: chosen,
+      }),
     onMutate: () => toast.loading('Vinculando cobrança ao lançamento…'),
     onSuccess: (_r, _v, id) => {
       toast.success('Cobrança vinculada ao lançamento.', { id });
@@ -87,7 +97,7 @@ export function LinkEntryModal({
               Pular cobrança
             </Button>
           )}
-          <Button disabled={!entryId} loading={link.isPending} onClick={() => link.mutate()}>
+          <Button disabled={!chosen} loading={link.isPending} onClick={() => link.mutate()}>
             Vincular
           </Button>
         </>
@@ -118,14 +128,18 @@ export function LinkEntryModal({
             compact
             illustration="money"
             title="Nenhum lançamento compatível"
-            description={`Crie uma entrada em aberto nesta conta, de ${formatBRL(charge.value)}.`}
+            description={
+              dq
+                ? `Nenhuma entrada em aberto nesta conta, de ${formatBRL(charge.value)}, corresponde à busca.`
+                : `Crie uma entrada em aberto nesta conta, de ${formatBRL(charge.value)}.`
+            }
           />
         ) : (
           <Field label="Lançamentos em aberto">
             <RadioGroup
               name="charge-entry"
               vertical
-              value={entryId}
+              value={chosen}
               onChange={setEntryId}
               options={options.map((e) => ({
                 value: e.id,

@@ -214,6 +214,8 @@ final class Schemas
             'status' => Z::enum(['settled', 'pending', 'overdue'])->optional(),
             'counterpartId' => Z::string()->optional(),
             'matterId' => Z::string()->optional(),
+            // Valor de uma cobrança emitida fora do Orvya: só as entradas que ela ainda pode ter como lançamento.
+            'chargeValue' => self::fPositive()->optional(),
         ]);
     }
 

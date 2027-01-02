@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\FinancialEntry;
+use App\Modules\Billing\BillingUtil;
 use Tests\TestCase;
 
-/** Lista de lançamentos: páginas sem repetir nem pular linha, número da fatura. */
+/** Lista de lançamentos: páginas sem repetir nem pular linha, número da fatura e os que aceitam uma cobrança de fora. */
 class LancamentosListaTest extends TestCase
 {
     use FinancialFixtures;
@@ -38,5 +40,25 @@ class LancamentosListaTest extends TestCase
         $items = collect($s['client']->get('/financial/entries')->json('items'))->keyBy('description');
         $this->assertSame(['id' => $bill['id'], 'number' => $bill['number'], 'status' => 'OPEN'], $items['Texto próprio']['bill']);
         $this->assertNull($items['Sem fatura']['bill']);
+    }
+
+    public function test_lista_so_as_entradas_que_podem_receber_uma_cobranca_emitida_fora_do_orvya(): void
+    {
+        $s = $this->billable();
+        $c = $s['client'];
+        $entry = static fn (string $description, array $data = []): string => $c->post('/financial/entries', $data + ['direction' => 'IN', 'dueDate' => self::today(), 'counterpartId' => $s['contact']->id, 'description' => $description, 'value' => '500', 'categoryId' => self::cat($s, 'Honorários')['id'], 'accountId' => $s['defaultAccount']['id']])->assertStatus(201)->json('id');
+        $entry('Em aberto');
+        $entry('Vencida', ['dueDate' => BillingUtil::addMonthsIso(self::today(), -1)]);
+        $entry('Recebida', ['settled' => true]);
+        $entry('Outro valor', ['value' => '500.01']);
+        $entry('Saída', ['direction' => 'OUT', 'categoryId' => self::cat($s, 'Aluguel')['id']]);
+        FinancialEntry::admin()->where('id', $entry('Já cobrada'))->update(['chargeExternalId' => 'pay_1', 'chargeStatus' => 'PENDING']);
+        FinancialEntry::admin()->where('id', $entry('Cobrança cancelada'))->update(['chargeExternalId' => 'pay_2', 'chargeStatus' => 'CANCELED']);
+        // Lançamento de fatura, de R$ 500,00: a cobrança dele é a da fatura.
+        $c->post('/financial/bills', ['clientId' => $s['contact']->id, 'honoraryIds' => [$s['hons'][1]['id']], 'dueDate' => self::today()])->assertSuccessful();
+
+        $list = $c->get('/financial/entries?chargeValue=500.00')->assertOk();
+        $this->assertEqualsCanonicalizing(['Cobrança cancelada', 'Em aberto', 'Vencida'], array_column($list->json('items'), 'description'));
+        $c->get('/financial/entries?chargeValue=abc')->assertStatus(422);
     }
 }
