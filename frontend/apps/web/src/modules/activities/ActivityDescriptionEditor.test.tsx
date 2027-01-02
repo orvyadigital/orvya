@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -109,6 +109,39 @@ it('mantém o texto e o "Salvar" quando a gravação falha', async () => {
   expect(await screen.findByText('Esta atividade foi alterada por outra pessoa.')).toBeTruthy();
   expect(field().value).toBe('Novo texto');
   expect(screen.getByRole('button', { name: 'Salvar' })).toBeTruthy();
+});
+
+it('a atividade mudou enquanto a pessoa escrevia: só o texto de outra pessoa impede de salvar', async () => {
+  const put = vi.spyOn(api, 'put').mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE', 'Tente de novo.'));
+  const { qc } = show('Original');
+  const reload = (next: Partial<Notes>) =>
+    act(async () => {
+      qc.setQueryData<Notes>(['activity', 'a1'], (old) => ({ ...old!, ...next }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  const save = async (version: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() =>
+      expect(put).toHaveBeenLastCalledWith(
+        '/activities/a1?scope=this',
+        { description: 'Meu texto' },
+        { 'If-Match': version },
+      ),
+    );
+    await waitFor(() => expect(field().readOnly).toBe(false));
+  };
+  fireEvent.change(field(), { target: { value: 'Meu texto' } });
+  // Outro campo: segue com a versão nova.
+  await reload({ version: 4 });
+  await save('4');
+  // As observações: vai a versão em que a pessoa começou, e o servidor recusa.
+  await reload({ version: 5, description: 'Texto do colega' });
+  await save('3');
+  expect(field().value).toBe('Meu texto');
+  // De volta ao texto de antes, não há o que salvar: aparece o do colega.
+  fireEvent.change(field(), { target: { value: 'Original' } });
+  expect(field().value).toBe('Texto do colega');
+  expect(screen.getByRole('button', { name: 'Concluir' })).toBeTruthy();
 });
 
 it('sem texto, o campo vazio pede as observações como no formulário', () => {

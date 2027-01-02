@@ -28,15 +28,24 @@ export function useActivityNotes(
   const qc = useQueryClient();
   const toast = useToast();
   const flight = useSingleFlight();
-  const [draft, setDraft] = useState<string | null>(null);
+  /** `base` e `version`: o texto e a versão da atividade quando a pessoa começou a escrever. */
+  const [draft, setDraft] = useState<{ text: string; base: string; version: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const current = a?.description ?? '';
-  const dirty = draft !== null && draft.trim() !== current.trim();
+  const dirty = draft !== null && draft.text.trim() !== current.trim();
   const guard = useDraftGuard(dirty && !saving);
+
+  const setValue = (text: string) => {
+    if (!a) return;
+    const { base, version } = draft ?? { base: current, version: a.version };
+    setDraft(text === base ? null : { text, base, version });
+  };
 
   const save = () => {
     if (!a || !dirty || draft === null) return undefined;
-    const next = draft.trim();
+    const next = draft.text.trim();
+    // Se outra pessoa mudou as observações, vai a versão de origem: o servidor avisa em vez de gravar por cima.
+    const version = draft.base === current ? a.version : draft.version;
     return flight(async () => {
       setSaving(true);
       const toastId = toast.loading('Salvando observações…');
@@ -44,7 +53,7 @@ export function useActivityNotes(
         const updated = await api.put<ActivityDetail>(
           `/activities/${a.id}?scope=this`,
           { description: next || null },
-          { 'If-Match': String(a.version) },
+          { 'If-Match': String(version) },
         );
         qc.setQueryData(['activity', a.id], updated);
         invalidateActivities(qc);
@@ -59,7 +68,7 @@ export function useActivityNotes(
     });
   };
 
-  return { value: draft ?? current, setValue: setDraft, dirty, saving, save };
+  return { value: draft?.text ?? current, setValue, dirty, saving, save };
 }
 
 /**
