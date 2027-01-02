@@ -15,6 +15,7 @@ use App\Models\CaptainUsage;
 use App\Modules\Captain\CaptainSettings;
 use App\Modules\Captain\Knowledge\DocumentService;
 use App\Modules\Captain\Knowledge\DocumentSource;
+use App\Modules\Captain\Knowledge\EmbeddingException;
 use App\Modules\Captain\Knowledge\Embeddings;
 use App\Modules\Captain\Knowledge\FakeEmbeddings;
 use App\Modules\Captain\Knowledge\FaqGenerator;
@@ -639,6 +640,56 @@ class CaptainKnowledgeTest extends TestCase
         $result = Ctx::asSystem(static fn () => app(JobsService::class)->runNow(DocumentService::REEMBED_JOB));
         $this->assertGreaterThanOrEqual(1, $result['gravados']);
         $this->assertNotEmpty($search->search($assistantId, 'qual o horário de atendimento'));
+    }
+
+    public function test_a_troca_das_perguntas_vale_inteira_e_nao_depende_dos_vetores(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $id = $t['client']->post('/captain/knowledge/assistants/'.$assistantId.'/documents', ['kind' => 'TEXT', 'content' => 'O escritório atende das 9h às 18h.'])->assertStatus(201)->json('id');
+        $read = function (array $faqs) use ($t, $id) {
+            $t['client']->post("/captain/knowledge/documents/$id/reindex")->assertSuccessful();
+            $this->scriptFaqs($faqs);
+
+            return app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $id, 'round' => 1, '__tenantId' => $t['tenant']->id]);
+        };
+        $questions = static fn () => CaptainResponse::admin()->where('documentId', $id)->orderBy('question')->pluck('status', 'question')->all();
+        $read([['Qual o horário?', 'Das 9h às 18h.']]);
+        $t['client']->post('/captain/knowledge/responses/'.CaptainResponse::admin()->where('documentId', $id)->value('id').'/approve')->assertOk();
+
+        // Queda no meio da troca: a pergunta aprovada continua na base, e nenhuma das novas entra.
+        $fail = true;
+        CaptainResponse::creating(static function (CaptainResponse $r) use (&$fail) {
+            if ($fail && $r->question === 'Quando fecha?') {
+                throw new RuntimeException('falha sintética do banco');
+            }
+        });
+        $new = [['Quando abre?', 'Às 9h.'], ['Quando fecha?', 'Às 18h.']];
+        try {
+            $read($new);
+            $this->fail('A gravação deveria ter falhado.');
+        } catch (RuntimeException) {
+            $this->assertSame(['Qual o horário?' => 'APPROVED'], $questions());
+        }
+
+        // Serviço dos vetores fora do ar: as perguntas entram do mesmo jeito, e ele é chamado uma vez só.
+        $fail = false;
+        $down = new class extends FakeEmbeddings
+        {
+            public int $tries = 0;
+
+            public function embedPassages(array $texts): array
+            {
+                $this->tries++;
+                throw new EmbeddingException('UPSTREAM', 'fora do ar');
+            }
+        };
+        $this->app->instance(Embeddings::class, $down);
+        CaptainDocument::admin()->where('id', $id)->update(['status' => 'FAILED']);
+        $this->assertSame(['status' => 'READY', 'faqs' => 2], $read($new));
+        $this->assertSame(['Quando abre?' => 'PENDING', 'Quando fecha?' => 'PENDING'], $questions());
+        $this->assertSame(1, $down->tries);
     }
 
     public function test_leitura_interrompida_deixa_de_aparecer_como_lendo(): void

@@ -223,6 +223,30 @@ class ResponseService
         return true;
     }
 
+    /**
+     * Grava os vetores das FAQs do documento que estão sem eles. Falhou o serviço, as que faltam ficam para
+     * {@see reembedMissing()}, em vez de cada uma esperar por ele.
+     */
+    public function embedDocument(string $documentId): void
+    {
+        $rows = CaptainResponse::query()->where('documentId', $documentId)->whereNull('embedding')
+            ->whereIn('status', ['APPROVED', 'PENDING'])->orderBy('id')->get(['id', 'question', 'answer']);
+        foreach ($rows->chunk(max(1, (int) config('orvya.captain.embeddings.batch'))) as $batch) {
+            try {
+                $vectors = $this->embeddings->embedPassages($batch->map(static fn (CaptainResponse $r) => self::embeddedText($r->question, $r->answer))->values()->all());
+            } catch (EmbeddingException $e) {
+                Log::warning('Assistente: perguntas do documento ficaram sem vetor', ['documento' => $documentId, 'mensagem' => $e->getMessage()]);
+
+                return;
+            }
+            foreach ($batch->values() as $i => $r) {
+                // Só se ninguém a editou enquanto o vetor era calculado.
+                CaptainResponse::query()->where('id', $r->id)->whereNull('embedding')->where('question', $r->question)->where('answer', $r->answer)
+                    ->update(['embedding' => self::vectorLiteral($vectors[$i]), 'updatedAt' => Carbon::now()]);
+            }
+        }
+    }
+
     /** @param list<float> $vector */
     private function writeVector(string $id, array $vector): void
     {

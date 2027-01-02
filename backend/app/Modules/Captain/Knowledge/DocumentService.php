@@ -3,6 +3,7 @@
 namespace App\Modules\Captain\Knowledge;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
@@ -384,6 +385,7 @@ class DocumentService
             'lastSyncedAt' => Carbon::now(),
         ]);
         FaqGenerator::forget($d->id);
+        $this->responses->embedDocument($d->id);
 
         return ['status' => 'READY', 'faqs' => $written];
     }
@@ -404,6 +406,7 @@ class DocumentService
             $patch = ['status' => 'READY', 'responseCount' => $this->replaceResponses($d, $faqs, null), 'lastSyncedAt' => Carbon::now()] + $patch;
         }
         $d->update($patch);
+        $this->responses->embedDocument($d->id);
     }
 
     /**
@@ -424,34 +427,38 @@ class DocumentService
     }
 
     /**
+     * A troca vale inteira ou não vale: parada no meio, ela tiraria da base as perguntas aprovadas sem pôr as novas. Os
+     * vetores, que dependem de outro serviço, vêm depois ({@see ResponseService::embedDocument()}).
+     *
      * @param  list<array{question: string, answer: string}>  $faqs
      * @return int quantas FAQs o documento tem agora
      */
     private function replaceResponses(CaptainDocument $d, array $faqs, ?string $hash): int
     {
-        CaptainResponse::query()->whereIn('id', self::outdated($d, $faqs))->delete();
-        $kept = CaptainResponse::query()->where('documentId', $d->id)->pluck('question')->all();
-        $keptFingerprints = array_map(static fn (string $q) => mb_strtolower(trim($q)), $kept);
-        foreach ($faqs as $faq) {
-            if (in_array(mb_strtolower(trim($faq['question'])), $keptFingerprints, true)) {
-                continue;
+        return Db::tx(static function () use ($d, $faqs, $hash): int {
+            CaptainResponse::query()->whereIn('id', self::outdated($d, $faqs))->delete();
+            $kept = CaptainResponse::query()->where('documentId', $d->id)->pluck('question')->all();
+            $keptFingerprints = array_map(static fn (string $q) => mb_strtolower(trim($q)), $kept);
+            foreach ($faqs as $faq) {
+                if (in_array(mb_strtolower(trim($faq['question'])), $keptFingerprints, true)) {
+                    continue;
+                }
+                CaptainResponse::query()->create([
+                    'tenantId' => $d->tenantId,
+                    'assistantId' => $d->assistantId,
+                    'documentId' => $d->id,
+                    'question' => $faq['question'],
+                    'answer' => $faq['answer'],
+                    'status' => 'PENDING',
+                    'source' => 'DOCUMENT',
+                ]);
             }
-            $r = CaptainResponse::query()->create([
-                'tenantId' => $d->tenantId,
-                'assistantId' => $d->assistantId,
-                'documentId' => $d->id,
-                'question' => $faq['question'],
-                'answer' => $faq['answer'],
-                'status' => 'PENDING',
-                'source' => 'DOCUMENT',
-            ]);
-            $this->responses->embed($r);
-        }
-        if ($hash !== null) {
-            $d->update(['contentHash' => $hash]);
-        }
+            if ($hash !== null) {
+                $d->update(['contentHash' => $hash]);
+            }
 
-        return (int) CaptainResponse::query()->where('documentId', $d->id)->count();
+            return (int) CaptainResponse::query()->where('documentId', $d->id)->count();
+        });
     }
 
     /** O hash do texto lido, para a releitura saber se mudou algo. */
