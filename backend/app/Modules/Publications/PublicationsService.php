@@ -578,8 +578,8 @@ class PublicationsService
 
     /**
      * As publicações que ainda não estão no escritório: mesma data, diário, número e texto é a mesma publicação, tenha
-     * ela vindo de outra importação ou repetida no próprio arquivo. Sem o número do processo, o texto padrão pode ser de
-     * outro processo: cada linha só repete uma das já gravadas.
+     * ela vindo de outra importação ou repetida no próprio arquivo, e também a que foi excluída. Sem o número do processo,
+     * o texto padrão pode ser de outro processo: cada linha só repete uma das já gravadas.
      *
      * @param  non-empty-list<array<string, mixed>>  $rows
      * @return list<array<string, mixed>>
@@ -588,16 +588,17 @@ class PublicationsService
     {
         // A importação já gravou à meia-noite UTC a data que hoje grava ao meio-dia de Brasília: é o mesmo dia.
         $day = static fn (Carbon $at) => $at->copy()->utc()->format('H:i:s') === '00:00:00' ? $at->copy()->addHours(15) : $at;
-        $key = static fn (Carbon $at, ?string $journal, ?string $cnj, string $hash) => implode('|', [$day($at)->getTimestampMs(), $journal, $cnj, $hash]);
+        $key = static fn (Carbon $at, string $digest) => $day($at)->getTimestampMs()."|$digest";
         $dates = array_column($rows, 'publishedAt');
         $seen = [];
-        foreach (Publication::query()->whereBetween('publishedAt', [min($dates)->copy()->utc()->startOfDay(), max($dates)->copy()->utc()->startOfDay()->addDay()])->get(['publishedAt', 'journal', 'cnjNumber', Database::raw('md5("content") as "contentHash"')]) as $p) {
-            $k = $key($p->publishedAt, $p->journal, $p->cnjNumber, (string) $p->getAttribute('contentHash'));
+        foreach (Publication::query()->whereBetween('publishedAt', [min($dates)->copy()->utc()->startOfDay(), max($dates)->copy()->utc()->startOfDay()->addDay()])->get(['publishedAt', 'status', 'journal', 'cnjNumber', Database::raw('CASE WHEN "status" = \'EXCLUDED\' THEN "content" ELSE md5("content") END as "contentHash"')]) as $p) {
+            $hash = (string) $p->getAttribute('contentHash');
+            $k = $key($p->publishedAt, $p->status === 'EXCLUDED' ? $hash : self::importDigest($p->journal, $p->cnjNumber, $hash));
             $seen[$k] = ($seen[$k] ?? 0) + 1;
         }
         $fresh = [];
         foreach ($rows as $row) {
-            $k = $key($row['publishedAt'], $row['journal'], $row['cnjNumber'], md5($row['content']));
+            $k = $key($row['publishedAt'], self::importDigest($row['journal'], $row['cnjNumber'], md5($row['content'])));
             $numbered = Js::truthy($row['cnjNumber']);
             if (($seen[$k] ?? 0) === 0) {
                 $fresh[] = $row;
@@ -608,6 +609,12 @@ class PublicationsService
         }
 
         return $fresh;
+    }
+
+    /** O que identifica a publicação na importação, além da data. Na excluída, fica no lugar do texto, e não volta a ele. */
+    private static function importDigest(?string $journal, ?string $cnj, string $contentHash): string
+    {
+        return hash('sha256', implode('|', [$journal, $cnj, $contentHash]));
     }
 
     /**
@@ -824,8 +831,8 @@ class PublicationsService
 
     /**
      * "Não é do escritório": a publicação chegou por engano. O conteúdo e os dados são apagados, com o andamento que o
-     * vínculo criou; fica só o registro mínimo (status `EXCLUDED`) com o mesmo id, que impede a captura de trazê-la de
-     * novo. Não aparece em nenhuma lista nem contagem.
+     * vínculo criou; fica só o registro mínimo (status `EXCLUDED`): o mesmo id, que impede a captura de trazê-la de novo,
+     * e `importDigest`, que faz o mesmo na importação. Não aparece em nenhuma lista nem contagem.
      *
      * Atividades em aberto criadas dela continuariam na agenda, com lembrete e sem origem: sem `cancelActivities`, a
      * exclusão é recusada com a quantidade; `true` as cancela junto (se a pessoa puder cancelar todas) e `false` as mantém.
@@ -839,7 +846,7 @@ class PublicationsService
             throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações concluídas não podem ser excluídas.');
         }
         $cancel = $b['cancelActivities'] ?? null;
-        Db::tx(static function () use ($id, $cancel) {
+        Db::tx(static function () use ($id, $pub, $cancel) {
             self::assertLinkVisible($id);
             $created = static fn () => Activity::query()->where('sourcePublicationId', $id)->where('status', 'OPEN')->where('type', '!=', 'RECORD')->whereNull('deletedAt');
             $open = $created()->where(ActivityUtils::visibleActivityWhere(Ctx::member()))->with('participants')->get()->all();
@@ -856,7 +863,7 @@ class PublicationsService
                 $activities->setStatus($activity->id, 'CANCELED', ['result' => 'A publicação de origem não era do escritório.']);
             }
             $removed = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])
-                ->update(['status' => 'EXCLUDED', 'content' => '', 'journal' => null, 'cnjNumber' => null, 'matterId' => null, 'treatedById' => Ctx::userId(), 'treatedAt' => Carbon::now()]);
+                ->update(['status' => 'EXCLUDED', 'content' => self::importDigest($pub->journal, $pub->cnjNumber, md5($pub->content)), 'journal' => null, 'cnjNumber' => null, 'matterId' => null, 'treatedById' => Ctx::userId(), 'treatedAt' => Carbon::now()]);
             if (! $removed) {
                 throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações concluídas não podem ser excluídas.');
             }

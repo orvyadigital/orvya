@@ -299,6 +299,19 @@ class Lote03TratamentoTest extends TestCase
         $this->assertSame([3, 2], [Publication::admin()->where('tenantId', $tenant->id)->count(), $alerts()]);
     }
 
+    public function test_publicacao_importada_e_excluida_nao_volta_com_o_mesmo_arquivo(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $csv = "data;diario;conteudo;cnj\n20/10/2026;DJE;Intimação de homônimo do advogado.;".self::cnj()."\n20/10/2026;DJE;Ciência às partes da decisão proferida.;\n";
+        $c->post('/publications/import', ['csv' => $csv])->assertStatus(201);
+        foreach (Publication::admin()->where('tenantId', $tenant->id)->pluck('id') as $id) {
+            $c->post("/publications/$id/exclude")->assertOk();
+        }
+        $c->post('/publications/import', ['csv' => $csv])->assertStatus(422)->assertJsonPath('error.code', 'IMPORT_DUPLICATED');
+        $more = $c->post('/publications/import', ['csv' => $csv."21/10/2026;DJE;Ciência às partes da decisão proferida.;\n"])->assertStatus(201);
+        $this->assertSame([1, 2, 1], [$more->json('imported'), $more->json('duplicated'), $c->get('/publications')->json('total')]);
+    }
+
     public function test_textos_iguais_sem_numero_do_processo_no_mesmo_arquivo_entram_todos(): void
     {
         ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();

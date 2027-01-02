@@ -256,7 +256,9 @@ class PublicationsTest extends TestCase
         $wrong = $items->first(static fn (array $p) => str_starts_with($p['content'], 'Homônimo'));
         $c->post("/publications/{$wrong['id']}/exclude")->assertStatus(200)->assertExactJson(['id' => $wrong['id'], 'excluded' => true]);
         $row = Publication::admin()->findOrFail($wrong['id']);
-        $this->assertSame(['EXCLUDED', '', null, null, null], [$row->status, $row->content, $row->journal, $row->cnjNumber, $row->matterId]);
+        $this->assertSame(['EXCLUDED', null, null, null], [$row->status, $row->journal, $row->cnjNumber, $row->matterId]);
+        // Do texto fica só o resumo que reconhece a publicação se o arquivo for importado de novo.
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $row->content);
         $c->get("/publications/{$wrong['id']}")->assertStatus(404);
         $c->get("/publications/{$wrong['id']}/suggestions")->assertStatus(404);
         $c->post("/publications/{$wrong['id']}/discard")->assertStatus(404);
