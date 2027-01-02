@@ -547,6 +547,7 @@ export function EfiDetailModal({
   const carnet = useCarnet(accountId, view.type === 'carnet' ? view.id : null);
   const charge = useChargeDetail(accountId, view.type === 'charge' ? view.id : null);
   const actions = useChargeActions(accountId);
+  const { readOnly } = usePerms();
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
@@ -593,6 +594,7 @@ export function EfiDetailModal({
       { label: 'Imprimir', disabled: !c.links.pdf, onClick: () => openExternal(c.links.pdf) },
       {
         label: 'Replicar carnê',
+        hidden: readOnly,
         onClick: () =>
           onReplicate({
             billingType: 'CARNET',
@@ -604,7 +606,7 @@ export function EfiDetailModal({
       {
         label: 'Cancelar carnê',
         danger: true,
-        hidden: !hasOpen,
+        hidden: readOnly || !hasOpen,
         onClick: async () => {
           if (
             await confirm({
@@ -619,7 +621,7 @@ export function EfiDetailModal({
       },
       {
         label: 'Enviar por e-mail',
-        hidden: !hasOpen,
+        hidden: readOnly || !hasOpen,
         onClick: () =>
           actions.setEmailFor({
             path: `/financial/charges/carnets/${encodeURIComponent(c.id)}/resend`,
@@ -690,7 +692,7 @@ export function EfiDetailModal({
         </Section>
         <History rows={c.history} />
         <Items rows={c.items} total={c.value} />
-        <Notes saving={noteM.isPending} onSave={(t) => noteM.mutateAsync(t)} />
+        {!readOnly && <Notes saving={noteM.isPending} onSave={(t) => noteM.mutateAsync(t)} />}
       </div>
     );
   }
@@ -726,7 +728,7 @@ export function EfiDetailModal({
         <Customer c={d.customer} type={typeLabel(r)} createdAt={d.createdAt} source={r.source} />
         <History rows={d.history} />
         <Items rows={d.items} total={(total || Number(r.value)).toFixed(2)} />
-        <Notes saving={noteM.isPending} onSave={(t) => noteM.mutateAsync(t)} />
+        {!readOnly && <Notes saving={noteM.isPending} onSave={(t) => noteM.mutateAsync(t)} />}
       </div>
     );
   }

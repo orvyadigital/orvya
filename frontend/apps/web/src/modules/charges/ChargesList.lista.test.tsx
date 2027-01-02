@@ -290,20 +290,40 @@ it('02-2-25: em somente leitura as ações que alteram a cobrança ficam desliga
   expect(off('Adicionar cobrança')).toBe(true);
 });
 
+/** Ações que alteram a cobrança ou escrevem na Efí. */
+const WRITES =
+  /Marcar como pago|Alterar vencimento|Cancelar|Replicar|Enviar por e-mail|Vincular a lançamento|Adicionar anotação/;
+
 it('02-2-25: em somente leitura o menu da Efí fica só com a consulta e o compartilhamento', async () => {
   perms.readOnly = true;
   mockCharges('EFI', () => chargesPage([carnetRow('7'), chargeRow('b1', { source: 'PROVIDER' })]));
   openList();
-  const writes =
-    /Marcar como pago|Alterar vencimento|Cancelar|Replicar|Enviar por e-mail|Vincular a lançamento/;
   for (const name of ['Ações de Cliente carnet:7', 'Ações de Cliente b1']) {
     const trigger = await screen.findByRole('button', { name });
     fireEvent.click(trigger);
     const labels = (await screen.findAllByRole('menuitem')).map((item) => item.textContent ?? '');
     expect(labels).toContain('Detalhar');
-    expect(labels.filter((label) => writes.test(label))).toEqual([]);
+    expect(labels.filter((label) => WRITES.test(label))).toEqual([]);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  }
+});
+
+it('em somente leitura o detalhe da Efí fica só com a consulta e o compartilhamento', async () => {
+  const offered = async () => {
+    const actions = await screen.findByRole('group', { name: /^Ações d[ao] (cobrança|carnê)$/ });
+    const buttons = [...actions.querySelectorAll('button'), screen.queryByText('Adicionar anotação')];
+    return buttons.map((button) => button?.textContent ?? '').filter((label) => WRITES.test(label));
+  };
+  for (const view of EFI_VIEWS) {
+    openDetail(view);
+    expect(await offered(), view.type).toContain('Adicionar anotação');
+    cleanup();
+    perms.readOnly = true;
+    openDetail(view);
+    expect(await offered(), view.type).toEqual([]);
+    cleanup();
+    perms.readOnly = false;
   }
 });
 
