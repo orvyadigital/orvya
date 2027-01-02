@@ -165,6 +165,20 @@ describe('envelope', () => {
     expect(screen.queryByLabelText('Reenviar')).toBeNull();
   });
 
+  test('fechar a anulação com o motivo escrito pergunta antes', async () => {
+    await open();
+    chooseFromMenus('Anular');
+    await menuOf();
+    await fireEvent.press(await screen.findByLabelText('Outro motivo'));
+    await fireEvent.changeText(screen.getByLabelText('Descreva o motivo'), 'Valor errado');
+    answerAlert('Continuar editando');
+    await fireEvent.press(screen.getByLabelText('Cancelar'));
+    expect(screen.getByLabelText('Descreva o motivo').props.value).toBe('Valor errado');
+    answerAlert('Descartar alterações');
+    await fireEvent.press(screen.getByLabelText('Cancelar'));
+    await waitFor(() => expect(screen.queryByLabelText('Descreva o motivo')).toBeNull());
+  });
+
   test('a recusa da anulação mantém a folha aberta, com o texto do app', async () => {
     await open(
       {},

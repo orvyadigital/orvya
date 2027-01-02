@@ -4,6 +4,7 @@ import { Button } from '@/components/Button';
 import { Field, RadioGroup, TextArea } from '@/components/Field';
 import { Sheet } from '@/components/Sheet';
 import { Text } from '@/components/Text';
+import { confirmDiscard } from '@/lib/dialogs';
 import { haptics } from '@/lib/haptics';
 import { space } from '@/theme';
 import { VOID_REASON_MAX, VOID_REASONS } from './labels';
@@ -59,12 +60,17 @@ export function VoidSheet({
     setBusy(false);
     if (done) onClose();
   };
+  const dismiss = async () => {
+    const changed = choice !== VOID_REASONS[0] || !!other.trim();
+    if (changed && !(await confirmDiscard())) return;
+    onClose();
+  };
 
   const action = remove ? 'Anular e excluir' : 'Anular';
   return (
     <Sheet
       open={!!envelope}
-      onClose={onClose}
+      onClose={() => void dismiss()}
       title={remove ? 'Anular e excluir envelope' : 'Anular envelope'}
       locked={busy}
       footer={
@@ -75,7 +81,7 @@ export function VoidSheet({
             size="lg"
             style={styles.fill}
             disabled={busy}
-            onPress={onClose}
+            onPress={() => void dismiss()}
           />
           <Button
             title={action}

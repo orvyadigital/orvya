@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { slowPick } from '../arquivos';
+import { answerAlert } from '../dados/processos';
 import { ATTENDANT, message, opened, summary, thread } from '../dados/whatsapp';
 import { chooseFromMenus } from '../menu';
 import { fireEvent, openScreen, screen, server, waitFor } from '../telas';
@@ -68,6 +69,25 @@ test('o confirmar espera o atalho e a mensagem, e a nova resposta é enviada', a
   await fireEvent.changeText(screen.getByLabelText('Mensagem'), 'O prazo termina amanhã.');
   await press('Salvar');
   await waitFor(() => expect(server.sent('POST /quick-replies')).toHaveLength(1));
+});
+
+test('fechar com algo escrito pergunta antes; sem nada, fecha direto', async () => {
+  const written = () => screen.queryByLabelText('Mensagem')?.props.value;
+  const alert = answerAlert('Continuar editando');
+  await open('/conversas/respostas', []);
+  await press('Nova resposta rápida');
+  await press('Cancelar');
+  await waitFor(() => expect(written()).toBeUndefined());
+  expect(alert).not.toHaveBeenCalled();
+
+  await press('Nova resposta rápida');
+  await fireEvent.changeText(await screen.findByLabelText('Mensagem'), 'O prazo termina amanhã.');
+  await press('Cancelar');
+  expect(alert).toHaveBeenCalledTimes(1);
+  expect(written()).toBe('O prazo termina amanhã.');
+  answerAlert('Descartar alterações');
+  await press('Cancelar');
+  await waitFor(() => expect(written()).toBeUndefined());
 });
 
 test('com anexo, o texto que não cabe na legenda não é salvo', async () => {

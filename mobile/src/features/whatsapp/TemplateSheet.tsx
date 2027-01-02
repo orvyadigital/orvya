@@ -10,6 +10,7 @@ import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
+import { confirmDiscard } from '@/lib/dialogs';
 import { errorMessage } from '@/lib/errors';
 import { colors, space } from '@/theme';
 import { keys, useMetaTemplates } from './api';
@@ -65,11 +66,17 @@ export function TemplateSheet({
     setCreating(false);
   };
 
-  if (chosen)
+  if (chosen) {
+    const first = firstValues(chosen, conversation.name);
+    const filled = chosen.variables.some((name) => values[name] !== first[name]);
+    const leave = async (go: () => void) => {
+      if (filled && !(await confirmDiscard())) return;
+      go();
+    };
     return (
       <Sheet
         open={open}
-        onClose={onClose}
+        onClose={() => void leave(onClose)}
         onClosed={clean}
         tall
         title={chosen.title}
@@ -81,7 +88,7 @@ export function TemplateSheet({
               size="lg"
               variant="neutral"
               style={styles.fill}
-              onPress={() => setChosen(null)}
+              onPress={() => void leave(() => setChosen(null))}
             />
             <Button
               title="Enviar"
@@ -116,6 +123,7 @@ export function TemplateSheet({
         </ScrollView>
       </Sheet>
     );
+  }
   return (
     <Sheet
       open={open}
@@ -260,10 +268,14 @@ function NewTemplate({
     setErrors(next);
     if (!Object.keys(next).length) save.mutate();
   };
+  const dismiss = async () => {
+    if ([title, body, footer].some((text) => text.trim()) && !(await confirmDiscard())) return;
+    onClose();
+  };
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={() => void dismiss()}
       onClosed={() => {
         setTitle('');
         setBody('');

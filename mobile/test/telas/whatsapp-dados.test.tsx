@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { ANA, CONTEXT, listItem, PADARIA } from '../dados/contatos';
+import { answerAlert } from '../dados/processos';
 import {
   ATTENDANT,
   connection,
@@ -65,6 +66,7 @@ const button = (name: string | RegExp) => screen.findByRole('button', { name });
 const press = async (name: string | RegExp) => fireEvent.press(await button(name));
 
 beforeEach(() => jest.clearAllMocks());
+afterEach(() => jest.restoreAllMocks());
 
 describe('dados do contato', () => {
   test('traz o contato, o atendimento e o que se faz com a conversa, e leva à edição', async () => {
@@ -141,6 +143,23 @@ describe('dados do contato', () => {
     });
   });
 
+  test('fechar o grupo começado pergunta antes; só com quem a tela trouxe, fecha direto', async () => {
+    const alert = answerAlert('Continuar editando');
+    await open(opened());
+    await press('Criar grupo com Marina');
+    await button('Avançar (1)');
+    await fireEvent.press(screen.getAllByLabelText('Fechar')[0]);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Avançar (1)' })).toBeNull());
+    expect(alert).not.toHaveBeenCalled();
+
+    await press('Criar grupo com Marina');
+    await press('Avançar (1)');
+    await fireEvent.changeText(await screen.findByLabelText('Nome do grupo'), 'Obra da Rua Um');
+    await fireEvent.press(screen.getAllByLabelText('Fechar')[0]);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Nome do grupo').props.value).toBe('Obra da Rua Um');
+  });
+
   test('"Adicionar ao grupo" acha o grupo que só aparece na segunda página', async () => {
     const left = groupRow({ group: { size: 3, left: true, admin: false, canSend: false } });
     await open(opened(), {
@@ -202,6 +221,19 @@ describe('dados do grupo', () => {
     expect(screen.queryByRole('button', { name: /^Bloquear/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Criar contato' })).toBeNull();
     expect(server.missing).toEqual([]);
+  });
+
+  test('a descrição mudada pergunta antes de fechar a folha', async () => {
+    await open(openedGroup());
+    await press(/^Descrição do grupo: /);
+    const text = 'Avisos e fotos da obra.';
+    await fireEvent.changeText(await screen.findByLabelText('Descrição do grupo'), text);
+    answerAlert('Continuar editando');
+    await fireEvent.press(screen.getAllByLabelText('Fechar')[0]);
+    expect(screen.getByLabelText('Descrição do grupo').props.value).toBe(text);
+    answerAlert('Descartar alterações');
+    await fireEvent.press(screen.getAllByLabelText('Fechar')[0]);
+    await waitFor(() => expect(screen.queryByLabelText('Descrição do grupo')).toBeNull());
   });
 
   test('o administrador remove uma pessoa, depois de confirmar', async () => {

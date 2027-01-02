@@ -8,6 +8,7 @@ import { SelectField } from '@/components/Select';
 import { Sheet } from '@/components/Sheet';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
+import { confirmDiscard } from '@/lib/dialogs';
 import { ApiError, unconfirmed } from '@/lib/errors';
 import { space } from '@/theme';
 import { keys } from './api';
@@ -84,10 +85,16 @@ export function NewGroupSheet({
     },
   });
   const count = choice.people.length;
+  /** Há um nome escrito ou mudou quem participa. Quem a tela já trouxe não conta. */
+  const started = !!subject.trim() || count !== (people?.length ?? 0) || !(people ?? []).every(choice.has);
+  const dismiss = async () => {
+    if (started && !(await confirmDiscard())) return;
+    onClose();
+  };
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={() => void dismiss()}
       onClosed={onClosed}
       locked={create.isPending}
       tall

@@ -16,7 +16,7 @@ import { openForm } from '@/features/comum/context';
 import { useCopy } from '@/features/publicacoes/useCopy';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { confirm } from '@/lib/dialogs';
+import { confirm, confirmDiscard } from '@/lib/dialogs';
 import { appendFile, pickPhotos, takePhoto, type PickedFile } from '@/lib/files';
 import { date } from '@/lib/format';
 import { colors, size, space } from '@/theme';
@@ -613,6 +613,10 @@ function TextSheet({
     if (text.trim() === value.trim()) return onClose();
     onSave(text.trim());
   };
+  const dismiss = async () => {
+    if (text.trim() !== value.trim() && !(await confirmDiscard())) return;
+    onClose();
+  };
   const field = {
     accessibilityLabel: label,
     value: text,
@@ -625,7 +629,7 @@ function TextSheet({
   return (
     <Sheet
       open={!!kind}
-      onClose={onClose}
+      onClose={() => void dismiss()}
       locked={saving}
       title={label}
       footer={<Button title="Salvar" size="lg" style={styles.fill} loading={saving} onPress={save} />}

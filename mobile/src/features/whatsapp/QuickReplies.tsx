@@ -19,7 +19,7 @@ import { useToast } from '@/components/Toast';
 import { shrinkPhoto } from '@/features/assistente/readFile';
 import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { confirm } from '@/lib/dialogs';
+import { confirm, confirmDiscard } from '@/lib/dialogs';
 import { appendFile, pickDocuments, pickMedia, type PickedFile } from '@/lib/files';
 import { colors, size, space, typography } from '@/theme';
 import { keys, useQuickReplies } from './api';
@@ -193,6 +193,8 @@ export function QuickReplyForm({ draft, onClose }: { draft: ReplyDraft | null; o
   const remove = useRemoveReply();
   const [shown, setShown] = useState<ReplyDraft | null>(null);
   const [{ shortcut, body }, setFields] = useState(EMPTY);
+  /** Como a folha abriu, para saber se há algo a perder ao fechar. */
+  const [first, setFirst] = useState(EMPTY);
   const [file, setFile] = useState<PickedFile | null>(null);
   /** A mídia escolhida ainda está chegando: salvar agora a deixaria de fora. */
   const [attaching, setAttaching] = useState(false);
@@ -201,11 +203,13 @@ export function QuickReplyForm({ draft, onClose }: { draft: ReplyDraft | null; o
   const caret = useRef<{ start: number; end: number } | null>(null);
   if (draft && draft !== shown) {
     const { reply } = draft;
-    setShown(draft);
-    setFields({
+    const fields = {
       shortcut: reply ? (reply.shortcut ?? cleanShortcut(reply.name)) : cleanShortcut(draft.shortcut ?? ''),
       body: (reply?.body ?? draft.body ?? '').slice(0, BODY_MAX),
-    });
+    };
+    setShown(draft);
+    setFields(fields);
+    setFirst(fields);
     setFile(null);
     setRemoved(false);
     setErrors({});
@@ -216,6 +220,11 @@ export function QuickReplyForm({ draft, onClose }: { draft: ReplyDraft | null; o
   const change = (patch: Partial<typeof EMPTY>) => {
     setFields((now) => ({ ...now, ...patch }));
     setErrors({});
+  };
+  const changed = shortcut !== first.shortcut || body !== first.body || !!file || removed;
+  const dismiss = async () => {
+    if (changed && !(await confirmDiscard())) return;
+    onClose();
   };
 
   const insert = (token: string) => {
@@ -274,9 +283,17 @@ export function QuickReplyForm({ draft, onClose }: { draft: ReplyDraft | null; o
     else save.mutate();
   };
   return (
-    <Sheet open={!!draft} onClose={onClose} onClosed={() => setShown(null)} locked={save.isPending} tall>
+    <Sheet
+      open={!!draft}
+      onClose={() => void dismiss()}
+      onClosed={() => setShown(null)}
+      locked={save.isPending}
+      tall
+    >
       <View style={styles.bar}>
-        {floatingIcons([{ icon: 'times', label: 'Cancelar', disabled: save.isPending, onPress: onClose }])}
+        {floatingIcons([
+          { icon: 'times', label: 'Cancelar', disabled: save.isPending, onPress: () => void dismiss() },
+        ])}
         <Text
           variant="heading"
           align="center"
