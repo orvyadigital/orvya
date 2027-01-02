@@ -271,6 +271,8 @@ export function StorageModal({ current, onClose }: { current: StorageView; onClo
     (v.bucket.trim() !== current.bucket ||
       v.endpoint.trim().replace(/\/+$/, '') !== (current.endpoint ?? ''));
   const copyExisting = moving ? copyCurrent : copyLocal;
+  // Só a conexão do último bucket fica guardada: numa nova troca, o que falta copiar do mais antigo perde a origem.
+  const older = current.previousBucket !== v.bucket.trim() && current.previousBucket;
   const m = useIntegrationMutation(
     () =>
       api.put('/superadmin/integrations/storage', {
@@ -308,6 +310,8 @@ export function StorageModal({ current, onClose }: { current: StorageView; onClo
             message: copyExisting
               ? `Os arquivos de ${current.bucket} só voltam a abrir depois de copiados. A cópia começa em seguida, em segundo plano.`
               : `Os documentos e anexos de ${current.bucket} deixam de abrir em todos os escritórios até serem copiados.`,
+            warning:
+              older && `O que ainda falta copiar de ${older} fica de fora. Para levar também, cancele e copie antes.`,
             confirmLabel: 'Trocar de bucket',
             danger: !copyExisting,
           }))

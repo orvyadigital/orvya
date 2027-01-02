@@ -245,6 +245,25 @@ describe('detalhe da integração', () => {
     );
   });
 
+  it('Armazenamento: nova troca avisa do que falta copiar do bucket mais antigo, salvo na volta a ele', async () => {
+    const { storage } = fixtures.integrations;
+    for (const [bucket, warned] of [
+      ['orvya-novo', true],
+      ['orvya-antigo', false],
+    ] as const) {
+      renderPage('/superadmin/integrations/storage', {
+        integrations: { ...fixtures.integrations, storage: { ...storage, previousBucket: 'orvya-antigo' } },
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Alterar Amazon S3' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Conectar Amazon S3' });
+      fireEvent.change(within(dialog).getByLabelText(/^Bucket/), { target: { value: bucket } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Testar e salvar' }));
+      const question = await screen.findByRole('dialog', { name: 'Trocar o bucket orvya-documentos?' });
+      expect(!!within(question).queryByText(/falta copiar de orvya-antigo/), bucket).toBe(warned);
+      cleanup();
+    }
+  });
+
   it('Google: outro Client ID só é salvo com o segredo dele', async () => {
     const put = vi.spyOn(api, 'put').mockResolvedValue({});
     renderPage('/superadmin/integrations/google', CONFIGURED_GOOGLE);
