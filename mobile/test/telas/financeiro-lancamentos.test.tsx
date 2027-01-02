@@ -98,6 +98,27 @@ describe('lista do mês', () => {
     expect(screen.queryByText(/asaas/i)).toBeNull();
   });
 
+  test('mostra o que entrou quando a cobrança foi paga com multa, juros ou desconto', async () => {
+    const paid = { ...SETTLED, ...CHARGE, value: '1000', chargeStatus: 'RECEIVED', chargePaidValue: '1030' };
+    await open({
+      'GET /financial/entries': page([
+        { ...paid, id: 'l-5', description: 'Pago em atraso' },
+        { ...paid, id: 'l-6', description: 'Pago em dia', chargePaidValue: '1000.00' },
+        { ...paid, id: 'l-7', description: 'Estorno pedido', chargeStatus: 'REFUND_REQUESTED' },
+        { ...paid, id: 'l-8', description: 'Estornado', chargeStatus: 'REFUNDED' },
+      ]),
+    });
+    const late = within(
+      await screen.findByLabelText(/^Pago em atraso, .*entrada de R\$ 1\.000,00, Recebido R\$ 1\.030,00,/),
+    );
+    expect(late.getByText('R$ 1.000,00')).toBeTruthy();
+    expect(late.getByText('Recebido R$ 1.030,00')).toBeTruthy();
+    // Até o valor ser devolvido, é ele que está no saldo da conta.
+    expect(within(screen.getByLabelText(/^Estorno pedido/)).getByText('Recebido R$ 1.030,00')).toBeTruthy();
+    for (const same of [/^Pago em dia/, /^Estornado/])
+      expect(within(screen.getByLabelText(same)).queryByText(/^Recebido/)).toBeNull();
+  });
+
   test('troca de mês pelas setas e pela escolha do mês', async () => {
     await open();
     await screen.findByText('Honorários de dezembro');

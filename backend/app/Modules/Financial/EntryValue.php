@@ -5,7 +5,7 @@ namespace App\Modules\Financial;
 /**
  * Valor com que o lançamento entra nos saldos: baixado pelo provedor de cobrança, o que o cliente pagou (com juros, multa
  * ou desconto); nos demais casos, o valor do lançamento. A tarifa não é descontada aqui: ela é um lançamento de saída.
- * A tela repete a regra em `paidValue` (modules/financial/api.ts).
+ * A tela repete a regra em `paidValue` (modules/financial/api.ts), e o app, em features/financeiro/entries.ts.
  */
 final class EntryValue
 {

@@ -78,6 +78,22 @@ describe('dados do lançamento', () => {
     expect(server.missing).toEqual([]);
   });
 
+  test('pago com multa e juros: mostra o valor do lançamento e o que entrou', async () => {
+    await open(
+      entry({
+        ...CHARGE,
+        settled: true,
+        status: 'settled',
+        settledAt: day('2026-12-28'),
+        chargeStatus: 'RECEIVED',
+        chargePaidValue: '1530.15',
+      }),
+    );
+    expect(await screen.findByText('R$ 1.500,00')).toBeTruthy();
+    expect(screen.getByText('Valor recebido')).toBeTruthy();
+    expect(screen.getByText('R$ 1.530,15')).toBeTruthy();
+  });
+
   test('transferência: explica e só deixa excluir', async () => {
     chooseFromMenus('Histórico');
     await open({ ...TRANSFER, id: 'l-1' });

@@ -33,6 +33,8 @@ const OPEN = ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS', 'DUNNING_REQUESTED
 const PAID = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH', 'DUNNING_RECEIVED'];
 /** Paga e contestada pelo cliente: a baixa vale até o valor ser devolvido. */
 const CONTESTED = ['CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL'];
+/** Paga, com o estorno pedido e ainda não feito. */
+const REFUNDING = ['REFUND_REQUESTED', 'REFUND_IN_PROGRESS'];
 
 export const hasCharge = (record: ChargeFields) =>
   !!(record.chargeStatus || record.chargeUrl || record.identificationField || record.pixPayload);
@@ -43,6 +45,10 @@ export const hasActiveCharge = (record: ChargeFields) =>
 
 export const isPaidByCharge = (record: ChargeFields) =>
   !!record.chargeExternalId && [...PAID, ...CONTESTED].includes(record.chargeStatus ?? '');
+
+/** O que o cliente pagou está no saldo da conta: fica até o valor ser devolvido. */
+export const isPaymentInBalance = (record: ChargeFields) =>
+  [...PAID, ...CONTESTED, ...REFUNDING].includes(record.chargeStatus ?? '');
 
 /** O banco recusa o Pix copiado depois da validade. */
 export const isPixExpired = ({ pixExpiresAt }: Pick<ChargeFields, 'pixExpiresAt'>, now: number) =>

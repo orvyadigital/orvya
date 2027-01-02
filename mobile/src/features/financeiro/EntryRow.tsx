@@ -8,7 +8,15 @@ import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
 import { colors, space } from '@/theme';
 import { chargeStatusLabel } from './charges';
-import { dayOf, entryAbilities, entryDocument, entryStatus, entryTitle, type Entry } from './entries';
+import {
+  dayOf,
+  entryAbilities,
+  entryDocument,
+  entryStatus,
+  entryTitle,
+  paidValue,
+  type Entry,
+} from './entries';
 import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
 import type { EntryActions } from './useEntryActions';
 
@@ -33,6 +41,8 @@ export function EntryRow({
     entry.settledAt && dayOf(entry.settledAt) !== dayOf(entry.dueDate)
       ? `${incoming ? 'Recebida' : 'Paga'} em ${date(entry.settledAt)}`
       : null;
+  const paid = paidValue(entry);
+  const received = paid && `Recebido ${formatBRL(paid)}`;
   const charge = entry.chargeStatus && `Boleto: ${chargeStatusLabel(entry.chargeStatus)}`;
   const details = [
     entry.isTransfer ? 'Transferência' : entry.category.name,
@@ -77,6 +87,7 @@ export function EntryRow({
           entry.recurrenceGroupId && 'lançamento mensal',
           entry.counterpart?.name,
           `${incoming ? 'entrada' : 'saída'} de ${formatBRL(entry.value)}`,
+          received,
           status.label,
           `vencimento ${date(entry.dueDate)}`,
           settledOn,
@@ -90,6 +101,11 @@ export function EntryRow({
             <Text variant="medium" tone={incoming ? 'primary' : 'danger'}>
               {`${incoming ? '' : '− '}${formatBRL(entry.value)}`}
             </Text>
+            {received && (
+              <Text variant="small" tone="muted" align="right">
+                {received}
+              </Text>
+            )}
             <Badge tone={status.tone} style={styles.end}>
               {status.label}
             </Badge>

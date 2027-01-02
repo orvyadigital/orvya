@@ -27,6 +27,7 @@ import {
   entryTitle,
   isSettledByCharge,
   kindLabels,
+  paidValue,
   settleLabel,
   useEntry,
   type EntryDetail,
@@ -116,6 +117,7 @@ function Content({
   const can = entryAbilities(entry, perms.readOnly);
   const incoming = entry.direction === 'IN';
   const status = entryStatus(entry);
+  const paid = paidValue(entry);
   const charge = (
     <ChargeSection
       path={`/financial/entries/${entry.id}`}
@@ -194,6 +196,11 @@ function Content({
       {chargeFirst && charge}
       <DetailsCard
         items={[
+          {
+            label: 'Valor recebido',
+            value: paid && <Text tone="success">{formatBRL(paid)}</Text>,
+            hidden: !paid,
+          },
           {
             label: incoming ? 'Recebida em' : 'Paga em',
             value: date(entry.settledAt),

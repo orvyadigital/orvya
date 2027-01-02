@@ -8,9 +8,11 @@ import {
   isIssuedBy,
   isOpenCharge,
   isPaidByCharge,
+  isPaymentInBalance,
   type ChargeAccount,
   type ChargeFields,
 } from './charges';
+import { sameMoney } from './money';
 
 export type Direction = 'IN' | 'OUT';
 export type EntryStatus = 'settled' | 'pending' | 'overdue';
@@ -55,6 +57,8 @@ export interface Entry extends ChargeFields {
   status: EntryStatus;
   /** A conta não usa mais o serviço que emitiu a cobrança em aberto: não há como cancelá-la nem reconhecer o pagamento dela. */
   chargeDetached?: boolean;
+  /** O que o cliente pagou pela cobrança. */
+  chargePaidValue?: string | null;
 }
 
 /** GET /financial/entries/{id}. */
@@ -109,6 +113,12 @@ export const isLockedByCharge = (entry: Entry) => hasActiveCharge(entry) && isIs
 /** Baixado pelo pagamento da cobrança, mesmo que contestado depois: só o estorno dela reabre o lançamento, e a fatura dele. */
 export const isSettledByCharge = (entry: Entry) =>
   entry.settled && isPaidByCharge(entry) && (isLockedByCharge(entry) || !!entry.billId);
+
+/** O que entrou, quando difere do lançamento (multa, juros ou desconto da cobrança): é o valor do saldo da conta. */
+export function paidValue(entry: Entry) {
+  const paid = entry.settled && isPaymentInBalance(entry) ? entry.chargePaidValue : null;
+  return paid && Number(paid) > 0 && !sameMoney(paid, entry.value) ? paid : null;
+}
 
 /** O que a pessoa pode fazer com o lançamento: as recusas do servidor viram ações que não aparecem. */
 export function entryAbilities(entry: Entry, readOnly: boolean) {
