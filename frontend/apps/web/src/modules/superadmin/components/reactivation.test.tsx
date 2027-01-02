@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -58,6 +58,39 @@ function show(element: React.ReactElement, path = '/') {
     </QueryClientProvider>,
   );
 }
+
+it('reativar o cancelado mostra quanto vai cobrar antes de confirmar', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue([
+    { code: 'PROFISSIONAL', name: 'Escritório', isActive: true },
+  ] as never);
+  // Por mês, o preço contratado antes; por ano, o de tabela.
+  const post = vi.spyOn(api, 'post').mockImplementation(async (_url, body: any) => {
+    const value = body.cycle === 'YEARLY' ? '1142.40' : '79.00';
+    return { value, cycle: body.cycle, dueDate: '2027-01-09', quoteToken: `t-${body.cycle}` } as never;
+  });
+  show(
+    <TenantActionModal
+      t={office('CANCELED', { status: 'CANCELED' })}
+      modal="reactivate"
+      onClose={vi.fn()}
+    />,
+  );
+  await screen.findByText(/79,00 por mês/);
+  expect(screen.getByText('09/01/2027')).toBeTruthy();
+  fireEvent.click(screen.getByRole('radio', { name: 'Anual' }));
+  const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'Reativar' });
+  expect(confirm.disabled).toBe(true);
+  await screen.findByText(/1\.142,40 por ano/);
+  fireEvent.click(confirm);
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/superadmin/tenants/office/reactivate', {
+      graceDays: 7,
+      planCode: 'PROFISSIONAL',
+      cycle: 'YEARLY',
+      quoteToken: 't-YEARLY',
+    }),
+  );
+});
 
 it('reativar diz o que acontece com o teste grátis, a fatura e o cancelamento agendado', () => {
   vi.spyOn(api, 'get').mockResolvedValue([] as never);

@@ -40,7 +40,8 @@ it('reativar a assinatura de um plano que saiu do catálogo pede outro plano ant
             { id: 'p2', code: 'NEW', name: 'Plano novo', isActive: true },
           ]) as never,
   );
-  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  const quote = { value: '150.00', cycle: 'MONTHLY', dueDate: '2026-12-10', quoteToken: 'quote' };
+  const post = vi.spyOn(api, 'post').mockResolvedValue(quote as never);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <FeedbackProvider>
@@ -59,12 +60,13 @@ it('reativar a assinatura de um plano que saiu do catálogo pede outro plano ant
   expect(plan.value).toBe('');
   expect(confirm.hasAttribute('disabled')).toBe(true);
   fireEvent.change(plan, { target: { value: 'NEW' } });
-  expect(confirm.hasAttribute('disabled')).toBe(false);
+  await dialog.findByText(/150,00 por mês/);
   fireEvent.click(confirm);
   await waitFor(() =>
     expect(post).toHaveBeenCalledWith('/superadmin/subscriptions/s1/reactivate', {
       planCode: 'NEW',
       cycle: 'MONTHLY',
+      quoteToken: 'quote',
     }),
   );
 });

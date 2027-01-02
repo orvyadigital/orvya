@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Modules\Plans\PlansService;
 use App\Modules\Subscription\BillingUtil as B;
@@ -34,6 +35,30 @@ class AssinaturaReativacaoTest extends TestCase
         $this->assertSame('PROCESSED', $this->evento(['status' => 'RECEIVED', 'paymentDate' => B::todaySP()] + $p, 'PAYMENT_RECEIVED'));
 
         return PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->firstOrFail();
+    }
+
+    /** Reativar o cancelado emite uma fatura: no mesmo plano e ciclo, pelo preço contratado; em outro, pelo de tabela. */
+    public function test_previa_da_reativacao_diz_o_valor_que_sera_cobrado(): void
+    {
+        $t = $this->ativo();
+        $this->sub($t)->update(['contractedPrice' => '79.00']);
+        $sa = $t['sa']['client'];
+        $rota = "/superadmin/subscriptions/{$this->sub($t)->id}";
+        $sa->post("$rota/cancel", ['when' => 'NOW', 'reason' => 'x'])->assertOk();
+
+        $previa = fn (string $ciclo) => $sa->post("$rota/reactivate/preview", ['planCode' => 'PROFISSIONAL', 'cycle' => $ciclo])->assertOk()->json();
+        $mensal = $previa('MONTHLY');
+        $anual = $previa('YEARLY');
+        $tabela = B::planPrice(Plan::admin()->with('prices')->where('code', 'PROFISSIONAL')->firstOrFail(), 'YEARLY');
+        $this->assertSame(['79.00', B::fixed2($tabela)], [$mensal['value'], $anual['value']]);
+
+        // O valor mostrado é o que vale: o de outra escolha não confirma esta.
+        $corpo = ['planCode' => 'PROFISSIONAL', 'cycle' => 'MONTHLY'];
+        $this->assertSame('PREVIEW_CHANGED', $sa->post("$rota/reactivate", $corpo + ['quoteToken' => $anual['quoteToken']])->assertStatus(409)->json('error.code'));
+        $this->assertSame('CANCELED', $this->sub($t)->status);
+        $sa->post("/superadmin/tenants/{$t['tenant']->id}/reactivate", $corpo + ['quoteToken' => $mensal['quoteToken']])->assertOk();
+        $fatura = $this->aberta($t);
+        $this->assertSame(['79.00', $mensal['dueDate']], [B::fixed2($fatura->value), B::isoOf($fatura->dueDate)]);
     }
 
     public function test_reativar_depois_de_agendar_plano_menor_devolve_o_valor_do_plano_atual_ao_provedor(): void

@@ -6,6 +6,7 @@ use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Support\Js;
+use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Models\Subscription;
 use App\Models\Tenant;
@@ -32,29 +33,65 @@ class SubscriptionAdminOps
     ) {}
 
     /**
+     * O que a reativação vai cobrar, sem efeito financeiro: quem confirma vê o valor antes.
+     *
+     * @param  array{planCode?: ?string, cycle?: ?string}  $input
+     * @return array<string, mixed>
+     */
+    public function previewReactivation(string $tenantId, array $input): array
+    {
+        return $this->reactivationTerms($this->lookup->load($tenantId), $input)['quote'];
+    }
+
+    /**
+     * No mesmo plano e ciclo vale o preço contratado ou negociado; em outro, o de tabela. Só o cancelado ganha assinatura
+     * nova, e com ela uma fatura.
+     *
+     * @param  array{planCode?: ?string, cycle?: ?string}  $input
+     * @return array{plan: Plan, cycle: string, samePlan: bool, price: float, charged: bool, quote: array<string, mixed>}
+     */
+    private function reactivationTerms(Subscription $s, array $input): array
+    {
+        $plan = Js::truthy($input['planCode'] ?? null) ? $this->lookup->plan($input['planCode']) : $s->plan;
+        $cycle = $input['cycle'] ?? $s->cycle;
+        $samePlan = $s->planId === $plan->id && $cycle === $s->cycle;
+        $price = $samePlan ? B::subscriptionValue($s, $s->plan) : B::planPrice($plan, $cycle);
+        if ($price === null) {
+            throw Errors::field('cycle', 'Este plano não está disponível neste ciclo.');
+        }
+        $charged = ! $s->isComplimentary && $price > 0;
+        $invoiced = $charged && $s->status === 'CANCELED';
+        $quote = [
+            'planCode' => $plan->code, 'planName' => $plan->name, 'cycle' => $cycle, 'value' => B::fixed2($invoiced ? $price : 0),
+            'dueDate' => $invoiced ? B::addDaysIso(B::todaySP(), $this->lookup->billingGeneral()['firstDueDays']) : null,
+        ];
+
+        return [
+            'plan' => $plan, 'cycle' => $cycle, 'samePlan' => $samePlan, 'price' => $price, 'charged' => $charged,
+            'quote' => $quote + ['quoteToken' => SubscriptionRows::token($quote + ['tenantId' => $s->tenantId])],
+        ];
+    }
+
+    /**
      * Reativação (Super Admin): CANCELED/SUSPENDED → ativo; nova assinatura no Asaas quando há dados de cobrança.
      * Devolve o acesso que a suspensão tirou, nunca mais do que isso: quem estava em teste volta ao teste com o prazo que
      * tinha, o cancelamento agendado continua valendo e plano pago sem como cobrar é recusado.
      *
-     * @param  array{planCode?: ?string, cycle?: ?string, graceDays?: int|float|null}  $input
+     * @param  array{planCode?: ?string, cycle?: ?string, graceDays?: int|float|null, quoteToken?: ?string}  $input
      */
     public function reactivate(string $tenantId, array $input): array
     {
         return $this->lock->withLock($tenantId, function () use ($tenantId, $input) {
             $s = $this->lookup->load($tenantId);
-            $plan = Js::truthy($input['planCode'] ?? null) ? $this->lookup->plan($input['planCode']) : $s->plan;
-            $cycle = $input['cycle'] ?? $s->cycle;
-            $samePlan = $s->planId === $plan->id && $cycle === $s->cycle;
-            $price = $samePlan ? B::subscriptionValue($s, $s->plan) : B::planPrice($plan, $cycle);
-            if ($price === null) {
-                throw Errors::field('cycle', 'Este plano não está disponível neste ciclo.');
+            ['plan' => $plan, 'cycle' => $cycle, 'samePlan' => $samePlan, 'price' => $price, 'charged' => $charged, 'quote' => $quote] = $this->reactivationTerms($s, $input);
+            if (Js::truthy($input['quoteToken'] ?? null) && $input['quoteToken'] !== $quote['quoteToken']) {
+                throw Errors::conflict('PREVIEW_CHANGED', 'O valor ou o vencimento mudou. Confira de novo antes de confirmar.');
             }
             if (! $samePlan && $s->status !== 'CANCELED' && $s->cancelAt) {
                 throw Errors::conflict('CANCEL_SCHEDULED', 'Desfaça o cancelamento agendado antes de trocar o plano.');
             }
             $tenantStatus = $this->statusAfterReactivation($s, $samePlan);
             $now = Carbon::now();
-            $charged = ! $s->isComplimentary && $price > 0;
             $customer = is_array($s->billingCustomer) ? $s->billingCustomer : null;
             if ($charged && ($s->status === 'CANCELED' ? ! Js::truthy($customer['cpfCnpj'] ?? null) : ! $samePlan && $s->status !== 'TRIAL' && ! Js::truthy($s->asaasSubscriptionId))) {
                 throw Errors::conflict('BILLING_CUSTOMER_REQUIRED', 'Falta contratar este plano: o escritório não tem cobrança configurada, e reativar assim daria acesso sem fatura. Use "Enviar contratação" na página do escritório. O acesso volta quando o pagamento for confirmado.');

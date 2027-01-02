@@ -36,6 +36,7 @@ import {
   type AdminPage,
 } from '../../ui';
 import { ChangePlanModal } from '../../billing/ChangePlanModal';
+import { ReactivationQuote, useReactivationQuote } from '../../billing/ReactivationQuote';
 import { BILLING_TYPE_OPTIONS, billingTypeLabel } from '../../billing/shared';
 import { usePlanOptions } from '../../components/tenant';
 import { CYCLE_OPTIONS, cycleLabel, scheduledChange } from '../../format';
@@ -360,6 +361,7 @@ function SubActionModal({
   const activePlans = plans.options.filter((p) => p.isActive);
   // Plano que saiu do catálogo não é contratado de novo: o campo espera a escolha de outro.
   const planCode = activePlans.some((p) => p.value === chosenPlan) ? chosenPlan : '';
+  const quote = useReactivationQuote(sub.id, { planCode, cycle }, recontract);
   const base = `/superadmin/subscriptions/${sub.id}`;
   const m = useMutation({
     mutationFn: () => {
@@ -367,7 +369,10 @@ function SubActionModal({
         case 'billingType':
           return api.post(`${base}/billing-type`, { billingType });
         case 'reactivate':
-          return api.post(`${base}/reactivate`, sub.status === 'CANCELED' ? { planCode, cycle } : {});
+          return api.post(
+            `${base}/reactivate`,
+            recontract ? { planCode, cycle, quoteToken: quote.data?.quoteToken } : {},
+          );
         case 'sync':
           return api.post(`${base}/sync`);
         case 'unschedule':
@@ -403,7 +408,10 @@ function SubActionModal({
       onDone();
       onClose();
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => {
+      toast.error(errorMessage(e), { id });
+      if (recontract) void quote.refetch();
+    },
   });
   const titles = {
     billingType: ['Trocar forma de pagamento?', 'Trocar forma'],
@@ -422,7 +430,7 @@ function SubActionModal({
       confirmLabel={label}
       onConfirm={() => m.mutate()}
       loading={m.isPending}
-      disabled={recontract && !planCode}
+      disabled={recontract && (!quote.isSuccess || quote.isFetching)}
     >
       <p className="m-0">
         Escritório <strong>{sub.tenant.name}</strong> · plano {sub.plan.name}
@@ -466,6 +474,7 @@ function SubActionModal({
           contratação” na página dele.
         </p>
       )}
+      {recontract && <ReactivationQuote quote={quote} />}
       {action === 'abandon' && (
         <p className="m-0">
           A recorrência e as faturas em aberto no provedor serão canceladas, e o escritório volta à situação

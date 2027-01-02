@@ -290,7 +290,11 @@ final class Schemas
 
     public static function subscriptionReactivate(): Schema
     {
-        return Z::object(['planCode' => Z::string()->optional()->nullable(), 'cycle' => Z::enum(['MONTHLY', 'YEARLY'])->optional()->nullable()]);
+        return Z::object([
+            'planCode' => Z::string()->optional()->nullable(),
+            'cycle' => Z::enum(['MONTHLY', 'YEARLY'])->optional()->nullable(),
+            'quoteToken' => Z::string()->length(64)->optional(),
+        ]);
     }
 
     public static function simulateInvoice(): Schema

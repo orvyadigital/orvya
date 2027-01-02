@@ -132,6 +132,7 @@ final class Schemas
             'graceDays' => Z::coerceNumber()->int()->min(0)->max(60)->optional()->nullable(),
             'planCode' => Z::string()->optional()->nullable(),
             'cycle' => Z::enum(['MONTHLY', 'YEARLY'])->optional()->nullable(),
+            'quoteToken' => Z::string()->length(64)->optional(),
         ]);
     }
 

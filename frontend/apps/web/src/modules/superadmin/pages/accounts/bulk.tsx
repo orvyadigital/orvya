@@ -106,7 +106,7 @@ export function OfficeBulkModal({
         {action === 'suspend' &&
           'Os escritórios selecionados ficam em modo somente leitura para os administradores; os demais membros perdem o acesso.'}
         {action === 'reactivate' &&
-          'Os escritórios selecionados voltam à situação de antes da suspensão: quem estava em teste grátis volta ao teste, com o prazo que tinha. Os cancelados recebem uma nova fatura, e os que não têm dados de cobrança aparecem como falha no resultado.'}
+          'Os escritórios selecionados voltam à situação de antes da suspensão: quem estava em teste grátis volta ao teste, com o prazo que tinha. Os cancelados recebem uma nova fatura, com o plano, o ciclo e o preço que tinham, e os que não têm dados de cobrança aparecem como falha no resultado.'}
         {action === 'trial-extension' &&
           'Vale para escritórios em teste grátis, em andamento ou já encerrado (o encerrado volta a usar a partir de hoje); os demais aparecem como falha no resultado.'}
         {action === 'revoke-sessions' &&

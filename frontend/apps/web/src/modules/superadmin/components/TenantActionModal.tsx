@@ -1,5 +1,6 @@
 import { CancelSubscriptionModal } from '../billing/CancelSubscriptionModal';
 import { ChangePlanModal as SharedChangePlanModal } from '../billing/ChangePlanModal';
+import { ReactivationQuote, useReactivationQuote } from '../billing/ReactivationQuote';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -565,15 +566,25 @@ function ReactivateModal({ t, onClose }: { t: TenantDetail; onClose: () => void 
     enabled: t.status === 'CANCELED',
   });
   const [grace, setGrace] = useState('7');
-  const [planCode, setPlanCode] = useState(t.subscription?.plan.code ?? '');
+  const [chosenPlan, setChosenPlan] = useState(t.subscription?.plan.code ?? '');
+  const activePlans = (plans.data ?? []).filter((p) => p.isActive);
+  // Plano que saiu do catálogo não é contratado de novo: o campo espera a escolha de outro.
+  const planCode = activePlans.some((p) => p.code === chosenPlan) ? chosenPlan : '';
   const [cycle, setCycle] = useState<'MONTHLY' | 'YEARLY'>(t.subscription?.cycle ?? 'MONTHLY');
   const canceled = t.status === 'CANCELED';
+  const quote = useReactivationQuote(t.subscription?.id, { planCode, cycle }, canceled);
   const m = useTenantMutation(
     () =>
-      api.post(`/superadmin/tenants/${t.id}/reactivate`, {
-        graceDays: Number(grace),
-        ...(canceled ? { planCode, cycle } : {}),
-      }),
+      api
+        .post(`/superadmin/tenants/${t.id}/reactivate`, {
+          graceDays: Number(grace),
+          ...(canceled ? { planCode, cycle, quoteToken: quote.data?.quoteToken } : {}),
+        })
+        .catch((error) => {
+          // O preço pode ter mudado com a janela aberta: o valor é lido de novo.
+          if (canceled) void quote.refetch();
+          throw error;
+        }),
     'Reativando escritório…',
     'Escritório reativado.',
     onClose,
@@ -586,7 +597,9 @@ function ReactivateModal({ t, onClose }: { t: TenantDetail; onClose: () => void 
       confirmLabel="Reativar"
       onConfirm={() => m.mutate(undefined)}
       loading={m.isPending}
-      disabled={!/^\d+$/.test(grace) || Number(grace) > 60}
+      disabled={
+        !/^\d+$/.test(grace) || Number(grace) > 60 || (canceled && (!quote.isSuccess || quote.isFetching))
+      }
     >
       {t.subscription?.status === 'TRIAL' && (
         <p className="m-0">
@@ -627,12 +640,10 @@ function ReactivateModal({ t, onClose }: { t: TenantDetail; onClose: () => void 
             <Select
               id="re-plan"
               value={planCode}
-              placeholder={plans.isError ? 'Não foi possível carregar' : undefined}
+              placeholder={plans.isError ? 'Não foi possível carregar' : 'Selecione'}
               disabled={plans.isError}
-              onChange={(e) => setPlanCode(e.target.value)}
-              options={(plans.data ?? [])
-                .filter((p) => p.isActive)
-                .map((p) => ({ value: p.code, label: `${p.name} (${p.code})` }))}
+              onChange={(e) => setChosenPlan(e.target.value)}
+              options={activePlans.map((p) => ({ value: p.code, label: `${p.name} (${p.code})` }))}
             />
           </Field>
           <Field label="Ciclo">
@@ -644,6 +655,7 @@ function ReactivateModal({ t, onClose }: { t: TenantDetail; onClose: () => void 
           </Field>
         </FormRow>
       )}
+      <ReactivationQuote quote={quote} />
     </FormModal>
   );
 }

@@ -200,10 +200,16 @@ class SubscriptionService
         return $this->cancellation->undoCancel($tenantId, $expectedVersion);
     }
 
+    /** O que a reativação vai cobrar. @param array{planCode?: ?string, cycle?: ?string} $input */
+    public function previewReactivation(string $tenantId, array $input): array
+    {
+        return $this->adminOps->previewReactivation($tenantId, $input);
+    }
+
     /**
      * Reativação (Super Admin): CANCELED/SUSPENDED → ativo; nova assinatura no Asaas quando há dados de cobrança.
      *
-     * @param  array{planCode?: ?string, cycle?: ?string, graceDays?: int|float|null}  $input
+     * @param  array{planCode?: ?string, cycle?: ?string, graceDays?: int|float|null, quoteToken?: ?string}  $input
      */
     public function reactivate(string $tenantId, array $input): array
     {

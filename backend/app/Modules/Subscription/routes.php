@@ -26,6 +26,7 @@ Route::get('superadmin/subscriptions/{id}', [A::class, 'subscription']);
 Route::post('superadmin/subscriptions/{id}/change-plan/preview', [A::class, 'previewChangePlan']);
 Route::post('superadmin/subscriptions/{id}/change-plan', [A::class, 'changePlan']);
 Route::post('superadmin/subscriptions/{id}/cancel', [A::class, 'cancel']);
+Route::post('superadmin/subscriptions/{id}/reactivate/preview', [A::class, 'previewReactivation']);
 Route::post('superadmin/subscriptions/{id}/reactivate', [A::class, 'reactivate']);
 Route::post('superadmin/subscriptions/{id}/billing-type', [A::class, 'billingType']);
 Route::post('superadmin/subscriptions/{id}/sync', [A::class, 'sync']);

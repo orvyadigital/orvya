@@ -91,6 +91,13 @@ class BillingAdminController extends Controller
 
     #[RequirePlatform('platform.billing.write')]
     #[HttpCode(200)]
+    public function previewReactivation(string $id)
+    {
+        return $this->subs->previewReactivation($this->tenantOfSub($id), $this->body(Schemas::subscriptionReactivate()));
+    }
+
+    #[RequirePlatform('platform.billing.write')]
+    #[HttpCode(200)]
     public function reactivate(string $id)
     {
         $b = $this->body(Schemas::subscriptionReactivate());
