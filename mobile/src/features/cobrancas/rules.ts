@@ -18,20 +18,22 @@ const CARNET_STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   OVERDUE: { label: 'Atrasado', tone: 'danger' },
   PAID: { label: 'Finalizado', tone: 'success' },
   CANCELED: { label: 'Cancelado', tone: 'neutral' },
+  // Sem parcela em aberto e sem quitar: passou do prazo de pagamento, ou teve estorno ou contestação.
+  EXPIRED: { label: 'Expirado', tone: 'neutral' },
+  CLOSED: { label: 'Encerrado', tone: 'neutral' },
 };
 
 export const carnetStatus = (status: string | null) =>
   CARNET_STATUS[status ?? ''] ?? { label: 'Situação não informada', tone: 'neutral' as const };
 
 /** Texto e cor da situação de uma cobrança, de uma parcela ou da linha de um carnê. */
-export function statusOf(charge: Pick<Charge, 'kind' | 'status' | 'group'> & { canceled?: boolean }): {
-  label: string;
-  tone: BadgeTone;
-} {
+export function statusOf(
+  charge: Pick<Charge, 'kind' | 'status' | 'statusLabel' | 'group'> & { canceled?: boolean },
+): { label: string; tone: BadgeTone } {
   if (charge.kind === 'CARNET') return carnetStatus(charge.status);
   if (charge.canceled) return { label: 'Cancelada', tone: 'neutral' };
   return {
-    label: chargeStatusLabel(charge.status),
+    label: (charge.status === 'CANCELED' && charge.statusLabel) || chargeStatusLabel(charge.status),
     tone: charge.group ? GROUP_TONE[charge.group] : 'neutral',
   };
 }

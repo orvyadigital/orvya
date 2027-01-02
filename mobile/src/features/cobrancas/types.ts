@@ -26,6 +26,8 @@ export interface Charge {
   billingType: string | null;
   billingTypeLabel: string | null;
   status: string | null;
+  /** Separa, entre as `CANCELED`, a cancelada pelo escritório da que só passou do prazo de pagamento. */
+  statusLabel?: string | null;
   /** Vazio nas estornadas, contestadas e canceladas. */
   group: ChargeGroup | null;
   dueDate: string | null;

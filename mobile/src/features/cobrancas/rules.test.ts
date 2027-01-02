@@ -22,11 +22,14 @@ describe('situação', () => {
     [charge({ status: 'OVERDUE', group: 'OVERDUE' }), 'Vencida', 'danger'],
     [charge({ status: 'CONFIRMED', group: 'CONFIRMED' }), 'Confirmada', 'success'],
     [charge({ status: 'CANCELED', group: null }), 'Cancelada', 'neutral'],
+    [charge({ status: 'CANCELED', statusLabel: 'Expirada', group: null }), 'Expirada', 'neutral'],
     [DISPUTED, 'Contestada pelo cliente', 'neutral'],
     [charge({ status: 'ALGO_NOVO', group: null }), 'Situação não informada', 'neutral'],
     [{ ...charge(), canceled: true }, 'Cancelada', 'neutral'],
     [CARNET_ROW, 'Em dia', 'info'],
     [{ ...CARNET_ROW, status: 'PAID' }, 'Finalizado', 'success'],
+    [{ ...CARNET_ROW, status: 'EXPIRED' }, 'Expirado', 'neutral'],
+    [{ ...CARNET_ROW, status: 'CLOSED' }, 'Encerrado', 'neutral'],
   ])('%#: %s', (item, label, tone) => {
     expect(statusOf(item)).toEqual({ label, tone });
   });
