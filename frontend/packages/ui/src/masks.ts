@@ -143,6 +143,7 @@ export const decimalToMoneyInput = (v?: string | number | null): string => {
  * Valor colado → decimal "1234.56" (ou null, sem dígitos). Diferente da digitação, que entra como centavos, o texto
  * colado vale como reais: "1500" e "1.500" → 1500,00; "1.500,5" → 1500,50; "1500.50" e "R$ 1.500,50" → 1500,50. Com os
  * dois separadores, o último é o decimal; com um só, ele é decimal quando tem até duas casas (três casas = milhar).
+ * Com `allowNegative`, o "-" vale antes ou depois do "R$".
  */
 export function pastedMoneyToDecimal(text: string, allowNegative = false): string | null {
   const raw = (text ?? '').trim();
@@ -163,5 +164,6 @@ export function pastedMoneyToDecimal(text: string, allowNegative = false): strin
   }
   const value = Number(`${digits(int) || '0'}.${digits(frac) || '0'}`);
   if (!Number.isFinite(value)) return null;
-  return `${allowNegative && raw.startsWith('-') && value !== 0 ? '-' : ''}${value.toFixed(2)}`;
+  const negative = allowNegative && /^(?:R\$\s*)?-/i.test(raw);
+  return `${negative && value !== 0 ? '-' : ''}${value.toFixed(2)}`;
 }

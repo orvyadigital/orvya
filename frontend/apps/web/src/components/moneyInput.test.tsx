@@ -114,6 +114,8 @@ it('interpreta separadores de milhar e decimais ao colar', () => {
   expect(pastedMoneyToDecimal('R$ 0,99')).toBe('0.99');
   expect(pastedMoneyToDecimal('-80,00')).toBe('80.00');
   expect(pastedMoneyToDecimal('-80,00', true)).toBe('-80.00');
+  expect(pastedMoneyToDecimal('R$ -1.500,00', true)).toBe('-1500.00');
+  expect(pastedMoneyToDecimal('R$ -1.500,00')).toBe('1500.00');
   expect(pastedMoneyToDecimal('sem número')).toBeNull();
 });
 
