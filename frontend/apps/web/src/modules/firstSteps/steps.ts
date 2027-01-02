@@ -26,7 +26,7 @@ export const GROUPS: Record<StepGroup, string> = {
 };
 
 /** Os cards do bloco das conexões. */
-export const SERVICES = { cloud: 'Documentos na nuvem', whatsapp: 'Conversas', charges: 'Cobranças' };
+export const SERVICES = { cloud: 'Documentos na nuvem', whatsapp: 'Caixa de entrada', charges: 'Cobranças' };
 
 /** As três formas de conectar um número; o que muda em cada uma está em Integrações › WhatsApp. */
 export const WHATSAPP_MODES: { key: ConnectionMode; name: string; logo: string }[] = [

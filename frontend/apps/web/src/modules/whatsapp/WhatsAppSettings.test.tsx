@@ -52,15 +52,15 @@ function open(items: Connection[]) {
   );
 }
 
-it('só o número desconectado pode ter as conversas excluídas, depois de digitar a confirmação', async () => {
+it('só o número desconectado pode ter a caixa de entrada excluída, depois de digitar a confirmação', async () => {
   const del = vi.spyOn(api, 'del').mockResolvedValue({} as never);
   open([number('n1', 'Recepção', 'ACTIVE'), number('n2', 'Antigo', 'DISCONNECTED')]);
-  const button = await screen.findByRole('button', { name: 'Excluir conversas de Antigo' });
-  expect(screen.queryByRole('button', { name: 'Excluir conversas de Recepção' })).toBeNull();
+  const button = await screen.findByRole('button', { name: 'Excluir caixa de entrada de Antigo' });
+  expect(screen.queryByRole('button', { name: 'Excluir caixa de entrada de Recepção' })).toBeNull();
 
   fireEvent.click(button);
-  const dialog = await screen.findByRole('dialog', { name: 'Excluir as conversas de Antigo?' });
-  const confirm = within(dialog).getByRole('button', { name: 'Excluir conversas' });
+  const dialog = await screen.findByRole('dialog', { name: 'Excluir a caixa de entrada de Antigo?' });
+  const confirm = within(dialog).getByRole('button', { name: 'Excluir caixa de entrada' });
   expect((confirm as HTMLButtonElement).disabled || confirm.getAttribute('aria-disabled') === 'true').toBe(
     true,
   );

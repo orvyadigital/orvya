@@ -57,7 +57,7 @@ export function InboxNav({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="wa-bar">
-        <h1 className="wa-title">Conversas</h1>
+        <h1 className="wa-title wa-title-boxes">Caixa de entrada</h1>
         {onNew && (
           <IconButton
             ref={addRef}

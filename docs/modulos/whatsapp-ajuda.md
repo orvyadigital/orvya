@@ -1,4 +1,4 @@
-# Rascunho da central de ajuda: Conversas pelo WhatsApp
+# Rascunho da central de ajuda: WhatsApp na Caixa de entrada
 
 Texto para virar artigo quando o módulo for liberado. Conferir as telas antes de publicar.
 
@@ -6,7 +6,7 @@ Texto para virar artigo quando o módulo for liberado. Conferir as telas antes d
 
 Só administradores conectam.
 
-1. Abra **Configurações › Integrações › WhatsApp** ou, sem nenhum número conectado, **Conversas**.
+1. Abra **Configurações › Integrações › WhatsApp** ou, sem nenhum número conectado, **Caixa de entrada**.
 2. Clique em **Conectar** no cartão da forma de uso:
    - **WhatsApp Cloud API**: para um número novo ou que não está em um aplicativo. A equipe atende só pelo Orvya.
    - **WhatsApp Business App Coex**: para o número que já está no aplicativo. Ele continua no celular, e os contatos e as conversas vêm para o Orvya.
@@ -23,7 +23,7 @@ Só administradores conectam.
 
 As conversas e os contatos do celular chegam aos poucos. Das conversas antigas, as fotos, os áudios e os documentos vêm só dos últimos 14 dias; os anteriores continuam no celular. Quantos números cabem depende do plano.
 
-**Excluir as conversas.** Primeiro, desconecte o número em **Opções › Desconectar**. Depois, no cartão dele, clique em **Excluir conversas** e digite EXCLUIR. Todas as conversas daquele número são apagadas do Orvya para todo o escritório, com as mensagens e os arquivos, e não há como recuperar. Os contatos e os processos continuam. Só administradores podem excluir.
+**Excluir a caixa de entrada.** Primeiro, desconecte o número em **Opções › Desconectar**. Depois, no cartão dele, clique em **Excluir caixa de entrada** e digite EXCLUIR. Todas as conversas daquele número são apagadas do Orvya para todo o escritório, com as mensagens e os arquivos, e não há como recuperar. Os contatos e os processos continuam. Só administradores podem excluir.
 
 ## Quanto custa
 
@@ -31,7 +31,7 @@ A conexão por QR Code é gratuita e não gera cobrança por mensagem. Nas conex
 
 ## Atender
 
-As conversas ficam em **Conversas**. Quem responde primeiro assume a conversa. Clique no nome do contato, no alto da conversa, para abrir o painel dele e vincule o contato e o processo.
+As conversas ficam em **Caixa de entrada**. Quem responde primeiro assume a conversa. Clique no nome do contato, no alto da conversa, para abrir o painel dele e vincule o contato e o processo.
 
 **Passou de 24 horas?** O WhatsApp só deixa escrever livremente até 24 horas depois da última mensagem do cliente. Depois disso, use **Enviar modelo**, no aviso que aparece no lugar da caixa: a lista abre ali mesmo, você escolhe, confere o texto e envia. Com a conversa aberta, os modelos também ficam no botão **+** da caixa.
 
@@ -49,7 +49,7 @@ As conversas ficam em **Conversas**. Quem responde primeiro assume a conversa. C
 
 ## Notificações no navegador
 
-Em **Conversas**, abra o menu no alto da lista, escolha **Notificações** e ligue **Mostrar notificações**. O navegador pede a sua autorização. A partir daí, as mensagens aparecem na tela do computador mesmo com o Orvya fechado, desde que o navegador esteja em execução. Repita em cada navegador que você usa.
+Em **Caixa de entrada**, abra o menu no alto da lista, escolha **Notificações** e ligue **Mostrar notificações**. O navegador pede a sua autorização. A partir daí, as mensagens aparecem na tela do computador mesmo com o Orvya fechado, desde que o navegador esteja em execução. Repita em cada navegador que você usa.
 
 Na mesma tela você escolhe se recebe as reações, se toca som e se a mensagem aparece na prévia, e pode enviar uma notificação de teste.
 

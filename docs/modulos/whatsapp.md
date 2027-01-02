@@ -1,6 +1,6 @@
-# Conversas pelo WhatsApp
+# WhatsApp na Caixa de entrada
 
-Cada escritório conecta os próprios números pela API oficial da Meta ou, onde for liberado, por [QR Code](whatsapp-qr.md), que não é oficial, e atende em **Conversas** (até 02/01/2027, "Caixa de entrada"). O código fica em `backend/app/Modules/WhatsApp` e `frontend/apps/web/src/modules/whatsapp`.
+Cada escritório conecta os próprios números pela API oficial da Meta ou, onde for liberado, por [QR Code](whatsapp-qr.md), que não é oficial, e atende em **Caixa de entrada**. O código fica em `backend/app/Modules/WhatsApp` e `frontend/apps/web/src/modules/whatsapp`.
 
 ## Quem vê
 
@@ -20,7 +20,7 @@ Conectar, configurar e desconectar números é só para administradores. As conv
 
 A janela da Meta (cadastro incorporado) devolve ao navegador um código de uso único; o servidor o troca pelo token, confere a conta e o número por ele e assina os eventos da conta com endereço próprio (`override_callback_uri`).
 
-Os dois modos oficiais são cartões (`ConnectWhatsApp.tsx`) em Integrações › WhatsApp e em Conversas enquanto não há número: **WhatsApp Business App Coex** (`COEXISTENCE`) e **WhatsApp Cloud API** (`CLOUD`). A janela tem duas etapas: a apresentação da conexão e os passos da Meta, no mesmo desenho (`ConnectIntro.tsx`; as ilustrações em `ConnectScene.tsx` e os textos e ícones em `connectionModes.ts`). No QR Code são três: apresentação, aviso com o aceite e código. "Conectar de novo" repete o modo do próprio número e pula a apresentação.
+Os dois modos oficiais são cartões (`ConnectWhatsApp.tsx`) em Integrações › WhatsApp e na Caixa de entrada enquanto não há número: **WhatsApp Business App Coex** (`COEXISTENCE`) e **WhatsApp Cloud API** (`CLOUD`). A janela tem duas etapas: a apresentação da conexão e os passos da Meta, no mesmo desenho (`ConnectIntro.tsx`; as ilustrações em `ConnectScene.tsx` e os textos e ícones em `connectionModes.ts`). No QR Code são três: apresentação, aviso com o aceite e código. "Conectar de novo" repete o modo do próprio número e pula a apresentação.
 
 **Coexistência sem conta do Facebook** ([login no app WhatsApp Business](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/whatsapp-business-app-login/)): a chamada é a mesma da Coexistência, e quem decide mostrar "Continuar com o WhatsApp Business" é a Meta. O método está em teste fechado e depende de ela liberar a configuração de login do Orvya. Por decisão do dono (29/12/2026), a tela já cita a opção, com "se a janela oferecer". Ela só aparece para quem não está conectado ao Facebook no navegador, e o número não pode estar em um portfólio empresarial nem em uma Página.
 
@@ -66,7 +66,7 @@ A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`
 
 **Largura da lista:** de 260 a 480 px, guardada no navegador (`ListResizer.tsx`). Sem espaço, a lista encolhe antes da conversa.
 
-**Conversas** (01/01/2027, pedido do dono): o layout e as funções da caixa de entrada da Intercom, com os componentes, os ícones e as cores do Orvya. São painéis em blocos com margens, como os das outras páginas do app (`app-rhea.css`): as caixas (`InboxNav.tsx`), que o botão no cabeçalho da lista mostra e recolhe, a lista (`ConversationList.tsx`), a conversa (`OpenConversation.tsx`) e os detalhes (`DetailsPanel.tsx`). O que não cabe na largura da página abre em gaveta; no celular, um painel por vez. Os painéis, a lista e os comandos estão em `styles/whatsapp-inbox.css`; as mensagens e a caixa de texto, em `styles/whatsapp.css`.
+**Caixa de entrada** (01/01/2027, pedido do dono): o layout e as funções da caixa de entrada da Intercom, com os componentes, os ícones e as cores do Orvya. São painéis em blocos com margens, como os das outras páginas do app (`app-rhea.css`): as caixas (`InboxNav.tsx`), que o botão no cabeçalho da lista mostra e recolhe, a lista (`ConversationList.tsx`), a conversa (`OpenConversation.tsx`) e os detalhes (`DetailsPanel.tsx`). O que não cabe na largura da página abre em gaveta; no celular, um painel por vez. Os painéis, a lista e os comandos estão em `styles/whatsapp-inbox.css`; as mensagens e a caixa de texto, em `styles/whatsapp.css`.
 
 - **Caixas:** Minhas, Menções, Criadas por você, Todas, Sem responsável, Não lidas, Favoritas, Prioridade e Grupos, com a contagem das abertas, e por equipe, pessoa, etiqueta ou número. A equipe é a das pessoas dela: o responsável continua sendo uma pessoa.
 - **Avatares** (`ContactAvatar.tsx`): sem foto, um círculo com a primeira letra do nome, numa das oito cores `--identity-avatar-*`, sempre a mesma para a pessoa; no grupo, o nome de quem escreve leva a versão escura dela. O Orvya IA e o celular levam o ícone, em cinza.
@@ -110,9 +110,9 @@ Os três pontos e o botão direito em cada conversa da lista, e os três pontos 
 | Bloquear                                                  | todos, na Meta             | Só quem escreveu nas últimas 24 horas. Bloqueada, não envia nem pode ser apagada                                                                      |
 | Limpar, apagar                                            | todo o escritório          | Só administradores e coordenadores. Apaga também os arquivos e fica na auditoria                                                                      |
 
-## Excluir as conversas
+## Excluir a caixa de entrada
 
-Em Integrações › WhatsApp, o cartão de um número **desconectado** tem **Excluir conversas** (`DELETE whatsapp/connections/{id}/inbox`, `ConnectionService::destroy`). Só administradores, com a palavra EXCLUIR digitada. Número conectado responde `WHATSAPP_CONNECTED`.
+Em Integrações › WhatsApp, o cartão de um número **desconectado** tem **Excluir caixa de entrada** (`DELETE whatsapp/connections/{id}/inbox`, `ConnectionService::destroy`). Só administradores, com a palavra EXCLUIR digitada. Número conectado responde `WHATSAPP_CONNECTED`.
 
 - Saem o número, os acessos, os modelos guardados e todas as conversas, inclusive as bloqueadas, com as mensagens, os arquivos e os avisos do sino. Não há lixeira.
 - Ficam os contatos, os processos, o que está na Meta e no celular e uma linha na auditoria, com as quantidades.

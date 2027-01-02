@@ -2,7 +2,7 @@
 
 É o nome na tela desde 31/12/2026; no código, nos endereços e nas tabelas ele se chama `crm`.
 
-Quadros das atividades do escritório, uma coluna por status. O código fica em `backend/app/Modules/Crm` e `frontend/apps/web/src/modules/crm`; as telas, em `/app/crm`. As conversas do WhatsApp (`/app/crm/conversas`) têm item próprio no menu, **Conversas**, e são de [outro módulo](whatsapp.md).
+Quadros das atividades do escritório, uma coluna por status. O código fica em `backend/app/Modules/Crm` e `frontend/apps/web/src/modules/crm`; as telas, em `/app/crm`. As conversas do WhatsApp (`/app/crm/conversas`) têm item próprio no menu, a **Caixa de entrada**, e são de [outro módulo](whatsapp.md).
 
 ## Páginas
 

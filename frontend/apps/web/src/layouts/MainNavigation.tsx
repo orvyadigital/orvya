@@ -173,10 +173,10 @@ export function MainNavigation() {
           countLabel: odsignUnseen === 1 ? 'envelope com novidade' : 'envelopes com novidade',
         }),
   };
-  // Conversas (até 02/01/2027, "Caixa de entrada"): as conversas do WhatsApp, logo antes do CRM (30/12/2026, pedido do dono; antes, um subitem dele).
+  // Caixa de entrada: as conversas do WhatsApp, logo antes do CRM (30/12/2026, pedido do dono; antes, um subitem dele).
   const inbox: NavItem = {
     to: '/app/crm/conversas',
-    label: 'Conversas',
+    label: 'Caixa de entrada',
     icon: <Icon name={APP_NAV_ICONS.inbox} />,
     hidden: !whatsapp.data || (!whatsapp.data.connections.length && !perms.can('admin.access')),
     count: whatsapp.data?.unread,

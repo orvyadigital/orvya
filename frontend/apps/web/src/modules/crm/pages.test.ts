@@ -2,7 +2,7 @@ import { ACTIVITY_TYPES } from '@orvya/shared';
 import { expect, it } from 'vitest';
 import { countLabel, CRM_PAGES } from './pages';
 
-it('os quadros de um tipo seguem a ordem pedida, sem as Conversas', () => {
+it('os quadros de um tipo seguem a ordem pedida, sem a Caixa de entrada', () => {
   expect(CRM_PAGES.map(({ title }) => title)).toEqual(['Tarefas', 'Audiências', 'Prazos', 'Eventos']);
 });
 

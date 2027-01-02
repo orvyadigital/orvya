@@ -303,7 +303,7 @@ it('o Ctrl+K abre os comandos, e as teclas agem sobre a conversa aberta', async 
   await waitFor(() => expect(patch).toHaveBeenCalledWith('/whatsapp/conversations/c1', { priority: true }));
 
   fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
-  const field = await screen.findByRole('combobox', { name: 'Comandos das conversas' });
+  const field = await screen.findByRole('combobox', { name: 'Comandos da caixa de entrada' });
   fireEvent.change(field, { target: { value: 'adiar' } });
   fireEvent.keyDown(field, { key: 'Enter' });
   const when = await screen.findByRole('combobox', { name: 'Adiar a conversa' });

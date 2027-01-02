@@ -44,7 +44,7 @@ export function useIntegrations(): Integration[] {
     {
       key: 'whatsapp',
       label: 'WhatsApp',
-      description: 'Os clientes conversam pelo WhatsApp e a equipe responde em Conversas.',
+      description: 'Os clientes conversam pelo WhatsApp e a equipe responde na Caixa de entrada.',
       icon: <BrandIcon file="whatsapp.svg" size={24} />,
       hidden: !whatsapp,
     },

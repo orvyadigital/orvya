@@ -426,7 +426,7 @@ final class AuditLabels
         'whatsapp.connect' => 'Número de WhatsApp conectado',
         'whatsapp.qr.accept' => 'Aceitou os riscos do WhatsApp por QR Code',
         'whatsapp.disconnect' => 'Número de WhatsApp desconectado',
-        'whatsapp.inbox.delete' => 'Conversas do WhatsApp excluídas',
+        'whatsapp.inbox.delete' => 'Caixa de entrada do WhatsApp excluída',
         'whatsapp.settings' => 'Ajustes do número de WhatsApp alterados',
         'whatsapp.capacity' => 'Números de WhatsApp conferidos com o limite do plano',
         'whatsapp.conversation.block' => 'Contato bloqueado no WhatsApp',

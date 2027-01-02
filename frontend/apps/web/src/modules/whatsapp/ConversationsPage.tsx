@@ -275,7 +275,7 @@ function Inbox({ summary }: { summary: Summary }) {
             unpadded
             className="wa-dialog wa-drawer"
             onClose={() => setDrawer(false)}
-            title="Conversas"
+            title="Caixa de entrada"
           >
             <div className="flex h-full min-h-0 flex-col">{nav(true)}</div>
           </Modal>

@@ -34,4 +34,4 @@ A linha do tempo (`GET /contacts/{id}/timeline`) junta conversas do WhatsApp (um
 
 ## Ligações com o WhatsApp
 
-Veja [Conversas pelo WhatsApp](whatsapp.md#de-outras-telas-para-a-conversa).
+Veja [WhatsApp na Caixa de entrada](whatsapp.md#de-outras-telas-para-a-conversa).

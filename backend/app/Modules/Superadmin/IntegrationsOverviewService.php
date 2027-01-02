@@ -90,7 +90,7 @@ class IntegrationsOverviewService
         'box' => ['Box', 'Cada pessoa conecta o próprio Box para trazer e guardar arquivos no Orvya.'],
         'chatgpt' => ['ChatGPT', 'Cada pessoa conecta a própria conta e usa o plano dela no lugar do Orvya IA.'],
         'odsign' => ['ODSign', 'Aplicativo Orvya no ODSign: o botão Conectar com ODSign dos escritórios e os eventos em tempo real.'],
-        'whatsapp' => ['WhatsApp dos escritórios', 'Aplicativo da Meta que conecta os números dos escritórios ao módulo Conversas.'],
+        'whatsapp' => ['WhatsApp dos escritórios', 'Aplicativo da Meta que conecta os números dos escritórios às conversas da Caixa de entrada.'],
         'courts' => ['Buscas judiciais', 'JUS.BR, DJEN, lista diária, conectores dos tribunais e CAPTCHA.'],
         'indices' => ['Índices de cálculo', 'Banco Central, IBGE, IPEA e B3 para os cálculos jurídicos.'],
         'github' => ['GitHub', 'Estado do repositório, commit e envio, por ação explícita de um administrador.'],

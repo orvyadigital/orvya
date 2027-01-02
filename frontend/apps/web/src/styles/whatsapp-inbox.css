@@ -117,6 +117,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Na coluna das caixas, de 220 px, o nome inteiro cabe ao lado do "+" em 18 px. */
+.wa-title-boxes {
+  font-size: 18px;
+}
 /* Gaveta com as caixas ou os detalhes: os dois já têm o próprio botão de fechar. */
 .wa-drawer [data-modal-close] {
   display: none;
