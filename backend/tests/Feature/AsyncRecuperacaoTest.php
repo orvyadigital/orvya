@@ -64,6 +64,29 @@ class AsyncRecuperacaoTest extends TestCase
         $this->assertSame($before + 1, $redis->llen($queue));
     }
 
+    public function test_falha_ao_gravar_a_conclusao_nao_repete_a_tarefa_ja_feita(): void
+    {
+        $jobs = app(JobsService::class);
+        $manager = Redis::getFacadeRoot();
+        // Uma falha isolada é refeita; com o Redis fora por mais tempo, a tarefa termina sem a conclusão gravada.
+        foreach (['completed' => 1, 'active' => PHP_INT_MAX] as $state => $failures) {
+            $jobs->register('test.recovery', static function () use ($manager, $failures) {
+                Redis::shouldReceive('connection')->andReturnUsing(static function () use ($manager, &$failures) {
+                    return $failures-- > 0 ? throw new \RedisException('read error on connection') : $manager->connection();
+                });
+
+                return ['done' => 1];
+            });
+            $id = $jobs->enqueue('test.recovery')['id'];
+            try {
+                $this->assertSame(['done' => 1], $jobs->execute($id, 'test.recovery', [], 0, 3, []));
+            } finally {
+                Redis::swap($manager);
+            }
+            $this->assertSame($state, $jobs->find($id)['state']);
+        }
+    }
+
     public function test_varredura_reenfileira_o_email_preso_em_envio_so_depois_da_lease(): void
     {
         $now = Carbon::now();

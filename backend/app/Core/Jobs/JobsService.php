@@ -417,14 +417,25 @@ class JobsService
             }
             throw $e;
         }
-        $retention = $opts['removeOnComplete'] ?? null;
-        if ($retention === true) {
-            Redis::connection()->del(self::key($id));
-        } else {
-            $this->patch($id, ['state' => 'completed', 'progress' => 100, 'result' => $result, 'failedReason' => null], is_array($retention) ? (int) ($retention['age'] ?? 86400) : 86400);
+        try {
+            // A segunda tentativa já sai com a conexão refeita: sem a conclusão gravada, o registro seguraria o jobId.
+            retry(2, fn () => $this->markCompleted($id, $result, $opts['removeOnComplete'] ?? null), 200);
+        } catch (Throwable $e) {
+            // O handler já terminou: se a falha subisse, a fila executaria a tarefa de novo.
+            Log::warning('Falha ao registrar a conclusão do job '.$id.': '.$e->getMessage());
         }
 
         return $result;
+    }
+
+    private function markCompleted(string $id, mixed $result, mixed $retention): void
+    {
+        if ($retention === true) {
+            Redis::connection()->del(self::key($id));
+
+            return;
+        }
+        $this->patch($id, ['state' => 'completed', 'progress' => 100, 'result' => $result, 'failedReason' => null], is_array($retention) ? (int) ($retention['age'] ?? 86400) : 86400);
     }
 
     /** @param array<string, mixed> $opts */
