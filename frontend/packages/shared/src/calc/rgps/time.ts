@@ -6,6 +6,7 @@ import {
   daysBetween,
   daysInMonthYM,
   isValidLocalDate,
+  minDate,
   plusDays,
   plusMonthsClamped,
   ymd,
@@ -250,6 +251,25 @@ export type PrescriptionResult =
     }
   | { ok: false; error: string };
 
+/** Suspensão do prazo, do primeiro ao último dia em que ele não correu. */
+interface Pause {
+  start: LocalDate;
+  last: LocalDate;
+}
+
+/**
+ * Corte do prazo que termina em `end`: menos os dias de suspensão e, depois, menos o prazo em meses. A suspensão conta
+ * inteira ou não conta: o que venceu durante ela começa a correr no dia seguinte ao fim, e o prazo contado desse dia
+ * alcança `end` ou já acabou antes.
+ */
+function cutoffAt(end: LocalDate, months: number, pause: Pause | null): LocalDate {
+  const cutoff = plusMonthsClamped(end, -months);
+  if (!pause || pause.start >= end) return cutoff;
+  const resumes = minDate(plusDays(pause.last, 1), end);
+  if (resumes < cutoff) return cutoff;
+  return plusMonthsClamped(plusDays(end, -daysBetween(pause.start, resumes)), -months);
+}
+
 /**
  * Corte na dívida: o ajuizamento menos os dias de suspensão e, depois, menos o prazo em meses. Com marco interruptivo
  * anterior, as parcelas não prescritas na data dele ficam preservadas enquanto o prazo reiniciado (integral ou pela
@@ -272,7 +292,8 @@ export function prescription(input: PrescriptionInput): PrescriptionResult {
     return { ok: false, error: 'A última parcela não pode ser posterior ao ajuizamento.' };
   const memory = [`Prazo prescricional: ${months} meses. Ajuizamento: ${formatDateBR(filing)}.`];
 
-  // Suspensão: dias em que o prazo não corre, dentro da janela que chega ao ajuizamento.
+  // Suspensão: dias em que o prazo não corre, no máximo até a véspera do ajuizamento.
+  let cutoff = cutoffAt(filing, months, null);
   let suspended = 0;
   let suspensionNote: string | null = null;
   const s = input.suspension;
@@ -282,18 +303,12 @@ export function prescription(input: PrescriptionInput): PrescriptionResult {
       return { ok: false, error: 'O fim da suspensão não pode ser anterior ao início.' };
     if (s.start >= filing) return { ok: false, error: 'A suspensão precisa começar antes do ajuizamento.' };
     const last = s.end && s.end < filing ? s.end : plusDays(filing, -1);
-    // A janela recua com a própria suspensão: repete até estabilizar (no máximo duas voltas, um só intervalo).
-    for (let i = 0; i < 4; i++) {
-      const windowStart = plusMonthsClamped(plusDays(filing, -suspended), -months);
-      const from = s.start > windowStart ? s.start : windowStart;
-      const next = from > last ? 0 : daysBetween(from, last) + 1;
-      if (next === suspended) break;
-      suspended = next;
-    }
+    const withSuspension = cutoffAt(filing, months, { start: s.start, last });
+    if (withSuspension !== cutoff) suspended = daysBetween(s.start, last) + 1;
+    cutoff = withSuspension;
     const until = s.end && s.end < filing ? formatDateBR(s.end) : `o ajuizamento (${formatDateBR(filing)})`;
     suspensionNote = `Suspensão: ${formatDateBR(s.start)} até ${until}, ${formatDayCount(suspended)}, ${suspended > 0 ? 'com efeito sobre a dívida' : 'sem efeito sobre a dívida'}.`;
   }
-  let cutoff = plusMonthsClamped(plusDays(filing, -suspended), -months);
 
   let interruptionNote: string | null = null;
   const it = input.interruption;

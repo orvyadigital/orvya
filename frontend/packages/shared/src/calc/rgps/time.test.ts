@@ -117,6 +117,38 @@ describe('prescrição de parcelas sucessivas', () => {
     );
   });
 
+  it('conta a suspensão inteira, mesmo a que começou antes do prazo', () => {
+    const claim = { months: 60, firstDue: '2017-02-10', lastDue: '2023-11-10', filing: '2023-12-01' };
+    const r = prescription({ ...claim, suspension: { start: '2017-01-10', end: '2019-01-10' } });
+    expect(r).toMatchObject({ ok: true, status: 'NONE', cutoff: '2016-11-30', prescribed: null });
+    expect(r.ok && r.memory.at(-1)).toBe(
+      'Suspensão: 10/01/2017 até 10/01/2019, 731 dias, com efeito sobre a dívida.',
+    );
+    expect(
+      prescription({
+        ...claim,
+        firstDue: '2015-01-10',
+        lastDue: '2022-01-10',
+        filing: '2022-01-15',
+        suspension: { start: '2015-08-31', end: '2017-03-25' },
+      }),
+    ).toMatchObject({ ok: true, status: 'PARTIAL', cutoff: '2015-06-21' });
+  });
+
+  it('deixa de contar a suspensão quando o prazo desde o fim dela já acabou', () => {
+    const claim = { months: 60, firstDue: '2016-01-10', lastDue: '2023-11-10', filing: '2023-12-01' };
+    // O prazo voltou a correr em 01/12/2018, cinco anos antes do ajuizamento: ainda em tempo.
+    expect(prescription({ ...claim, suspension: { start: '2017-01-10', end: '2018-11-30' } })).toMatchObject({
+      ok: true,
+      cutoff: '2017-01-10',
+    });
+    const late = prescription({ ...claim, suspension: { start: '2017-01-10', end: '2018-11-29' } });
+    expect(late).toMatchObject({ ok: true, cutoff: '2018-12-01' });
+    expect(late.ok && late.memory.at(-1)).toBe(
+      'Suspensão: 10/01/2017 até 29/11/2018, 0 dias, sem efeito sobre a dívida.',
+    );
+  });
+
   it('valida as datas', () => {
     expect(prescription({ ...base, lastDue: '2024-12-10' })).toEqual({
       ok: false,
