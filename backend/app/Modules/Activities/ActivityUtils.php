@@ -53,6 +53,14 @@ final class ActivityUtils
         return self::pureDate($iso)->addMilliseconds(self::SP_OFFSET_MS);
     }
 
+    /** O que ainda não tinha terminado quando o dia (SP) começou; no dia inteiro, `endAt` é o começo do último dia. */
+    public static function notEndedWhere(string $iso): Closure
+    {
+        $start = self::spDayStart($iso);
+
+        return static fn ($q) => $q->where('endAt', '>', $start)->orWhere(static fn ($all) => $all->where('allDay', true)->where('endAt', $start));
+    }
+
     /**
      * Instante em que o alerta interno vence: antecedência sobre o início ou sobre as 8h (SP) da data.
      * Toda gravação que altera início, data ou antecedência precisa regravar `alertAt` com este cálculo.

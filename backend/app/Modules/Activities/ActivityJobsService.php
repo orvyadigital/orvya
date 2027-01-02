@@ -410,7 +410,7 @@ class ActivityJobsService
     /**
      * E-mail "Relatório do dia" (19h) conforme notificationPrefs.dailyReport (EVERY_DAY | BUSINESS_DAYS | NONE): as
      * atividades do dia em cumpridas, não cumpridas e pendentes (`AlertMail::dailyReport`). Entram as do dia em qualquer
-     * situação e as de outros dias concluídas hoje.
+     * situação, o evento de vários dias ainda em aberto e as de outros dias concluídas hoje.
      */
     public function dailyReport(Carbon $now, ?string $onlyTenant = null): array
     {
@@ -484,9 +484,9 @@ class ActivityJobsService
     }
 
     /**
-     * Atividades do dia na ordem da Agenda (dia inteiro, sem horário e por horário). De manhã, só as em aberto; no
-     * relatório, todas as do dia e, no fim, as de outros dias (ou sem data) concluídas hoje, pela hora da conclusão.
-     * Registros não têm data na Agenda e ficam de fora.
+     * Atividades do dia na ordem da Agenda (dia inteiro, sem horário e por horário), com o evento em aberto que começou
+     * antes e ainda não terminou. De manhã, só as em aberto; no relatório, todas as do dia e, no fim, as de outros dias (ou
+     * sem data) concluídas hoje, pela hora da conclusão. Registros não têm data na Agenda e ficam de fora.
      *
      * @return Collection<int, Activity>
      */
@@ -494,7 +494,8 @@ class ActivityJobsService
     {
         $today = ActivityUtils::pureDate($todayIso);
         $base = static fn () => Activity::admin()->where('tenantId', $tenantId)->whereNull('deletedAt')->where('type', '!=', 'RECORD')->with(self::RESPONSIBLE_TEAM);
-        $day = $base()->where('dueDate', $today)->when(! $report, static fn ($q) => $q->where('status', 'OPEN'))
+        $ongoing = static fn ($q) => $q->where('dueDate', '<', $today)->where('status', 'OPEN')->where(ActivityUtils::notEndedWhere($todayIso));
+        $day = $base()->where(static fn ($w) => $w->where('dueDate', $today)->orWhere($ongoing))->when(! $report, static fn ($q) => $q->where('status', 'OPEN'))
             ->orderBy('allDay', 'desc')->orderByRaw('"startAt" ASC NULLS FIRST')->orderBy('title')->orderBy('id')->get();
         if (! $report) {
             return $day;

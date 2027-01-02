@@ -662,9 +662,7 @@ class ActivitiesService
                 $range = static function ($r) use ($from, $to) {
                     if ($from !== null) {
                         // O evento de vários dias começado antes ainda conta enquanto não termina.
-                        $dayStart = ActivityUtils::spDayStart($from);
-                        $r->where(static fn ($or) => $or->where('dueDate', '>=', ActivityUtils::pureDate($from))->orWhere('endAt', '>', $dayStart)
-                            ->orWhere(static fn ($all) => $all->where('allDay', true)->where('endAt', $dayStart)));
+                        $r->where(static fn ($or) => $or->where('dueDate', '>=', ActivityUtils::pureDate($from))->orWhere(ActivityUtils::notEndedWhere($from)));
                     }
                     if ($to !== null) {
                         $r->where('dueDate', '<=', ActivityUtils::pureDate($to));

@@ -136,6 +136,33 @@ class DailyAgendaMailTest extends TestCase
         $this->assertStringContainsString('Evento · 05/11/2026 – 06/11/2026', (string) $this->mail($lawyer->email, 'alerts.dailyReport')->payload['text']);
     }
 
+    public function test_evento_de_varios_dias_entra_em_cada_dia_ate_o_ultimo(): void
+    {
+        ['tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $lawyer] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $event = ['type' => 'EVENT', 'responsibleId' => $lawyer->id, 'createdById' => $lawyer->id];
+        $allDay = static fn (string $from, string $to) => ['allDay' => true, 'dueDate' => self::at($from), 'startAt' => Carbon::parse("{$from}T03:00:00Z"), 'endAt' => Carbon::parse("{$to}T03:00:00Z")];
+        $congress = ['dueDate' => self::at('2026-11-09'), 'startAt' => Carbon::parse('2026-11-09T17:00:00Z'), 'endAt' => Carbon::parse('2026-11-11T21:00:00Z')];
+        $this->activity($tenant->id, $event + ['title' => 'Congresso'] + $congress);
+        $this->activity($tenant->id, $event + ['title' => 'Viagem'] + $allDay('2026-11-08', self::DAY));
+        // Fora: o que terminou na véspera e o que já foi concluído ou cancelado em outro dia.
+        $this->activity($tenant->id, $event + ['title' => 'Semana jurídica'] + $allDay('2026-11-05', '2026-11-09'));
+        $this->activity($tenant->id, $event + ['title' => 'Mutirão', 'status' => 'DONE', 'completedAt' => Carbon::parse('2026-11-09T20:00:00Z')] + $congress);
+        $this->activity($tenant->id, $event + ['title' => 'Plantão', 'status' => 'CANCELED'] + $congress);
+
+        app(JobsService::class)->runNow('alerts.dailyDigest', ['tenantId' => $tenant->id, 'now' => self::MORNING]);
+        app(JobsService::class)->runNow('alerts.dailyReport', ['tenantId' => $tenant->id, 'now' => self::EVENING]);
+
+        $digest = (string) $this->mail($lawyer->email, 'alerts.dailyDigest')->payload['text'];
+        $this->assertStringContainsString("Evento · 09/11/2026 às 14:00 – 11/11/2026 às 18:00 (horário de Brasília)\n\nCongresso", $digest);
+        $this->assertStringContainsString("Evento · 08/11/2026 – 10/11/2026\n\nViagem", $digest);
+        $report = (string) $this->mail($lawyer->email, 'alerts.dailyReport')->payload['text'];
+        $this->assertStringContainsString("Cumpridas  0\n\nNão cumpridas  0\n\nPendentes  2", $report);
+        foreach (['Semana jurídica', 'Mutirão', 'Plantão'] as $outside) {
+            $this->assertStringNotContainsString($outside, $digest.$report);
+        }
+    }
+
     public function test_relatorio_do_dia_divide_em_cumpridas_nao_cumpridas_e_pendentes(): void
     {
         ['user' => $owner, 'tenant' => $tenant] = $this->createTenantWithOwner(['name' => 'Silva & Associados']);
