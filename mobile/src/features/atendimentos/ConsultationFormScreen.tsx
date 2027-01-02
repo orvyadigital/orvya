@@ -1,16 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { TextField } from '@/components/Field';
-import { FormScreen, FormSection, useForm } from '@/components/FormScreen';
+import { FormScreen, FormSection, useForm, type Submitted } from '@/components/FormScreen';
 import { RichTextField } from '@/components/RichTextField';
 import type { LookupItem } from '@/components/Select';
 import { useToast } from '@/components/Toast';
+import { offerCurrent } from '@/features/comum/conflict';
 import { useRecordContext } from '@/features/comum/context';
 import { RecordField, RecordsField } from '@/features/comum/fields';
 import { PendingForm } from '@/features/comum/PendingForm';
 import { useFormBase } from '@/features/comum/useFormBase';
 import { ReadOnlyForm } from '@/features/contatos/ReadOnlyForm';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { unconfirmed } from '@/lib/errors';
 import { useRefreshAreas } from '@/lib/refresh';
@@ -75,7 +76,8 @@ export function EditConsultationScreen() {
   const query = useFormBase<ConsultationDetail>(`/consultations/${id}`);
   const title = 'Editar atendimento';
   const consultation = query.data;
-  if (!consultation) return <PendingForm title={title} query={query} />;
+  if (!consultation || query.isRefetching || query.isError)
+    return <PendingForm title={title} query={query} />;
   if (perms.readOnly || !consultation.permissions.canEdit)
     return (
       <PendingForm
@@ -87,6 +89,8 @@ export function EditConsultationScreen() {
   const { matter } = consultation;
   return (
     <ConsultationForm
+      // Carregada a versão de quem salvou antes, o formulário recomeça com os dados dela.
+      key={consultation.version}
       title={title}
       initial={{
         clientIds: consultation.clients.map(({ id: contactId, name }) => ({ id: contactId, label: name })),
@@ -95,11 +99,19 @@ export function EditConsultationScreen() {
         noteHtml: '',
       }}
       onSave={async ({ clientIds, subject, matterId }) => {
-        const saved = await api.put<ConsultationDetail>(`/consultations/${id}`, {
-          clientIds,
-          subject,
-          matterId,
-        });
+        let saved: ConsultationDetail;
+        try {
+          saved = await api.put<ConsultationDetail>(
+            `/consultations/${id}`,
+            { clientIds, subject, matterId },
+            { headers: { 'If-Match': consultation.version } },
+          );
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.code !== 'VERSION_CONFLICT') throw error;
+          void refresh('consultations');
+          void offerCurrent('atendimento', () => query.refetch());
+          return false;
+        }
         client.setQueryData(consultationKey(id), saved);
         void refresh('consultations');
         toast.success('O atendimento foi atualizado.');
@@ -122,7 +134,7 @@ function ConsultationForm({
     subject: string;
     matterId: string | null;
     noteHtml: string;
-  }) => Promise<void | (() => void)>;
+  }) => Promise<Submitted | void>;
 }) {
   const form = useForm(initial);
   const { values, errors, set } = form;

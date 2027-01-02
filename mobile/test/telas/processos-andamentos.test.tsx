@@ -441,6 +441,43 @@ describe('andamento manual', () => {
     });
   });
 
+  test('o que outra pessoa mudou não é gravado por cima: a edição avisa e recomeça da versão atual', async () => {
+    const changed = { ...CALL, version: 'mv-v2', contentHtml: '<p>O mandado saiu.</p>' };
+    await open([CALL], {
+      answers: {
+        // Como o servidor: sem a versão, grava por cima.
+        'PUT /matters/p1/movements/ligacao': ({ headers }: ServerRequest) =>
+          [undefined, 'mv-v2'].includes(headers['If-Match'])
+            ? changed
+            : new Refusal(409, 'VERSION_CONFLICT', 'Alterado por outra pessoa enquanto você editava.', {
+                movement: changed,
+              }),
+        'GET /matters/p1/movements/ligacao/position': { position: 0 },
+      },
+    });
+    await screen.findByText('Liguei para o cartório.');
+    chooseFromMenus('Editar andamento');
+    await fireEvent.press(screen.getByLabelText(/^Mais ações do andamento/));
+    await screen.findByDisplayValue('Liguei para o cartório.');
+    server.on({ 'GET /matters/p1/movements': page([changed]) });
+    await type('Liguei de novo.');
+    const alert = answerAlert('Continuar editando');
+    await fireEvent.press(screen.getByLabelText('Salvar'));
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    expect(alert.mock.calls[0][0]).toBe('Andamento alterado por outra pessoa');
+    expect(screen.getByDisplayValue('Liguei de novo.')).toBeTruthy();
+    // O andamento buscado de novo por trás já tem a versão nova, que não vale para o que foi digitado antes.
+    await waitFor(() => expect(lists().some((query) => query.get('limit') === '1')).toBe(true));
+
+    answerAlert('Carregar a versão atual');
+    await fireEvent.press(screen.getByLabelText('Salvar'));
+    expect(await screen.findByDisplayValue('O mandado saiu.')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Salvar'));
+    expect(await screen.findByText('O andamento foi atualizado.')).toBeTruthy();
+    const sent = server.sent('PUT /matters/p1/movements/ligacao');
+    expect(sent.map(({ headers }) => headers['If-Match'])).toEqual(['mv-v1', 'mv-v1', 'mv-v2']);
+  });
+
   test('aberta de fora, a edição acha o andamento pela posição', async () => {
     await open([CALL], { answers: { 'GET /matters/p1/movements/ligacao/position': { position: 4 } } });
     await form('/processos/p1/andamentos/ligacao');

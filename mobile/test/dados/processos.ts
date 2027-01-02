@@ -134,6 +134,7 @@ export const overview = (
 
 export const movement = (changes: Partial<Movement> = {}): Movement => ({
   id: 'mv1',
+  version: 'mv-v1',
   matterId: 'p1',
   instanceId: null,
   source: 'MANUAL',
@@ -154,6 +155,7 @@ export const movement = (changes: Partial<Movement> = {}): Movement => ({
 export const courtMovement = (title: string, lines: string[] = [], changes: Partial<Movement> = {}) =>
   movement({
     source: 'AUTOMATIC',
+    version: null,
     contentHtml: `<p>${[`<strong>${title}</strong>`, ...lines, 'Movimentado por: SERVENTIA'].join('<br>')}</p>`,
     responsibleId: null,
     responsibleName: null,

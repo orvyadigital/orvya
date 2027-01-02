@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useToday } from '@/components/Calendar';
 import { DateField, TimeField } from '@/components/DateFields';
@@ -9,8 +10,9 @@ import { RichTextField } from '@/components/RichTextField';
 import { MenuGroup, SwitchRow } from '@/components/Row';
 import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { offerCurrent } from '@/features/comum/conflict';
 import { MemberField } from '@/features/comum/fields';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { unconfirmed } from '@/lib/errors';
 import { isEmptyHtml } from '@/lib/html';
@@ -42,9 +44,18 @@ export function MovementFormScreen() {
     },
     enabled: !!andamento,
   });
+  /** O andamento de quem salvou antes, quando a pessoa prefere recomeçar dele. */
+  const [current, setCurrent] = useState<Movement>();
   const matter = overview.data?.matter;
   if (matter && (!andamento || movement.data))
-    return <MovementForm matter={matter} movement={andamento ? movement.data : undefined} />;
+    return (
+      <MovementForm
+        key={current?.version}
+        matter={matter}
+        movement={andamento ? (current ?? movement.data) : undefined}
+        onReload={setCurrent}
+      />
+    );
   const failed = overview.error ? overview : movement.error ? movement : null;
   return (
     <>
@@ -67,7 +78,15 @@ const LABELS: Record<string, string> = {
   time: 'Hora',
 };
 
-function MovementForm({ matter, movement }: { matter: MatterDetail; movement?: Movement }) {
+function MovementForm({
+  matter,
+  movement,
+  onReload,
+}: {
+  matter: MatterDetail;
+  movement?: Movement;
+  onReload: (current: Movement) => void;
+}) {
   const me = useMe();
   const perms = usePerms();
   const today = useToday();
@@ -82,6 +101,8 @@ function MovementForm({ matter, movement }: { matter: MatterDetail; movement?: M
     shareWithClient: movement?.shareWithClient ?? false,
   });
   const { values, errors, set } = form;
+  // A versão de quando o formulário abriu: com a de agora, buscada por trás, salvar apagaria o que outra pessoa mudou.
+  const [version] = useState(movement?.version);
   // Mostrar ao cliente é um ato sobre o processo: só quem pode editá-lo. Quem edita um já compartilhado pode recolher.
   const canShare =
     (matter.permissions.canEdit && perms.feature('customerPortal')) || !!movement?.shareWithClient;
@@ -102,10 +123,20 @@ function MovementForm({ matter, movement }: { matter: MatterDetail; movement?: M
       };
       const path = `/matters/${matter.id}/movements`;
       try {
-        if (movement) await api.put(`${path}/${movement.id}`, body);
+        if (movement)
+          await api.put(`${path}/${movement.id}`, body, {
+            headers: version ? { 'If-Match': version } : undefined,
+          });
         else await api.post(path, body);
       } catch (error) {
-        throw movement ? error : unconfirmed(error);
+        // A recusa já traz o andamento como está agora.
+        const current =
+          error instanceof ApiError && error.code === 'VERSION_CONFLICT'
+            ? (error.details?.movement as Movement | undefined)
+            : undefined;
+        if (!current) throw movement ? error : unconfirmed(error);
+        void offerCurrent('andamento', () => onReload(current));
+        return false;
       } finally {
         // Também sem resposta: é na lista que a pessoa confere se entrou.
         void refresh('matters');

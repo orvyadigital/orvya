@@ -49,6 +49,8 @@ export interface ConsultationsPage extends CursorPage<ConsultationListItem> {
 
 export interface ConsultationNote {
   id: string;
+  /** Controle de edição simultânea: volta em `If-Match`. */
+  version: string;
   contentHtml: string;
   authorId: string;
   authorName: string | null;
@@ -58,6 +60,8 @@ export interface ConsultationNote {
 
 /** GET /consultations/{id}, que toda gravação do atendimento também devolve. */
 export interface ConsultationDetail extends ConsultationBase {
+  /** Controle de edição simultânea, sem contar os registros: volta em `If-Match`. */
+  version: string;
   matterId: string | null;
   /** Do mais novo para o mais antigo, todos. */
   notes: ConsultationNote[];

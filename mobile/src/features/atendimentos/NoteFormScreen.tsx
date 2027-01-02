@@ -7,6 +7,7 @@ import { FormScreen, FormSection, useForm } from '@/components/FormScreen';
 import { RichTextField } from '@/components/RichTextField';
 import { useToast } from '@/components/Toast';
 import { FieldPair } from '@/components/FieldPair';
+import { offerCurrent } from '@/features/comum/conflict';
 import { PendingForm } from '@/features/comum/PendingForm';
 import { useFormBase } from '@/features/comum/useFormBase';
 import { ReadOnlyForm } from '@/features/contatos/ReadOnlyForm';
@@ -33,7 +34,7 @@ export function EditNoteScreen() {
   const perms = usePerms();
   const query = useFormBase<ConsultationDetail>(`/consultations/${id}`);
   const title = 'Editar registro';
-  if (!query.data) return <PendingForm title={title} query={query} />;
+  if (!query.data || query.isRefetching || query.isError) return <PendingForm title={title} query={query} />;
   const note = query.data.notes.find((item) => item.id === registro);
   if (!note)
     return (
@@ -46,17 +47,28 @@ export function EditNoteScreen() {
     return (
       <PendingForm title={title} query={query} denied="Você não tem permissão para editar este registro." />
     );
-  return <NoteForm title={title} consultationId={id} note={note} />;
+  return (
+    <NoteForm
+      // Carregada a versão de quem salvou antes, o formulário recomeça com os dados dela.
+      key={note.version}
+      title={title}
+      consultationId={id}
+      note={note}
+      onReload={() => void query.refetch()}
+    />
+  );
 }
 
 function NoteForm({
   title,
   consultationId,
   note,
+  onReload,
 }: {
   title: string;
   consultationId: string;
   note?: ConsultationNote;
+  onReload?: () => void;
 }) {
   const client = useQueryClient();
   const refresh = useRefreshAreas();
@@ -87,11 +99,21 @@ function NoteForm({
           ? openedAt
           : combineDateTime(values.date, values.time),
     };
-    const saved = note
-      ? await api.put<ConsultationDetail>(`/consultations/${consultationId}/notes/${note.id}`, body)
-      : await api.post<ConsultationDetail>(`/consultations/${consultationId}/notes`, body).catch((error) => {
-          throw unconfirmed(error);
-        });
+    const path = `/consultations/${consultationId}/notes`;
+    let saved: ConsultationDetail;
+    try {
+      saved = note
+        ? await api.put<ConsultationDetail>(`${path}/${note.id}`, body, {
+            headers: { 'If-Match': note.version },
+          })
+        : await api.post<ConsultationDetail>(path, body);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.code !== 'VERSION_CONFLICT')
+        throw note ? error : unconfirmed(error);
+      void refresh('consultations');
+      void offerCurrent('registro', () => onReload?.());
+      return false;
+    }
     client.setQueryData(consultationKey(consultationId), saved);
     void refresh('consultations');
     toast.success(note ? 'Registro atualizado.' : 'Registro adicionado.');

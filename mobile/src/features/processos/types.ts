@@ -170,6 +170,8 @@ export interface LinkedActivity {
 
 export interface Movement {
   id: string;
+  /** Controle de edição simultânea dos manuais: volta em `If-Match`. */
+  version: string | null;
   matterId: string;
   instanceId: string | null;
   source: MovementSource;

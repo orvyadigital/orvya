@@ -2,7 +2,18 @@ import { onlineManager } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { Alert } from 'react-native';
 import { consultation, NOTES } from '../dados/atendimentos';
-import { fireEvent, openScreen, person, Refusal, screen, server, swipeDown, waitFor } from '../telas';
+import { answerAlert } from '../dados/processos';
+import {
+  fireEvent,
+  openScreen,
+  person,
+  Refusal,
+  screen,
+  server,
+  swipeDown,
+  waitFor,
+  type ServerRequest,
+} from '../telas';
 import {
   EditConsultationScreen,
   NewConsultationScreen,
@@ -237,6 +248,66 @@ describe('registros', () => {
     expect(await screen.findByText('Você não tem permissão para editar este registro.')).toBeTruthy();
   });
 });
+
+test.each([
+  {
+    record: 'Atendimento',
+    url: '/atendimentos/a1/editar',
+    route: 'PUT /consultations/a1',
+    field: 'Assunto',
+    versions: ['a1-v1', 'a1-v2'],
+    current: consultation({ version: 'a1-v2', subject: 'Contrato da loja' }),
+    text: 'Contrato da loja',
+  },
+  {
+    record: 'Registro',
+    url: '/atendimentos/a1/registros/n1',
+    route: 'PUT /consultations/a1/notes/n1',
+    field: 'Registro',
+    versions: ['n1-v1', 'n1-v2'],
+    current: consultation({
+      notes: [NOTES[0], { ...NOTES[1], version: 'n1-v2', contentHtml: '<p>Combinado o valor.</p>' }],
+    }),
+    text: 'Combinado o valor.',
+  },
+])(
+  '$record que outra pessoa mudou: avisa, mantém o que foi digitado e não grava por cima',
+  async ({ record, url, route, field, versions: [opened, changed], current, text }) => {
+    let saved = consultation();
+    await openScreen(
+      url,
+      {
+        'atendimentos/[id]/editar': EditConsultationScreen,
+        'atendimentos/[id]/registros/[registro]': EditNoteScreen,
+      },
+      {
+        ...SUGGESTIONS,
+        'GET /consultations/a1': () => saved,
+        // Como o servidor: sem a versão, grava por cima.
+        [route]: ({ headers }: ServerRequest) =>
+          [undefined, changed].includes(headers['If-Match'])
+            ? saved
+            : new Refusal(409, 'VERSION_CONFLICT', 'Alterado por outra pessoa enquanto você editava.'),
+      },
+      { others: ['agenda'] },
+    );
+    await screen.findByLabelText(field);
+    saved = current;
+    await type(field, 'Texto de quem salvou depois');
+    const alert = answerAlert('Continuar editando');
+    await press('Salvar');
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    expect(alert.mock.calls[0][0]).toBe(`${record} alterado por outra pessoa`);
+    expect(screen.getByLabelText(field).props.value).toBe('Texto de quem salvou depois');
+
+    answerAlert('Carregar a versão atual');
+    await press('Salvar');
+    await waitFor(() => expect(screen.getByLabelText(field).props.value).toBe(text));
+    await press('Salvar');
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
+    expect(server.sent(route).map(({ headers }) => headers['If-Match'])).toEqual([opened, opened, changed]);
+  },
+);
 
 test.each(['/atendimentos/novo', '/atendimentos/a1/registros/novo'])(
   'escritório só para consulta: %s diz por quê antes de a pessoa escrever',

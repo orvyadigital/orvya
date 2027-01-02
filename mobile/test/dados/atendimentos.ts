@@ -10,6 +10,7 @@ import type {
 export const NOTES: ConsultationNote[] = [
   {
     id: 'n2',
+    version: 'n2-v1',
     contentHtml: '<p>Cliente trouxe os comprovantes de pagamento.</p>',
     authorId: 'u-carla',
     authorName: 'Carla Mendes',
@@ -18,6 +19,7 @@ export const NOTES: ConsultationNote[] = [
   },
   {
     id: 'n1',
+    version: 'n1-v1',
     contentHtml: '<p>Primeira conversa por telefone.</p>',
     authorId: 'u-rafael',
     authorName: 'Rafael Costa',
@@ -28,6 +30,7 @@ export const NOTES: ConsultationNote[] = [
 
 export const CONSULTATION: ConsultationDetail = {
   id: 'a1',
+  version: 'a1-v1',
   subject: 'Revisão de contrato de aluguel',
   status: 'ACTIVE',
   clientIds: ['c1'],
@@ -53,7 +56,7 @@ export const consultation = (changes: Partial<ConsultationDetail> = {}): Consult
 });
 
 export const listItem = (changes: Partial<ConsultationListItem> = {}): ConsultationListItem => {
-  const { matterId: _matterId, notes, ...base } = CONSULTATION;
+  const { version: _version, matterId: _matterId, notes, ...base } = CONSULTATION;
   return { ...base, notesCount: notes.length, ...changes };
 };
 
