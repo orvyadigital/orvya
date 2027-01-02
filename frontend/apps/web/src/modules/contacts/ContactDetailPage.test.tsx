@@ -201,6 +201,47 @@ it('a ficha tem o cabeçalho do contato, os detalhes e o que está em aberto, qu
   expect(screen.getByRole('button', { name: 'Mostrar o que está em aberto' })).toBeTruthy();
 });
 
+it('"Ver todas" traz as demais atividades em aberto e, se falhar, oferece tentar de novo', async () => {
+  features.contactOverview = true;
+  const task = (id: string, title: string) => ({
+    id,
+    type: 'TASK',
+    title,
+    dueDate: null,
+    startAt: null,
+    allDay: false,
+    overdue: false,
+    responsibleId: null,
+    responsibleTeam: null,
+    responsibleName: null,
+  });
+  let online = false;
+  renderTab('matters', (url, params) => {
+    if (url === '/contacts/c1/peek')
+      return {
+        matters: { total: 0, active: 0, items: [] },
+        charges: null,
+        activities: { total: 2, overdue: 0, items: [task('a1', 'Ligar para a cliente')] },
+        whatsapp: null,
+      };
+    if (url.startsWith('/contacts/c1/related/')) return { items: [], nextCursor: null, total: 0 };
+    if (url !== '/activities') return [];
+    if (!online) throw new Error('sem conexão');
+    return params?.cursor
+      ? { items: [task('a2', 'Pedir a procuração')], nextCursor: null }
+      : { items: [task('a1', 'Ligar para a cliente')], nextCursor: 'x' };
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Mostrar o que está em aberto' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver todas (2)' }));
+  const retry = await screen.findByRole('button', { name: 'Tentar novamente' });
+  // As que já estavam à vista continuam.
+  expect(screen.getByRole('link', { name: 'Ligar para a cliente' })).toBeTruthy();
+  online = true;
+  fireEvent.click(retry);
+  expect(await screen.findByRole('link', { name: 'Pedir a procuração' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Ver todas/ })).toBeNull();
+});
+
 it('a empresa que tem também um CPF antigo aparece com o CNPJ', async () => {
   renderTab('data', () => [], {
     kind: 'COMPANY',

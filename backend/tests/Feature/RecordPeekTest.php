@@ -73,6 +73,20 @@ class RecordPeekTest extends TestCase
         $other['client']->get("/matters/{$m->id}/peek")->assertStatus(404);
     }
 
+    public function test_processo_conta_todos_os_atrasados_alem_dos_que_lista(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $base = ['tenantId' => $t['tenant']->id, 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id];
+        $m = Matter::admin()->create($base + ['type' => 'CASE', 'title' => 'Caso com atrasos', 'visibility' => 'PUBLIC']);
+        $deadline = static fn (Carbon $due) => Activity::admin()->create($base + ['type' => 'DEADLINE', 'title' => 'Prazo', 'matterId' => $m->id, 'dueDate' => $due]);
+        for ($day = 1; $day <= 7; $day++) {
+            $deadline(Carbon::parse("2026-01-0$day"));
+        }
+        $deadline(Carbon::today()->addDays(30));
+        $res = $t['client']->get("/matters/{$m->id}/peek")->assertOk();
+        $this->assertSame([8, 7, 5], [$res->json('deadlines.total'), $res->json('deadlines.overdue'), count($res->json('deadlines.items'))]);
+    }
+
     public function test_contato_so_lista_os_processos_que_o_usuario_ve(): void
     {
         $t = $this->createTenantWithOwner();

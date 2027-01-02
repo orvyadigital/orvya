@@ -39,11 +39,12 @@ class RecordPeek
         $member = Ctx::member();
         $acts = Activity::query()->where('matterId', $id)->whereNull('deletedAt')->whereIn('type', ['DEADLINE', 'HEARING'])->where('status', 'OPEN')
             ->where(ActivityUtils::visibleActivityWhere($member));
+        $today = ActivityUtils::pureDate(ActivityUtils::spToday());
         $total = (clone $acts)->count();
+        $overdue = (clone $acts)->where('dueDate', '<', $today)->count();
         $items = $acts->orderByRaw('coalesce("dueDate", "startAt"::date) ASC NULLS LAST')->orderBy('startAt')->orderBy('id')->limit(self::LIMIT)
             ->get(['id', 'type', 'title', 'dueDate', 'startAt', 'allDay', 'responsibleId', 'responsibleTeamId']);
         $names = $this->access->userNames($items->pluck('responsibleId')->all());
-        $today = ActivityUtils::pureDate(ActivityUtils::spToday());
         $parties = MatterParty::query()->where('matterId', $id)->with('contact:id,name,kind')->get(['id', 'contactId', 'roleId', 'isClient', 'isMainClient', 'pole']);
         $roleIds = $parties->pluck('roleId')->filter(Js::truthy(...))->unique()->values()->all();
         $roles = $roleIds !== [] ? StakeholderRole::query()->whereIn('id', $roleIds)->pluck('name', 'id') : collect();
@@ -53,6 +54,7 @@ class RecordPeek
         return [
             'deadlines' => [
                 'total' => $total,
+                'overdue' => $overdue,
                 'items' => $items->map(static fn (Activity $a) => [
                     'id' => $a->id, 'type' => $a->type, 'title' => $a->title, 'dueDate' => $a->dueDate, 'startAt' => $a->startAt, 'allDay' => $a->allDay,
                     'overdue' => $a->dueDate !== null && $a->dueDate->lt($today),

@@ -7,9 +7,10 @@ import { cn } from '@orvya/ui/lib/utils';
 import { CollapsibleCard } from '@/components/CollapsibleCard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
+import { collectCursorResults } from '@/lib/bulkSelection';
 import { date, dateTime, money, relative } from '@/lib/format';
 import { useMembers } from '@/lib/lookups';
-import type { Activity } from '@/modules/activities/api';
+import type { Activity, Page } from '@/modules/activities/api';
 import { WaitingBadge } from '@/modules/consultations/WaitingBadge';
 import type { WaitingOn } from '@/modules/consultations/types';
 import { envelopePath } from '@/modules/odsign/api';
@@ -61,7 +62,8 @@ interface PeekConsultation {
   lastNoteAt: string | null;
 }
 export interface MatterPeekData {
-  deadlines: Block<PeekDeadline>;
+  /** `overdue` falta numa API anterior. */
+  deadlines: Block<PeekDeadline> & { overdue?: number };
   charges: Charges;
   parties: Block<PeekParty>;
 }
@@ -297,7 +299,7 @@ export function MatterPeek({ id, add = {} }: { id: string; add?: MatterPeekAdd }
   if (q.isLoading) return <Loading />;
   if (q.isError || !q.data) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   const { deadlines, charges, parties } = q.data;
-  const late = deadlines.items.filter((a) => a.overdue).length;
+  const late = deadlines.overdue ?? deadlines.items.filter((a) => a.overdue).length;
   return (
     <div className="grid min-w-0 gap-3">
       <PeekCard
@@ -358,16 +360,23 @@ function ActivitiesCard({
   const rest = useQuery({
     queryKey: ['activities', 'contact', contactId, 'open'],
     queryFn: ({ signal }) =>
-      api.get<{ items: Activity[] }>('/activities', { contactId, status: 'OPEN', limit: 100 }, { signal }),
+      collectCursorResults(
+        (cursor) =>
+          api.get<Page<Activity>>(
+            '/activities',
+            { contactId, status: 'OPEN', limit: 100, cursor },
+            { signal },
+          ),
+        signal,
+      ),
     enabled: all,
   });
+  const full = all ? rest.data : undefined;
   const items: PeekDeadline[] =
-    all && rest.data
-      ? rest.data.items.map((a) => ({
-          ...a,
-          responsibleName: a.responsibleTeam?.name ?? (a.responsibleId ? name(a.responsibleId) : null),
-        }))
-      : data.items;
+    full?.map((a) => ({
+      ...a,
+      responsibleName: a.responsibleTeam?.name ?? (a.responsibleId ? name(a.responsibleId) : null),
+    })) ?? data.items;
   return (
     <PeekCard
       title="Atividades em aberto"
@@ -383,15 +392,20 @@ function ActivitiesCard({
         )
       }
       footer={
-        !all &&
-        data.total > data.items.length && (
-          <button
-            type="button"
-            className={cn('cursor-pointer self-start text-left text-sm', linkClass)}
-            onClick={() => setAll(true)}
-          >
-            Ver todas ({data.total})
-          </button>
+        all && !full && rest.isError ? (
+          <ErrorCard error={rest.error} onRetry={() => rest.refetch()} />
+        ) : (
+          !full &&
+          data.total > data.items.length && (
+            <button
+              type="button"
+              className={cn('cursor-pointer self-start text-left text-sm', linkClass)}
+              disabled={all}
+              onClick={() => setAll(true)}
+            >
+              {all ? 'Carregando…' : `Ver todas (${data.total})`}
+            </button>
+          )
         )
       }
     >

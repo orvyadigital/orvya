@@ -45,7 +45,8 @@ it('a prévia do processo abre pelo botão da linha, com o que está em aberto, 
     url === '/matters/m1/peek'
       ? ({
           deadlines: {
-            total: 1,
+            total: 14,
+            overdue: 12,
             items: [
               {
                 id: 'a1',
@@ -83,6 +84,8 @@ it('a prévia do processo abre pelo botão da linha, com o que está em aberto, 
   fireEvent.click(button);
   const drawer = await screen.findByRole('dialog', { name: 'Ficha 0001' });
   expect(await within(drawer).findByRole('link', { name: 'Contestação' })).toBeTruthy();
+  // O total de atrasados vem do servidor: a prévia só lista os cinco primeiros.
+  expect(within(drawer).getByText('12 atrasados')).toBeTruthy();
   expect(within(drawer).getByRole('link', { name: 'Ana' }).getAttribute('href')).toBe(
     '/app/contacts/c1/data',
   );
