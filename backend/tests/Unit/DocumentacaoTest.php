@@ -23,6 +23,9 @@ class DocumentacaoTest extends TestCase
     /** Caminhos fictícios (repositório de mentira dos testes do Git) e o histórico, gravado pela publicação. */
     private const FICTITIOUS = ['backend/tests/Feature/Repository/GitRepoFixture.php', 'backend/tests/Feature/Repository/GitTasksTest.php', 'CHANGELOG.md'];
 
+    /** Regras de trabalho dos agentes: dizem em que pasta do servidor trabalhar. Endereço IP continua proibido ali. */
+    private const WITH_SERVER_FOLDERS = ['CLAUDE.md'];
+
     /**
      * Variáveis lidas por `backend/config` ou pelo Compose que não entram no `.env.example`, com o motivo.
      * Ajuste novo para quem instala vai para o `.env.example`, não para cá.
@@ -331,7 +334,7 @@ class DocumentacaoTest extends TestCase
                         $found[] = "$path:".($n + 1).' traz um IP público';
                     }
                 }
-                if (preg_match('~(?<![\w.])/(?:root|opt|etc/nginx)/~', $line) === 1) {
+                if (! in_array($path, self::WITH_SERVER_FOLDERS, true) && preg_match('~(?<![\w.])/(?:root|opt|etc/nginx)/~', $line) === 1) {
                     $found[] = "$path:".($n + 1).' traz uma pasta do servidor';
                 }
             }
