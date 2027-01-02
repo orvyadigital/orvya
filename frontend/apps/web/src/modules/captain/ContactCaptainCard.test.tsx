@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
+import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@/lib/api';
-import { ContactCaptainCard } from './CaptainCards';
+import { ApiError, api } from '@/lib/api';
+import { ContactCaptainCard, PublicationCaptainCard } from './CaptainCards';
 import type { ContactInsights } from './api';
 
 const clients: QueryClient[] = [];
@@ -48,20 +49,33 @@ const GENERATED: ContactInsights = {
   },
 };
 
-function mount(stored: ContactInsights, features = STATUS) {
+/** Mostra o cartão de um registro e devolve como trocar de ficha sem sair da página. */
+function mount(
+  stored: unknown,
+  features: object = STATUS,
+  card: (id: string) => ReactNode = (id) => <ContactCaptainCard contactId={id} />,
+) {
   vi.spyOn(api, 'get').mockImplementation(((path: string) =>
     Promise.resolve(path === '/captain/status' ? features : stored)) as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
-  render(
+  const page = (id: string) => (
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <FeedbackProvider>
-          <ContactCaptainCard contactId="c1" />
-        </FeedbackProvider>
+        <FeedbackProvider>{card(id)}</FeedbackProvider>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(page('c1'));
+  return (id: string) => rerender(page(id));
+}
+
+/** Um pedido que só termina quando o teste manda. */
+function holdPost() {
+  const held = {} as { finish: (data: unknown) => void; fail: (error: Error) => void };
+  const post = vi.spyOn(api, 'post').mockImplementation((() =>
+    new Promise((finish, fail) => Object.assign(held, { finish, fail }))) as never);
+  return { post, held };
 }
 
 it('mostra só o botão antes de gerar e, depois, os tópicos, as pendências e as cobranças', async () => {
@@ -77,6 +91,47 @@ it('mostra só o botão antes de gerar e, depois, os tópicos, as pendências e 
   expect(screen.getByText('Réplica')).toBeTruthy();
   expect(screen.getByText('Vencida')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Fatura 7' }).getAttribute('href')).toBe('/app/financial/bills/b1');
+});
+
+it('o que foi pedido para um cliente fica com ele quando a pessoa troca de ficha no meio', async () => {
+  const show = mount(EMPTY);
+  const { post, held } = holdPost();
+  const button = { name: 'Gerar insights do cliente' };
+  const busy = () => screen.getByRole('button', button).getAttribute('aria-busy');
+  fireEvent.click(await screen.findByRole('button', button));
+  await waitFor(() => expect(busy()).toBe('true'));
+
+  show('c2');
+  expect((await screen.findByRole('button', button)).getAttribute('aria-busy')).toBeNull();
+  // Quem volta encontra o pedido em andamento, em vez de pedir de novo.
+  show('c1');
+  expect(busy()).toBe('true');
+
+  show('c2');
+  await act(async () => held.finish(GENERATED));
+  expect(busy()).toBeNull();
+  expect(screen.queryByText('Prazo de réplica vencido')).toBeNull();
+  show('c1');
+  expect(screen.getByText('Prazo de réplica vencido')).toBeTruthy();
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
+it('o erro da leitura de uma publicação não aparece na seguinte', async () => {
+  const show = mount({ triage: null }, { ...STATUS, features: { publications: true } }, (id) => (
+    <PublicationCaptainCard publicationId={id} canAssign onAssign={vi.fn()} />
+  ));
+  const { held } = holdPost();
+  const button = { name: 'Resumir e sugerir prazo' };
+  fireEvent.click(await screen.findByRole('button', button));
+
+  show('c2');
+  expect((await screen.findByRole('button', button)).getAttribute('aria-busy')).toBeNull();
+  await act(async () => held.fail(new ApiError(502, 'UPSTREAM_ERROR', 'O Orvya IA não respondeu.')));
+  expect(screen.queryByText('O Orvya IA não respondeu.')).toBeNull();
+  // Na primeira, ele explica o que houve, e dá para tentar de novo.
+  show('c1');
+  expect(screen.getByText('O Orvya IA não respondeu.')).toBeTruthy();
+  expect(screen.getByRole('button', button).getAttribute('aria-busy')).toBeNull();
 });
 
 it('fica escondido quando o Orvya IA não tem a funcionalidade', async () => {

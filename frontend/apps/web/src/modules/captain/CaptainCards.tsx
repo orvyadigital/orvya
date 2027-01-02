@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Banner } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
@@ -110,6 +110,34 @@ const offReason = (f: { usable: boolean; reason?: string | null }) =>
   f.usable ? null : (f.reason ?? 'A IA não está disponível agora.');
 
 /**
+ * O pedido de uma leitura. O andamento, o erro e o resultado ficam com o registro (`key`), e não com a tela: ele continua
+ * quando a pessoa sai da ficha, e quem volta o encontra, em vez de pedir, e gastar, de novo. É o `useAssistantTask` do app.
+ */
+function useCaptainRun<T>(key: readonly unknown[], path: string) {
+  const qc = useQueryClient();
+  const { mutate } = useMutation({
+    mutationKey: key,
+    mutationFn: () => api.post<T>(path, {}),
+    // Sem internet, falha na hora: o pedido não sai sozinho quando ela volta.
+    networkMode: 'always',
+    onSuccess: (data) => qc.setQueryData(key, data),
+    // O saldo de créditos do cabeçalho principal muda a cada análise.
+    onSettled: () => void qc.invalidateQueries({ queryKey: STATUS_KEY }),
+  });
+  const last = useMutationState({
+    filters: { mutationKey: key, exact: true },
+    select: ({ state }) => ({ busy: state.status === 'pending', error: state.error }),
+  }).at(-1);
+  return {
+    busy: !!last?.busy,
+    error: last?.error ? errorMessage(last.error) : null,
+    run: () => {
+      if (!last?.busy) mutate();
+    },
+  };
+}
+
+/**
  * Pedido de uma tarefa do Orvya IA (publicação ou processo): o resultado fica na sessão (cache do React Query) e só
  * é pedido pelo botão de analisar (o "Refazer" saiu em 11/12/2026). Cada pedido conta uma ação do Orvya IA. Com
  * `storedPath` (a publicação), a análise já guardada — automática ou de um pedido anterior — é lida ao abrir, sem gastar
@@ -121,8 +149,8 @@ function useCaptainTask<T>(
   key: readonly unknown[],
   storedPath?: string,
 ) {
-  const qc = useQueryClient();
   const f = useCaptainFeature(feature);
+  const request = useCaptainRun<CaptainTaskResponse<T>>(key, path);
   const cached = useQuery({
     queryKey: key,
     queryFn: async () =>
@@ -134,22 +162,14 @@ function useCaptainTask<T>(
     gcTime: 30 * 60_000,
     retry: false,
   });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const run = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      qc.setQueryData(key, await api.post<CaptainTaskResponse<T>>(path, {}));
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-      // O saldo de créditos do cabeçalho principal muda a cada análise.
-      void qc.invalidateQueries({ queryKey: STATUS_KEY });
-    }
-  };
-  return { feature: f, data: cached.data ?? null, loading: cached.isLoading, busy, error, run };
+  return { feature: f, data: cached.data ?? null, loading: cached.isLoading, ...request };
+}
+
+interface PublicationCardProps {
+  publicationId: string;
+  label?: string;
+  canAssign: boolean;
+  onAssign: (r: PublicationCaptainResult) => void;
 }
 
 /**
@@ -157,17 +177,12 @@ function useCaptainTask<T>(
  * pelo servidor, com os feriados do escritório) e pontos de atenção. "Adicionar atividades" abre o formulário de
  * sempre com as sugestões preenchidas; nada é criado sem salvar.
  */
-export function PublicationCaptainCard({
-  publicationId,
-  label,
-  canAssign,
-  onAssign,
-}: {
-  publicationId: string;
-  label?: string;
-  canAssign: boolean;
-  onAssign: (r: PublicationCaptainResult) => void;
-}) {
+export function PublicationCaptainCard(props: PublicationCardProps) {
+  // Um cartão por publicação: o que foi pedido numa não aparece na seguinte.
+  return <PublicationReading key={props.publicationId} {...props} />;
+}
+
+function PublicationReading({ publicationId, label, canAssign, onAssign }: PublicationCardProps) {
   const t = useCaptainTask<PublicationCaptainResult>(
     'publications',
     `/captain/tasks/publications/${publicationId}`,
@@ -185,7 +200,7 @@ export function PublicationCaptainCard({
         off={offReason(t.feature)}
         error={t.error}
         loading={t.busy}
-        onClick={() => void t.run()}
+        onClick={t.run}
       />
     );
   return (
@@ -238,19 +253,22 @@ export function PublicationCaptainCard({
   );
 }
 
+interface MatterSummaryProps {
+  matterId: string;
+  title?: string;
+  secret?: boolean;
+}
+
 /**
  * Orvya IA no fim do bloco Dados processuais: o botão e, depois da leitura, o quadro com resumo, situação atual, linha do
  * tempo, próximos passos e pontos de atenção.
  */
-export function MatterCaptainSummary({
-  matterId,
-  title,
-  secret,
-}: {
-  matterId: string;
-  title?: string;
-  secret?: boolean;
-}) {
+export function MatterCaptainSummary(props: MatterSummaryProps) {
+  // Um cartão por processo: o que foi pedido num não aparece no outro.
+  return <MatterReading key={props.matterId} {...props} />;
+}
+
+function MatterReading({ matterId, title, secret }: MatterSummaryProps) {
   const t = useCaptainTask<MatterCaptainResult>('matters', `/captain/tasks/matters/${matterId}`, [
     'captain',
     'matter',
@@ -266,7 +284,7 @@ export function MatterCaptainSummary({
         off={secret ? 'Processo em segredo de justiça: a IA fica desligada para ele.' : offReason(t.feature)}
         error={t.error}
         loading={t.busy}
-        onClick={() => void t.run()}
+        onClick={t.run}
       />
     );
   return (
@@ -313,9 +331,13 @@ export function MatterCaptainSummary({
  * de novo. Pendências e cobranças vencidas vêm da leitura, sem gastar resposta, e aparecem junto dos tópicos.
  */
 export function ContactCaptainCard({ contactId }: { contactId: string }) {
+  // Um cartão por cliente: o que foi pedido numa ficha não aparece na outra.
+  return <ContactReading key={contactId} contactId={contactId} />;
+}
+
+function ContactReading({ contactId }: { contactId: string }) {
   const names = useEngineNames();
   const f = useCaptainFeature('matters');
-  const qc = useQueryClient();
   const key = ['captain', 'contact-insights', contactId];
   const stored = useQuery({
     queryKey: key,
@@ -324,11 +346,7 @@ export function ContactCaptainCard({ contactId }: { contactId: string }) {
     enabled: f.visible,
     retry: false,
   });
-  const run = useMutation({
-    mutationFn: () => api.post<ContactInsights>(`/captain/tasks/contacts/${contactId}`, {}),
-    onSuccess: (data) => qc.setQueryData(key, data),
-    onSettled: () => void qc.invalidateQueries({ queryKey: STATUS_KEY }),
-  });
+  const { busy, error, run } = useCaptainRun<ContactInsights>(key, `/captain/tasks/contacts/${contactId}`);
   if (!f.visible) return null;
   const data = stored.data;
   const insight = data?.insight ?? null;
@@ -346,14 +364,14 @@ export function ContactCaptainCard({ contactId }: { contactId: string }) {
             : 'Tópicos para falar com o cliente, com a ação sugerida e a fonte.'
         }
         off={offReason(f)}
-        error={run.isError ? errorMessage(run.error) : stored.isError ? errorMessage(stored.error) : null}
-        loading={run.isPending}
-        onClick={() => run.mutate()}
+        error={error ?? (stored.isError ? errorMessage(stored.error) : null)}
+        loading={busy}
+        onClick={run}
       />
     );
   return (
     <CaptainResult engine={engineOf(insight.model)}>
-      {run.isError && <Banner tone="danger">{errorMessage(run.error)}</Banner>}
+      {error && <Banner tone="danger">{error}</Banner>}
       {stored.isError && <Banner tone="danger">{errorMessage(stored.error)}</Banner>}
       <ol className="m-0 flex list-none flex-col gap-2 p-0">
         {insight.topics.map((t, i) => (
@@ -385,10 +403,10 @@ export function ContactCaptainCard({ contactId }: { contactId: string }) {
           {insight.at ? ` em ${dateTime(insight.at)}` : ''}. Confira antes de usar.
         </span>
         <CaptainButton
-          loading={run.isPending}
+          loading={busy}
           disabled={!f.usable}
           title={offReason(f) ?? undefined}
-          onClick={() => run.mutate()}
+          onClick={run}
         >
           Refazer
         </CaptainButton>
