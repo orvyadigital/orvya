@@ -78,7 +78,7 @@ function setup({
 }: {
   detail?: PublicationDetail | Error;
   neighbors?: PublicationNeighbors;
-  suggestions?: (typeof DEADLINE)[];
+  suggestions?: (typeof DEADLINE)[] | Promise<(typeof DEADLINE)[]> | Error;
   url?: string;
   state?: unknown;
 } = {}) {
@@ -97,7 +97,10 @@ function setup({
       });
     if (path.endsWith('/neighbors'))
       return path.includes('p2') ? { previousId: 'p1', nextId: null, position: 2, total: 3 } : neighbors;
-    if (path.endsWith('/suggestions')) return { suggestions };
+    if (path.endsWith('/suggestions')) {
+      if (suggestions instanceof Error) throw suggestions;
+      return { suggestions: await suggestions };
+    }
     throw new Error(`GET inesperado: ${path}`);
   }) as typeof api.get);
   const post = vi.spyOn(api, 'post');
@@ -200,6 +203,32 @@ it('ao concluir com prazo indicado e nenhuma atividade, pede confirmação; depo
     { status: 'RECEIVED', q: '', period: 'all', kind: 'ALL' },
     expect.anything(),
   );
+});
+
+it('concluir espera a leitura do texto; quando ela falha, avisa que os prazos não foram conferidos', async () => {
+  const conclude = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Concluir' });
+  let arrive = (_found: (typeof DEADLINE)[]) => {};
+  setup({
+    suggestions: new Promise((resolve) => {
+      arrive = resolve;
+    }),
+  });
+  await screen.findByRole('heading', { level: 1, name: 'Publicação de 20/11/2026' });
+  expect(conclude().disabled).toBe(true);
+  arrive([DEADLINE]);
+  await screen.findByText('Prazo para manifestação');
+  expect(conclude().disabled).toBe(false);
+  cleanup();
+
+  const { post } = setup({ suggestions: new Error('Falha interna.') });
+  await screen.findByRole('heading', { level: 1, name: 'Publicação de 20/11/2026' });
+  await waitFor(() => expect(conclude().disabled).toBe(false));
+  fireEvent.click(conclude());
+  const dialog = await screen.findByRole('dialog', { name: 'Concluir sem criar atividades?' });
+  expect(
+    within(dialog).getByText(/^Não foi possível conferir se o texto indica prazo ou audiência\./),
+  ).toBeTruthy();
+  expect(post).not.toHaveBeenCalled();
 });
 
 it('revisar e criar atividades abre o formulário de sempre e, ao salvar, mostra a publicação como concluída', async () => {

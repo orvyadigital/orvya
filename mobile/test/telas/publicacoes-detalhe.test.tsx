@@ -269,6 +269,19 @@ describe('tratamento', () => {
       await waitFor(() => expect(button('Concluir')).toBeEnabled());
     });
 
+    test('se ela falha, avisa que os prazos não foram conferidos', async () => {
+      await open({}, { 'GET /publications/:id/suggestions': new Refusal(500, 'ERRO', 'Falha interna.') });
+      await ready();
+      const asked = answerAlert('Voltar');
+      await press('Concluir');
+      await waitFor(() =>
+        expect(asked).toEqual([
+          'Concluir sem criar atividades? Não foi possível conferir se o texto indica prazo ou audiência. Concluir agora não cria nenhuma atividade na agenda.',
+        ]),
+      );
+      expect(server.sent('POST /publications/pub-1/complete')).toHaveLength(0);
+    });
+
     test('quem passa para a próxima no meio da espera desiste: nada é perguntado nem concluído', async () => {
       const { answers, arrive } = slow();
       await open({}, { ...answers, 'GET /publications/pub-2': detail({ id: 'pub-2' }) });

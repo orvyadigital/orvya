@@ -149,7 +149,7 @@ function Detail({
   const warningFor = async (action: Treatment) => {
     if (action !== 'complete') return null;
     const read = suggestions.data ?? (await suggestions.refetch({ cancelRefetch: false })).data;
-    return pendingWarning(read ?? [], p);
+    return pendingWarning(read, p);
   };
 
   const run = async (action: Treatment) => {

@@ -231,8 +231,32 @@ export default function PublicationsPage() {
       confirmLabel: 'Excluir do aplicativo',
       danger: true,
     });
+  /**
+   * A pergunta da página da publicação, para o prazo não passar. A lista não lê o texto: pergunta sempre que falta
+   * atividade e só conhece os prazos sugeridos das publicações desta página.
+   */
+  const confirmComplete = async (ids: string[]) => {
+    const missing = ids.filter((id) => !items.find((p) => p.id === id)?.activitiesCount);
+    if (!missing.length) return true;
+    const due = missing.flatMap((id) => triage[id]?.deadline?.dueDate ?? []);
+    const one = ids.length === 1;
+    const suggested = !due.length
+      ? ''
+      : one
+        ? `Ela tem prazo sugerido até ${date(due[0])}. `
+        : `${ids.every((id) => pageIds.includes(id)) ? '' : 'Pelo menos '}${due.length} ${due.length === 1 ? 'delas tem' : 'delas têm'} prazo sugerido. `;
+    return confirm({
+      title: one
+        ? 'Concluir sem criar atividades?'
+        : `Concluir ${ids.length} publicações sem criar atividades?`,
+      message: `${suggested}Concluir agora não cria nenhuma atividade na agenda, e ${one ? 'ela não poderá' : 'elas não poderão'} voltar para Recebidas.`,
+      confirmLabel: 'Concluir sem atividades',
+      cancelLabel: 'Voltar',
+    });
+  };
   // Ação de uma publicação, pelos botões do bloco: as mesmas confirmações e chamadas da ação em lote.
   const runOne = async (id: string, action: Action) => {
+    if (action === 'complete' && !(await confirmComplete([id]))) return;
     if (action === 'discard' && !(await confirmDiscard(1))) return;
     if (action === 'exclude' && !(await confirmNotOurs(1))) return;
     const [running, one] = BULK_TEXT[action];
@@ -257,7 +281,10 @@ export default function PublicationsPage() {
             icon: <Icon name="list-plus" />,
             onClick: () => setActivitiesQueue([...selected]),
           },
-          { label: 'Concluir', onClick: () => runBulk('complete') },
+          {
+            label: 'Concluir',
+            onClick: async () => (await confirmComplete(selected)) && runBulk('complete'),
+          },
           {
             label: 'Dispensar',
             onClick: async () => (await confirmDiscard(selected.length)) && runBulk('discard'),

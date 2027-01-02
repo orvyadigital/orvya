@@ -141,15 +141,18 @@ export function activityWhen(item: {
 }
 
 /**
- * Aviso antes de concluir quando o texto indica prazo ou audiência e nada foi criado na agenda; `null` quando dá para
- * concluir direto.
+ * Aviso antes de concluir quando nada foi criado na agenda e o texto indica prazo ou audiência, ou não deu para conferir
+ * (sem `suggestions`); `null` quando dá para concluir direto.
  */
 export function pendingWarning(
-  suggestions: PublicationSuggestion[],
+  suggestions: PublicationSuggestion[] | undefined,
   publication: Pick<PublicationDetail, 'activitiesCount'>,
 ): string | null {
+  if (publication.activitiesCount > 0) return null;
+  if (!suggestions)
+    return 'Não foi possível conferir se o texto indica prazo ou audiência. Concluir agora não cria nenhuma atividade na agenda.';
   const pending = suggestions.filter(({ type }) => type === 'DEADLINE' || type === 'HEARING');
-  if (!pending.length || publication.activitiesCount > 0) return null;
+  if (!pending.length) return null;
   const [first] = pending;
   const found =
     pending.length > 1
@@ -158,6 +161,28 @@ export function pendingWarning(
         ? 'uma audiência'
         : `um prazo (${first.dueDate ? `vence em ${date(first.dueDate)}` : first.title})`;
   return `O texto indica ${found}. Concluir agora não cria nenhuma atividade na agenda.`;
+}
+
+/**
+ * Aviso de quem conclui pela lista, que não lê o texto: sai sempre que falta atividade (`null` quando todas já têm) e
+ * conta só os prazos sugeridos das publicações que a lista baixou.
+ */
+export function listWarning(
+  ids: string[],
+  items: Pick<Publication, 'id' | 'activitiesCount'>[],
+  analyses: Record<string, ListAnalysis>,
+): string | null {
+  const listed = new Map(items.map((item) => [item.id, item]));
+  const missing = ids.filter((id) => !listed.get(id)?.activitiesCount);
+  if (!missing.length) return null;
+  const due = missing.flatMap((id) => analyses[id]?.deadline?.dueDate ?? []);
+  const one = ids.length === 1;
+  const suggested = !due.length
+    ? ''
+    : one
+      ? `Ela tem prazo sugerido até ${date(due[0])}. `
+      : `${ids.every((id) => listed.has(id)) ? '' : 'Pelo menos '}${due.length} ${due.length === 1 ? 'delas tem' : 'delas têm'} prazo sugerido. `;
+  return `${suggested}Concluir agora não cria nenhuma atividade na agenda, e ${one ? 'ela não poderá' : 'elas não poderão'} voltar para Recebidas.`;
 }
 
 /** Situação de um nome acompanhado: a primeira que valer. `now` é o instante atual. */

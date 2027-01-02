@@ -41,8 +41,8 @@ const TEXTS: Record<
 };
 
 /**
- * Pergunta antes de dispensar e de excluir, e antes de concluir quando o texto indica um prazo que não foi para a agenda
- * (`warning`, de `pendingWarning`). O resto segue direto.
+ * Pergunta antes de dispensar e de excluir, e antes de concluir quando falta atividade na agenda (`warning`, de
+ * `pendingWarning` na tela da publicação e de `listWarning` na lista). O resto segue direto.
  */
 export async function confirmTreatment(
   action: Treatment,
@@ -51,7 +51,9 @@ export async function confirmTreatment(
   const several = count > 1;
   if (warning)
     return confirm({
-      title: 'Concluir sem criar atividades?',
+      title: several
+        ? `Concluir ${count} publicações sem criar atividades?`
+        : 'Concluir sem criar atividades?',
       message: warning,
       confirmLabel: 'Concluir sem atividades',
       cancelLabel: 'Voltar',

@@ -13,6 +13,7 @@ import {
   communicationLabel,
   isTaken,
   listContextOf,
+  listWarning,
   matterTitle,
   originNote,
   pendingWarning,
@@ -170,6 +171,37 @@ describe('regras', () => {
     expect(pendingWarning([{ type: 'TASK', title: 'Verificar', dueDate: '2027-01-08' }], none)).toBeNull();
     expect(pendingWarning([DEADLINE], { activitiesCount: 1 })).toBeNull();
     expect(pendingWarning([], none)).toBeNull();
+    // A leitura do texto não chegou: diz que não conferiu, em vez de concluir como se não houvesse prazo.
+    expect(pendingWarning(undefined, none)).toMatch(/^Não foi possível conferir se o texto indica prazo/);
+    expect(pendingWarning(undefined, { activitiesCount: 1 })).toBeNull();
+  });
+
+  test('ao concluir pela lista, conta os prazos sugeridos que ela conhece e diz que não há volta', () => {
+    const items = [
+      publication(),
+      publication({ id: 'pub-2' }),
+      publication({ id: 'pub-3', activitiesCount: 1 }),
+    ];
+    const read = {
+      actLabel: 'Intimação',
+      actDescription: '',
+      summary: '',
+      deadline: { title: 'Réplica', dueDate: '2027-02-12' },
+    };
+    expect(listWarning(['pub-1'], items, { 'pub-1': read })).toBe(
+      'Ela tem prazo sugerido até 12/02/2027. Concluir agora não cria nenhuma atividade na agenda, e ela não poderá voltar para Recebidas.',
+    );
+    expect(listWarning(['pub-1', 'pub-2'], items, {})).toBe(
+      'Concluir agora não cria nenhuma atividade na agenda, e elas não poderão voltar para Recebidas.',
+    );
+    expect(listWarning(['pub-1', 'pub-2'], items, { 'pub-1': read, 'pub-2': read })).toMatch(
+      /^2 delas têm prazo sugerido\. /,
+    );
+    // Marcadas pelo "Selecionar todas", sem que a lista as tenha baixado.
+    expect(listWarning(['pub-1', 'pub-9'], items, { 'pub-1': read })).toMatch(
+      /^Pelo menos 1 delas tem prazo sugerido\. /,
+    );
+    expect(listWarning(['pub-3'], items, { 'pub-3': read })).toBeNull();
   });
 
   test('os endereços levam a lista de origem, e valores estranhos caem no padrão', () => {

@@ -207,6 +207,7 @@ describe('tratamento', () => {
     await screen.findByText('21/12/2026');
     without('pub-1');
     const before = server.sent('GET /publications/counts').length;
+    answerAlert('Concluir sem atividades');
     await press('Concluir');
     expect(await screen.findByText('Publicação concluída com sucesso.')).toBeTruthy();
     expect(server.sent('POST /publications/pub-1/complete')[0].body).toEqual({});
@@ -252,6 +253,7 @@ describe('tratamento', () => {
     });
     await screen.findByText('21/12/2026');
     without('pub-1');
+    answerAlert('Concluir sem atividades');
     await press('Concluir');
     expect(await screen.findByText('Esta publicação já foi concluída.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('21/12/2026')).toBeNull());
@@ -263,6 +265,7 @@ describe('tratamento', () => {
     });
     await screen.findByText('21/12/2026');
     without('pub-1');
+    answerAlert('Concluir sem atividades');
     await press('Concluir');
     expect(await screen.findByText('Publicação não encontrada.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('21/12/2026')).toBeNull());
@@ -340,6 +343,7 @@ describe('seleção de várias', () => {
     await fireEvent.press(box(/^Publicação de 18/));
     expect(screen.getByText('2 selecionadas')).toBeTruthy();
     without('pub-1');
+    answerAlert('Concluir sem atividades');
     await press('Concluir');
     expect(await screen.findByText('1 de 2 publicações concluídas. 1 não pôde ser alterada.')).toBeTruthy();
     expect(screen.getByText('Falha interna. As que falharam permanecem selecionadas.')).toBeTruthy();
@@ -364,6 +368,7 @@ describe('seleção de várias', () => {
     await fireEvent.press(box(/^Publicação de 21/));
     await fireEvent.press(box(/^Publicação de 18/));
     without('pub-1', 'pub-2');
+    answerAlert('Concluir sem atividades');
     await press('Concluir');
     expect(await screen.findByText('1 de 2 publicações concluídas. 1 não pôde ser alterada.')).toBeTruthy();
     expect(screen.getByText('Publicação não encontrada.')).toBeTruthy();
@@ -410,6 +415,7 @@ describe('seleção de várias', () => {
     await screen.findByText('21/12/2026');
     await press('Selecionar');
     await fireEvent.press(box(/^Publicação de 21/));
+    answerAlert('Concluir sem atividades');
     await press('Concluir');
     expect(await screen.findByText('Concluindo 1 publicação…')).toBeTruthy();
     await press('Cancelar');
@@ -474,7 +480,7 @@ describe('leitura do Orvya IA', () => {
     expect(after.map((count, index) => count - before[index])).toEqual([1, 3, 1]);
   });
 
-  test('com prazo sugerido, a lista conclui direto, uma ou várias, como no web', async () => {
+  test('concluir várias pergunta antes, com quantas têm prazo sugerido; desistir mantém a seleção', async () => {
     await open({ ...read, 'POST /publications/:id/complete': { ...REPLY, status: 'ASSIGNED' } });
     await screen.findByText('Intimação para réplica');
     const asked = answerAlert('Voltar');
@@ -482,17 +488,34 @@ describe('leitura do Orvya IA', () => {
     await fireEvent.press(screen.getByRole('checkbox', { name: /^Publicação de 18/ }));
     await fireEvent.press(screen.getByRole('checkbox', { name: /^Publicação de 21/ }));
     await press('Concluir');
+    expect(asked).toEqual([
+      'Concluir 2 publicações sem criar atividades? 1 delas tem prazo sugerido. Concluir agora não cria nenhuma atividade na agenda, e elas não poderão voltar para Recebidas.',
+    ]);
+    expect(server.sent('POST /publications/pub-1/complete')).toHaveLength(0);
+    expect(screen.getByText('2 selecionadas')).toBeTruthy();
+    answerAlert('Concluir sem atividades');
+    await press('Concluir');
     await waitFor(() => expect(server.sent('POST /publications/pub-1/complete')).toHaveLength(1));
     expect(server.sent('POST /publications/pub-2/complete')).toHaveLength(1);
-    expect(asked).toEqual([]);
   });
 
-  test('com prazo sugerido, o botão da publicação na lista também conclui direto', async () => {
+  test('o botão da publicação na lista também pergunta, com o prazo sugerido', async () => {
     await open({ ...read, 'POST /publications/:id/complete': { ...REPLY, status: 'ASSIGNED' } });
     await screen.findByText('Intimação para réplica');
     const asked = answerAlert('Voltar');
     await press('Concluir');
-    await waitFor(() => expect(server.sent('POST /publications/pub-1/complete')).toHaveLength(1));
+    expect(asked).toEqual([
+      'Concluir sem criar atividades? Ela tem prazo sugerido até 12/02/2027. Concluir agora não cria nenhuma atividade na agenda, e ela não poderá voltar para Recebidas.',
+    ]);
+    expect(server.sent('POST /publications/pub-1/complete')).toHaveLength(0);
+  });
+
+  test('a que já tem atividade criada conclui direto', async () => {
+    await open({ ...read, 'POST /publications/:id/complete': { ...NOTICE, status: 'ASSIGNED' } });
+    await screen.findByText('Intimação para réplica');
+    const asked = answerAlert('Voltar');
+    await press('Concluir', 1);
+    await waitFor(() => expect(server.sent('POST /publications/pub-2/complete')).toHaveLength(1));
     expect(asked).toEqual([]);
   });
 });

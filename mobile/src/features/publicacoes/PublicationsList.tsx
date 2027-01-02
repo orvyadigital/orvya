@@ -19,7 +19,15 @@ import { useBackClose } from '@/lib/useBackClose';
 import { space } from '@/theme';
 import { PublicationCard } from './PublicationCard';
 import { LISTS, useListAnalyses, useSearches } from './queries';
-import { assignHref, PERIODS, publicationHref, publicationsCount, STATUSES, type ListContext } from './rules';
+import {
+  assignHref,
+  listWarning,
+  PERIODS,
+  publicationHref,
+  publicationsCount,
+  STATUSES,
+  type ListContext,
+} from './rules';
 import type { Publication, PublicationCounts, PublicationsPage } from './types';
 import { confirmTreatment, useTreatment, type Treatment } from './useTreatment';
 
@@ -62,9 +70,15 @@ export function PublicationsList({
   // Concluídas não mudam mais de situação: não há o que fazer com várias marcadas.
   const selectable = filters.status !== 'ASSIGNED' && !perms.readOnly;
 
-  /** Como no web, a lista conclui direto; o aviso de prazo fora da agenda fica na tela da publicação. */
+  /** Como no web, concluir pela lista também pergunta: a concluída não volta, e o prazo dela não vai para a agenda. */
+  const agreed = (action: Treatment, ids: string[]) =>
+    confirmTreatment(action, {
+      count: ids.length,
+      warning: action === 'complete' ? listWarning(ids, items, analyses) : null,
+    });
+
   const treatOne = async (publication: Publication, action: Treatment) =>
-    (await confirmTreatment(action)) && treat(publication.id, action);
+    (await agreed(action, [publication.id])) && treat(publication.id, action);
 
   /** Só depois de um pedido: quem cancelou ou trocou de aba no meio não vê a seleção de antes voltar. */
   const replaceSelection = (ids: string[] | null) =>
@@ -72,7 +86,7 @@ export function PublicationsList({
 
   const treatSelected = async (action: Treatment) => {
     if (!selected?.length) return;
-    if (!(await confirmTreatment(action, { count: selected.length }))) return;
+    if (!(await agreed(action, selected))) return;
     setBusy(true);
     const failed = await treatMany(selected, action);
     setBusy(false);

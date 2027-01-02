@@ -252,12 +252,20 @@ export default function PublicationDetailPage() {
   const pending = suggestions.filter((s) => s.type === 'DEADLINE' || s.type === 'HEARING');
 
   const complete = async () => {
-    // O texto indica prazo ou audiência e nada foi criado: conclui só depois de confirmar, para o prazo não passar.
-    if (pending.length && p.activities.length === 0 && p.activitiesCount === 0) {
+    // O texto indica prazo ou audiência (ou não deu para conferir) e nada foi criado: conclui só depois de confirmar,
+    // para o prazo não passar.
+    const unread = !suggestionsQuery.data;
+    if ((pending.length || unread) && p.activities.length === 0 && p.activitiesCount === 0) {
       const first = pending[0];
+      const found =
+        pending.length > 1
+          ? `${pending.length} prazos ou audiências`
+          : first?.type === 'DEADLINE'
+            ? `um prazo (${first.dueDate ? `vence em ${date(first.dueDate)}` : first.title})`
+            : 'uma audiência';
       const ok = await confirm({
         title: 'Concluir sem criar atividades?',
-        message: `O texto indica ${pending.length === 1 ? (first.type === 'DEADLINE' ? `um prazo (${first.dueDate ? `vence em ${date(first.dueDate)}` : first.title})` : 'uma audiência') : `${pending.length} prazos ou audiências`}. Concluir agora não cria nenhuma atividade na agenda.`,
+        message: `${unread ? 'Não foi possível conferir se o texto indica prazo ou audiência.' : `O texto indica ${found}.`} Concluir agora não cria nenhuma atividade na agenda.`,
         confirmLabel: 'Concluir sem atividades',
         cancelLabel: 'Voltar',
       });
@@ -308,7 +316,11 @@ export default function PublicationDetailPage() {
       <Button variant="outline" onClick={discard} disabled={busy}>
         Dispensar
       </Button>
-      <Button onClick={complete} loading={busy && act.variables === 'complete'} disabled={busy}>
+      <Button
+        onClick={complete}
+        loading={busy && act.variables === 'complete'}
+        disabled={busy || suggestionsQuery.isLoading}
+      >
         Concluir
       </Button>
     </>

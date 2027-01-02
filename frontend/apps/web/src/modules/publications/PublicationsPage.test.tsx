@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
-import type { CaptainStatus } from '@/modules/captain/api';
+import type { CaptainStatus, PublicationTriageItem } from '@/modules/captain/api';
 import PublicationsPage from './PublicationsPage';
 import type { Publication } from './types';
 
@@ -37,13 +37,34 @@ const item: Publication = {
   activitiesCount: 0,
 };
 
-function renderList(items: Publication[], status?: CaptainStatus) {
+const captain: CaptainStatus = {
+  available: true,
+  ready: true,
+  canUse: true,
+  features: {
+    editor: true,
+    publications: true,
+    matters: true,
+    copilot: true,
+    knowledge: true,
+    research: true,
+    triage: true,
+    whatsapp: false,
+    chatgpt: false,
+  },
+};
+
+function renderList(
+  items: Publication[],
+  status?: CaptainStatus,
+  triage: Record<string, PublicationTriageItem> = {},
+) {
   vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
     if (path === '/publications/counts')
       return { RECEIVED: items.length, ASSIGNED: 0, REJECTED: 0, searches: 1 };
     if (path === '/publications') return { items, nextCursor: null, total: items.length };
     if (path === '/captain/status' && status) return status;
-    if (path.startsWith('/captain/publications/triage') && status) return { items: {} };
+    if (path.startsWith('/captain/publications/triage') && status) return { items: triage };
     throw new Error(`GET inesperado: ${path}`);
   }) as typeof api.get);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -90,18 +111,7 @@ it('clicar na publicação abre a página dela com a situação e a busca da lis
 });
 
 it('com a triagem automática parada pelos créditos, a lista avisa e diz o que fazer', async () => {
-  const features = {
-    editor: true,
-    publications: true,
-    matters: true,
-    copilot: true,
-    knowledge: true,
-    research: true,
-    triage: true,
-    whatsapp: false,
-    chatgpt: false,
-  };
-  const status = { available: true, ready: true, canUse: true, features, triagePaused: true };
+  const status = { ...captain, triagePaused: true };
   renderList([item], status);
   const warning = await screen.findByText(/A triagem automática parou/);
   expect(warning.textContent).toMatch(/Resumir e sugerir prazo/);
@@ -114,4 +124,51 @@ it('com a triagem automática parada pelos créditos, a lista avisa e diz o que 
   await rowOf(item.content);
   await waitFor(() => expect(api.get).toHaveBeenCalledWith('/captain/status', undefined, expect.anything()));
   expect(screen.queryByText(/A triagem automática parou/)).toBeNull();
+});
+
+it('concluir pela lista, uma ou várias, pergunta antes, com os prazos sugeridos e o aviso de que não há volta', async () => {
+  const other = { ...item, id: 'p2', content: 'Vista às partes sobre o laudo.' };
+  const done = { ...item, id: 'p3', content: 'Juntada de documentos.', activitiesCount: 1 };
+  renderList([item, other, done], captain, {
+    p1: {
+      urgency: 'ALTA',
+      actLabel: 'Intimação',
+      actDescription: 'Intimação para manifestação',
+      summary: '',
+      deadline: { title: 'Manifestação', dueDate: '2026-12-11' },
+      automatic: true,
+    },
+  });
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  const row = await rowOf(item.content);
+  await within(row).findByText('11/12/2026');
+  fireEvent.click(within(row).getByRole('button', { name: 'Concluir' }));
+  const asked = await screen.findByRole('dialog', { name: 'Concluir sem criar atividades?' });
+  expect(
+    within(asked).getByText(
+      'Ela tem prazo sugerido até 11/12/2026. Concluir agora não cria nenhuma atividade na agenda, e ela não poderá voltar para Recebidas.',
+    ),
+  ).toBeTruthy();
+  fireEvent.click(within(asked).getByRole('button', { name: 'Voltar' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(post).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar todos desta página' }));
+  const bar = await screen.findByRole('region', { name: 'Ações em lote' });
+  fireEvent.click(within(bar).getByRole('button', { name: 'Concluir' }));
+  const askedAll = await screen.findByRole('dialog', {
+    name: 'Concluir 3 publicações sem criar atividades?',
+  });
+  expect(within(askedAll).getByText(/^1 delas tem prazo sugerido\. .*elas não poderão voltar/)).toBeTruthy();
+  expect(post).not.toHaveBeenCalled();
+  fireEvent.click(within(askedAll).getByRole('button', { name: 'Concluir sem atividades' }));
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
+});
+
+it('com atividade já criada, concluir pela lista segue direto, como na página da publicação', async () => {
+  renderList([{ ...item, activitiesCount: 1 }]);
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  fireEvent.click(within(await rowOf(item.content)).getByRole('button', { name: 'Concluir' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/publications/p1/complete'));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
