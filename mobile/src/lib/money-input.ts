@@ -1,4 +1,4 @@
-import { formatMoneyInput, moneyInputToDecimal, pastedMoneyToDecimal } from '@orvya/ui/masks';
+import { moneyInputToDecimal, pastedMoneyToDecimal, typedMoneyInput } from '@orvya/ui/masks';
 
 /** Doze algarismos de reais e dois de centavos: o maior valor que o servidor guarda. */
 const MAX_DIGITS = 14;
@@ -29,8 +29,10 @@ export function readMoney(text: string, shown: string, typed: string): string | 
   const { removed, added } = difference(shown, text);
   // Colado junto de um valor que continua no campo, o texto segue a digitação.
   const asCents = byKey || text.length <= 1 || (!removed && Number(moneyInputToDecimal(shown)) > 0);
+  // Numa digitação rápida, o texto de antes é o do teclado, e não o da tela.
+  const before = typed.startsWith(text) ? typed : shown;
   const value = asCents
-    ? moneyInputToDecimal(formatMoneyInput(text))
+    ? moneyInputToDecimal(typedMoneyInput(text, before))
     : pastedMoneyToDecimal(removed ? text : added);
   return value && value.replace(/\D/g, '').length > MAX_DIGITS ? undefined : value;
 }

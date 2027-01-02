@@ -25,6 +25,13 @@ test('a digitação entra como centavos, e apagar desfaz', () => {
   expect(type('<', '1500.00')).toBe('150.00');
 });
 
+test('apagar até só restarem zeros esvazia o campo, e o zero digitado continua zero', () => {
+  expect(type('<<<<', '95.20')).toBeNull();
+  expect(type('15<<')).toBeNull();
+  expect(type('0')).toBe('0.00');
+  expect(type('0<')).toBeNull();
+});
+
 test('duas teclas antes de a tela responder continuam sendo digitação', () => {
   // O teclado já tem "15" e a tela ainda mostra o 0,01 da primeira tecla.
   expect(readMoney('15', '0,01', '1')).toBe('0.15');

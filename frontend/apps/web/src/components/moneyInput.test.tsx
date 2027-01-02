@@ -33,6 +33,34 @@ it('continua sem sinal nos campos que só aceitam valores positivos', () => {
   expect(screen.getByText('12.34')).toBeTruthy();
 });
 
+it('apagar tecla a tecla esvazia o campo em vez de parar em 0,00', () => {
+  render(<Harness initial="95.20" />);
+  const input = screen.getByRole('textbox', { name: 'Valor' }) as HTMLInputElement;
+  const shown: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    fireEvent.change(input, { target: { value: input.value.slice(0, -1) } });
+    shown.push(input.value);
+  }
+  expect(shown).toEqual(['9,52', '0,95', '0,09', '']);
+  expect(screen.getByText('null')).toBeTruthy();
+});
+
+it('o zero digitado continua zero, e apagá-lo esvazia o campo', () => {
+  render(<Harness initial={null} />);
+  const input = screen.getByRole('textbox', { name: 'Valor' }) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: '0' } });
+  expect(input.value).toBe('0,00');
+  expect(screen.getByText('0.00')).toBeTruthy();
+  // Trocar o primeiro algarismo de 10,00 passa por 0,00 sem perder as casas.
+  fireEvent.change(input, { target: { value: '0,0010,00' } });
+  expect(input.value).toBe('10,00');
+  fireEvent.change(input, { target: { value: '0,00' } });
+  expect(input.value).toBe('0,00');
+  fireEvent.change(input, { target: { value: '0,0' } });
+  expect(input.value).toBe('');
+  expect(screen.getByText('null')).toBeTruthy();
+});
+
 it('mostra "R$" à frente dos valores e "%" nos percentuais', () => {
   render(
     <>
@@ -58,6 +86,14 @@ it('o valor colado sobre o campo vale como reais, não como centavos', () => {
   fireEvent.paste(input, { clipboardData: { getData: () => 'R$ 1.234,5' } });
   expect(input.value).toBe('1.234,50');
   expect(screen.getByText('1234.50')).toBeTruthy();
+});
+
+it('o valor colado num campo zerado também vale como reais', () => {
+  render(<Harness initial="0.00" />);
+  const input = screen.getByRole('textbox', { name: 'Valor' }) as HTMLInputElement;
+  input.setSelectionRange(4, 4);
+  fireEvent.paste(input, { clipboardData: { getData: () => '1500' } });
+  expect(input.value).toBe('1.500,00');
 });
 
 it('cola valor negativo só nos campos que aceitam sinal', () => {

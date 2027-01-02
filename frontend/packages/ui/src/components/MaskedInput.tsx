@@ -12,12 +12,12 @@ import { CalendarField } from './CalendarInput';
 import {
   brToIso,
   decimalToMoneyInput,
-  formatMoneyInput,
   isClockTime,
   isoToBr,
   masks,
   moneyInputToDecimal,
   pastedMoneyToDecimal,
+  typedMoneyInput,
   type MaskName,
 } from '../masks';
 import { TextInput } from './Form';
@@ -68,7 +68,8 @@ const brlAddon = <span className="text-sm text-muted-foreground">R$</span>;
 
 /**
  * Moeda pt-BR ("R$ 1.234,56"): valor externo em decimal string ("1234.56"). A digitação entra como centavos; o texto
- * colado sobre o campo inteiro vale como reais ("1500" → 1.500,00). `allowNegative` aceita "-" no início.
+ * colado sobre o campo inteiro, ou num campo zerado, vale como reais ("1500" → 1.500,00). `allowNegative` aceita "-" no
+ * início.
  */
 export function MoneyInput({
   value,
@@ -101,13 +102,15 @@ export function MoneyInput({
       value={text}
       onChange={(e) => {
         const negative = allowNegative && e.target.value.trim().startsWith('-');
-        const digitsText = formatMoneyInput(e.target.value);
+        const digitsText = typedMoneyInput(e.target.value, text);
         update(negative ? `-${digitsText}` : digitsText);
       }}
       onPaste={(e) => {
         onPaste?.(e);
         const field = e.currentTarget;
-        const replacesAll = field.selectionStart === 0 && field.selectionEnd === field.value.length;
+        const replacesAll =
+          /^0+,0+$/.test(field.value) ||
+          (field.selectionStart === 0 && field.selectionEnd === field.value.length);
         const decimal = pastedMoneyToDecimal(e.clipboardData.getData('text'), allowNegative);
         // Colagem no meio do texto segue a digitação (centavos).
         if (field.readOnly || field.disabled || e.defaultPrevented || !replacesAll || decimal === null)

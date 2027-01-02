@@ -114,6 +114,15 @@ export function formatMoneyInput(v: string): string {
   return `${int},${cents.slice(-2)}`;
 }
 
+/**
+ * Texto do campo de dinheiro depois de uma mudança. Apagar do fim até só restarem zeros esvazia o campo: parado em 0,00,
+ * ele nunca voltaria a ficar sem valor. Um zero digitado continua valendo zero.
+ */
+export function typedMoneyInput(text: string, before: string): string {
+  const erased = text.length < before.length && before.startsWith(text);
+  return erased && !/[1-9]/.test(text) ? '' : formatMoneyInput(text);
+}
+
 /** "1.234,56" → "1234.56" */
 export const moneyInputToDecimal = (v: string): string | null => {
   const d = digits(v);
