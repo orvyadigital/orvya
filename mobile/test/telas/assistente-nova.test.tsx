@@ -205,6 +205,38 @@ describe('resposta que segue no servidor', () => {
   test.each([
     ['depois', true],
     ['antes', false],
+  ])('quem sai %s do começo da resposta e volta logo encontra a pergunta em curso', async (_, started) => {
+    const live = new LiveAnswer();
+    let stored = conversation([ASKED, answer('Dois prazos.')]);
+    await openAssistant('/assistente/c1', {
+      'GET /captain/chats/c1': () => stored,
+      [SEND]: () => live.stream,
+    });
+    await screen.findByText('Dois prazos.');
+    await type('E amanhã?');
+    await press('Enviar');
+    await waitFor(() => expect(server.sent(SEND)).toHaveLength(1));
+    const begin = async () => {
+      const asked = question('E amanhã?', { id: 'p2' });
+      const writing = answer('Amanhã vence um', { id: 'r2', status: 'STREAMING', live: true });
+      stored = conversation([...stored.messages, asked, writing]);
+      await act(async () => live.push({ type: 'start', chat: chat(), message: asked }));
+    };
+    if (started) await begin();
+    await act(async () => router.replace('/perfil'));
+    await act(async () => router.replace('/assistente/c1' as Href));
+    // A cópia de antes da pergunta tem segundos, mas não serve.
+    await waitFor(() => expect(server.sent('GET /captain/chats/c1')).toHaveLength(2));
+    if (!started) await begin();
+    expect(await screen.findByText('Amanhã vence um')).toBeTruthy();
+    expect(screen.getByText('E amanhã?')).toBeTruthy();
+    expect(screen.getByLabelText('Parar a resposta')).toBeTruthy();
+    expect(server.sent(SEND)).toHaveLength(1);
+  });
+
+  test.each([
+    ['depois', true],
+    ['antes', false],
   ])('o envio que falha depois da saída volta para a caixa, reaberta %s da falha', async (_, late) => {
     let drop!: (error: Error) => void;
     await openAssistant('/assistente/c1', {

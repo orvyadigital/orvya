@@ -47,6 +47,8 @@ export function useConversation(initialId: string | null, subject: Subject | nul
     let closed = false;
     const generation = session.generation();
     const invalidate = (queryKey: readonly unknown[]) => void client.invalidateQueries({ queryKey });
+    /** A cópia guardada é a de antes do pedido: quem reabrir a conversa precisa lê-la de novo. */
+    const readAgain = () => invalidate(KEYS.chat(conversation.getState().id));
     const disconnect = conversation.connect({
       refused: (error, question) => {
         // Quem saiu da conta ou trocou de escritório não tem mais esta caixa nem por que ser avisado.
@@ -61,6 +63,8 @@ export function useConversation(initialId: string | null, subject: Subject | nul
       changed: () => {
         invalidate(KEYS.chats);
         invalidate(STATUS_KEY);
+        // Reaberta antes de o servidor ter o pedido, a conversa foi lida sem ele.
+        if (closed) readAgain();
       },
       saved: (data) => {
         const queryKey = KEYS.chat(data.chat.id);
@@ -75,6 +79,7 @@ export function useConversation(initialId: string | null, subject: Subject | nul
     });
     return () => {
       closed = true;
+      if (isAnswering(conversation.getState())) readAgain();
       disconnect();
     };
   }, [conversation, client, toast, refresh, setDraft]);
