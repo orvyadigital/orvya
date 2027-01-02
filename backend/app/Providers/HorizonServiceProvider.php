@@ -16,7 +16,7 @@ class HorizonServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // O nginx não leva ao painel do Horizon: as filas se conferem em Super Admin › Orvya › Sistema. Se alguém chegar
-        // a ele por outro caminho, ele exige sessão de Super Admin com acesso à área Operação, do IP autorizado.
+        // a ele por outro caminho, ele exige sessão de Super Admin que pode agir na área Operação, do IP autorizado.
         Horizon::auth(static function ($request) {
             $session = app(SessionService::class)->resolve($request);
             if (! $session || $session->impersonatedBy) {
@@ -24,7 +24,7 @@ class HorizonServiceProvider extends ServiceProvider
             }
             $first = InstallationState::admin()->where('id', 1)->value('firstSuperAdminId');
             $access = ['platformAreas' => $session->user->platformAreas ?? [], 'isPrimarySuperAdmin' => $first === $session->userId];
-            if (! Permissions::hasPlatformPermission($session->user->platformRole, 'platform.ops.read', $access)) {
+            if (! Permissions::hasPlatformPermission($session->user->platformRole, 'platform.ops.write', $access)) {
                 return false;
             }
             // As mesmas regras do painel: lista de IPs do Super Admin e, na área Operação, a lista obrigatória.

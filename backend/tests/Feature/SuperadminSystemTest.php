@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
+use Laravel\Horizon\Horizon;
 use Tests\ApiClient;
 use Tests\TestCase;
 
@@ -65,6 +66,9 @@ class SuperadminSystemTest extends TestCase
         $this->assertSame(403, $support->post('/superadmin/system/releases', ['version' => '1.0.3', 'notes' => 'n'])->status());
         $this->assertSame(403, $support->put('/superadmin/system/releases/notes', ['version' => '1.0.3', 'notes' => 'n'])->status());
         $this->assertSame(403, $support->post('/superadmin/system/vps/hostname', ['hostname' => 'app.exemplo.com'])->status());
+        // O painel do Horizon, que também repete tarefas, pede a mesma permissão.
+        $horizon = fn (ApiClient $client): bool => Horizon::check(Request::create('/horizon', 'GET', [], (fn () => $this->cookies())->call($client)));
+        $this->assertSame([false, true], [$horizon($support), $horizon($this->ops()['client'])]);
     }
 
     public function test_uso_do_servidor_traz_cpu_memoria_disco_rede_e_historico(): void
