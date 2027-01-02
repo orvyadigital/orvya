@@ -194,7 +194,7 @@ function MattersBody({
   loading: boolean;
   link: (
     status: 'ALL' | 'ACTIVE',
-    lastMovement: { kind: 'LAST_MOVEMENT' | 'NO_MOVEMENT'; from: string; to: string },
+    lastMovement: { kind: 'LAST_MOVEMENT' | 'NEW_MOVEMENT' | 'NO_MOVEMENT'; from: string; to: string },
   ) => string;
 }) {
   const me = useMe();
@@ -238,7 +238,7 @@ function MattersBody({
         value={movedToday}
         one="com andamento hoje"
         many="com andamento hoje"
-        to={link('ALL', { kind: 'LAST_MOVEMENT', from: today, to: today })}
+        to={link('ALL', { kind: 'NEW_MOVEMENT', from: today, to: today })}
       />
     </>
   );

@@ -77,8 +77,12 @@ class SavedViewsService
     private static function laterFilters(SavedView $v): array
     {
         $params = (array) ((is_array($v->config) ? $v->config : [])['params'] ?? []);
+        $matters = json_decode((string) ($params['filters'] ?? ''), true);
 
-        return $v->module === 'CONTACTS' && ! empty($params['kind']) ? ['kind'] : [];
+        return array_keys(array_filter([
+            'kind' => $v->module === 'CONTACTS' && ! empty($params['kind']),
+            'newMovement' => $v->module === 'MATTERS' && ($matters['lastMovement']['kind'] ?? null) === 'NEW_MOVEMENT',
+        ]));
     }
 
     /**

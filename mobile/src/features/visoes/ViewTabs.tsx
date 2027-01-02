@@ -24,7 +24,7 @@ interface SavedView {
  * Filtros criados depois dos primeiros apps e que este já aplica. O servidor só entrega as visões com eles a quem os conhece
  * (`laterFilters`, em SavedViewsService.php): sem o filtro, a lista abriria com registros a mais.
  */
-const SUPPORTS: Partial<Record<ViewModule, string>> = { CONTACTS: 'kind' };
+const SUPPORTS: Partial<Record<ViewModule, string>> = { CONTACTS: 'kind', MATTERS: 'newMovement' };
 
 /** Quem mais vê a visão, para o VoiceOver: a equipe ou o escritório. */
 const audienceOf = ({ visibility, teamName }: SavedView) =>

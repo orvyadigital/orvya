@@ -161,6 +161,10 @@ class WorkspaceTest extends TestCase
             'commitments' => ['today' => 3, 'overdue' => 2, 'next7Days' => 3],
             'matters' => ['newMovementsToday' => 3, 'withoutMovements30dActive' => 4, 'withoutMovements60dActive' => 3],
         ], $response->json());
+        // A lista que o card "Andamentos hoje" abre tem os mesmos processos que ele conta.
+        $today = $this->spToday();
+        $listed = $c->post('/matters/search', ['status' => 'ALL', 'lastMovement' => ['kind' => 'NEW_MOVEMENT', 'from' => $today, 'to' => $today]]);
+        $this->assertEqualsCanonicalizing([$withToday->id, $closedToday->id, $importedOld->id], array_column($listed->assertOk()->json('items'), 'id'));
     }
 
     public function test_filtra_blocos_por_responsaveis_e_respeita_privacidade_e_isolamento(): void

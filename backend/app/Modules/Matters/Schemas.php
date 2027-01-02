@@ -17,7 +17,7 @@ final class Schemas
 
     public const VISIBILITIES = ['PUBLIC', 'PRIVATE', 'TEAM'];
 
-    public const LAST_MOVEMENT_KINDS = ['LAST_MOVEMENT', 'NO_MOVEMENT', 'CREATED', 'DISTRIBUTED', 'CLOSED'];
+    public const LAST_MOVEMENT_KINDS = ['LAST_MOVEMENT', 'NEW_MOVEMENT', 'NO_MOVEMENT', 'CREATED', 'DISTRIBUTED', 'CLOSED'];
 
     public const MONITOR_STATUSES = ['LINKED', 'UNLINKED', 'FAILED'];
 

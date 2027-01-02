@@ -95,20 +95,27 @@ class MatterList
     {
         $from = Js::truthy($lm['from'] ?? null) ? $lm['from'] : null;
         $to = Js::truthy($lm['to'] ?? null) ? $lm['to'] : null;
-        $instant = static function (string $field) use ($q, $from, $to) {
+        $instant = static function (string $field, $query = null) use ($q, $from, $to) {
+            $query ??= $q;
             if ($from) {
-                $q->where($field, '>=', MattersUtil::dayStart($from));
+                $query->where($field, '>=', MattersUtil::dayStart($from));
             }
             if ($to) {
-                $q->where($field, '<=', MattersUtil::dayEnd($to));
+                $query->where($field, '<=', MattersUtil::dayEnd($to));
             }
             if (! $from && ! $to) {
-                $q->whereNotNull($field);
+                $query->whereNotNull($field);
             }
         };
         switch ($lm['kind']) {
             case 'LAST_MOVEMENT':
                 $instant('lastMovementAt');
+                break;
+            case 'NEW_MOVEMENT':
+                // Pelo dia em que chegou ao Orvya, não pela data dele: o andamento de ontem costuma ser capturado hoje.
+                $q->whereHas('movements', static function ($mv) use ($instant) {
+                    $instant('createdAt', $mv);
+                });
                 break;
             case 'CREATED':
                 if ($from || $to) {

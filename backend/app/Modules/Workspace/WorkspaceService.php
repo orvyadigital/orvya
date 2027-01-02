@@ -118,6 +118,7 @@ class WorkspaceService
                 'next7Days' => $countActivities($tomorrow, ActivityUtils::addDaysIso($today, 8)),
             ],
             'matters' => [
+                // Pelo dia em que o andamento chegou, como a lista que o card abre (`NEW_MOVEMENT`, em MatterList).
                 'newMovementsToday' => Matter::query()->where($matters)->whereHas('movements', static fn ($mv) => $mv->where('createdAt', '>=', $dayStart)->where('createdAt', '<', $dayEnd))->count(),
                 'withoutMovements30dActive' => $activeMatters - $movedSince(30),
                 'withoutMovements60dActive' => $activeMatters - $movedSince(60),

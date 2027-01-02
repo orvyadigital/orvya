@@ -219,6 +219,15 @@ describe('filtros no formato do web', () => {
     expect(parseView({ sort: 'updatedAt:desc' }).sort).toBe('lastMovementAt:desc');
   });
 
+  test('a visão pelo dia em que o andamento chegou abre com o filtro dela', () => {
+    const lastMovement = { kind: 'NEW_MOVEMENT', from: '2027-01-02', to: '2027-01-02' };
+    expect(parseView({ filters: JSON.stringify({ status: 'ALL', lastMovement }) }).filters).toEqual({
+      ...NO_FILTERS,
+      status: 'ALL',
+      lastMovement,
+    });
+  });
+
   test('os atalhos de período contam até hoje, e um período sem datas só vale para "Sem movimento"', () => {
     expect(periodOf(30, '2026-12-22')).toEqual({ from: '2026-11-22', to: '2026-12-22' });
     const empty = { from: null, to: null };

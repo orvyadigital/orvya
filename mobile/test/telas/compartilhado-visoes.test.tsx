@@ -53,6 +53,8 @@ test('mostra as visões fixas e, depois, as salvas no web, com quem vê cada uma
   ]);
   expect(screen.getByLabelText('Todos os processos')).toBeSelected();
   expect(server.sent('GET /saved-views')[0].query.get('module')).toBe('MATTERS');
+  // O servidor deixa de fora a visão com um filtro que o app não diz conhecer.
+  expect(server.sent('GET /saved-views')[0].query.get('supports')).toBe('newMovement');
   expect(server.missing).toEqual([]);
 });
 

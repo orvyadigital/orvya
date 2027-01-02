@@ -183,7 +183,7 @@ function SummaryCards({ rail }: { rail: boolean }) {
   // Links para as listas de processos já filtradas.
   const matters = (
     status: 'ALL' | 'ACTIVE' | 'CLOSED',
-    lastMovement: { kind: 'LAST_MOVEMENT' | 'NO_MOVEMENT'; from: string; to: string },
+    lastMovement: { kind: 'LAST_MOVEMENT' | 'NEW_MOVEMENT' | 'NO_MOVEMENT'; from: string; to: string },
   ) => `/app/matters?${new URLSearchParams({ filters: JSON.stringify({ status, lastMovement }) })}`;
   if (summary.isError) return <ErrorCard error={summary.error} onRetry={() => summary.refetch()} />;
   // As mesmas linhas nos dois desenhos: `label` nos cards; `one` e `many`, as frases da lateral.
@@ -279,7 +279,7 @@ function SummaryCards({ rail }: { rail: boolean }) {
             loading={loading}
             label="Andamentos hoje"
             value={s?.matters.newMovementsToday}
-            to={matters('ALL', { kind: 'LAST_MOVEMENT', from: today, to: today })}
+            to={matters('ALL', { kind: 'NEW_MOVEMENT', from: today, to: today })}
           />
           <MetricCard
             loading={loading}

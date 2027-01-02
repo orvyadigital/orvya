@@ -37,7 +37,9 @@ it('mostra as contagens em frases, troca o período e busca as movimentações d
   );
   expect(screen.getByRole('link', { name: '1.658 não tiveram movimentação' })).toBeTruthy();
   expect(await screen.findByRole('link', { name: '7 tiveram movimentação' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: '1 com andamento hoje' })).toBeTruthy();
+  // O número conta pelo dia em que o andamento chegou ao Orvya; a lista que ele abre, também.
+  const today = screen.getByRole('link', { name: '1 com andamento hoje' });
+  expect(today.getAttribute('href')).toBe('/x?NEW_MOVEMENT');
   fireEvent.change(screen.getByLabelText('Período das movimentações'), { target: { value: '60' } });
   expect(screen.getByRole('link', { name: '1.188 não tiveram movimentação' })).toBeTruthy();
   expect(post).toHaveBeenCalledTimes(2);

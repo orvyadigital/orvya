@@ -104,12 +104,17 @@ class SavedViewsTest extends TestCase
         $owner = $this->createTenantWithOwner();
         $this->saveView($owner, ['module' => 'CONTACTS', 'name' => 'Clientes', 'config' => ['params' => ['isClient' => 'true']]]);
         $this->saveView($owner, ['module' => 'CONTACTS', 'name' => 'Empresas clientes', 'config' => ['params' => ['kind' => 'COMPANY', 'isClient' => 'true']]]);
-        $names = static fn (string $query, array $headers) => array_column($owner['client']->get("/saved-views?module=CONTACTS$query", $headers)->assertOk()->json(), 'name');
-        $app = ['X-Orvya-App' => 'ios/2.0.14'];
+        $this->saveView($owner, ['module' => 'MATTERS', 'name' => 'Importantes', 'config' => ['params' => ['filters' => '{"important":true}']]]);
+        $this->saveView($owner, ['module' => 'MATTERS', 'name' => 'Com andamento recebido', 'config' => ['params' => ['filters' => '{"lastMovement":{"kind":"NEW_MOVEMENT","from":"2027-01-02"}}']]]);
+        $inApp = static fn (string $query) => array_column($owner['client']->get("/saved-views?$query", ['X-Orvya-App' => 'ios/2.0.14'])->assertOk()->json(), 'name');
 
-        $this->assertSame(['Clientes'], $names('', $app));
-        $this->assertSame(['Clientes', 'Empresas clientes'], $names('&supports=kind', $app));
-        $this->assertSame(['Clientes', 'Empresas clientes'], $names('', []), 'O web aplica todos os filtros');
+        $this->assertSame(['Clientes'], $inApp('module=CONTACTS'));
+        $this->assertSame(['Clientes', 'Empresas clientes'], $inApp('module=CONTACTS&supports=kind'));
+        $this->assertSame(['Importantes'], $inApp('module=MATTERS'));
+        $this->assertSame(['Importantes', 'Com andamento recebido'], $inApp('module=MATTERS&supports=newMovement'));
+        // O web aplica todos os filtros.
+        $this->assertSame(['Clientes', 'Empresas clientes'], $this->names($owner, 'CONTACTS'));
+        $this->assertSame(['Importantes', 'Com andamento recebido'], $this->names($owner));
     }
 
     public function test_validacao_e_limite(): void
