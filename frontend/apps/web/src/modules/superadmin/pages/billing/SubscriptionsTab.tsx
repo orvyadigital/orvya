@@ -38,7 +38,7 @@ import {
 import { ChangePlanModal } from '../../billing/ChangePlanModal';
 import { BILLING_TYPE_OPTIONS, billingTypeLabel } from '../../billing/shared';
 import { usePlanOptions } from '../../components/tenant';
-import { CYCLE_OPTIONS, cycleLabel } from '../../format';
+import { CYCLE_OPTIONS, cycleLabel, scheduledChange } from '../../format';
 import { FilterSectionLayout } from '../../kit';
 
 // Assinaturas — doc 05 §4.6 + doc 06 §A.9.1.
@@ -57,6 +57,7 @@ interface SubRow {
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;
   pendingPlan: { code: string; name: string } | null;
+  pendingCycle: string | null;
   pendingChangeAt: string | null;
   cancelAt: string | null;
   asaasSubscriptionId: string | null;
@@ -240,11 +241,11 @@ export function SubscriptionsTab() {
               header: 'Mudança agendada',
               render: (r) => {
                 const cancels = r.cancelAt && r.status !== 'CANCELED' ? `Cancela em ${date(r.cancelAt)}` : '';
-                if (!r.pendingPlan) return cancels || '—';
+                const change = scheduledChange(r);
+                if (!change) return cancels || '—';
                 return (
                   <>
-                    <Icon name="arrow-right" size="sm" className="align-[-4px]" />{' '}
-                    {`${r.pendingPlan.code} em ${date(r.pendingChangeAt)}`}
+                    <Icon name="arrow-right" size="sm" className="align-[-4px]" /> {change}
                     {cancels && <Sub>{cancels}</Sub>}
                   </>
                 );

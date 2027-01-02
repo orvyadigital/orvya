@@ -12,6 +12,7 @@ import { Banner, Card, Kpi, KpiRow, Select, Skeleton, CalendarInput, Toolbar } f
 import { formatBRL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { CsvButton, ErrorCard, useQueryFilters } from '../../ui';
+import { usePlanOptions } from '../../components/tenant';
 import { monthLabel, pct } from '../../format';
 
 // Resultados financeiros — doc 06 §A.9.8 e §A.10.
@@ -86,6 +87,8 @@ export function MetricsTab() {
     placeholderData: keepPreviousData,
     enabled: !!r,
   });
+  const planOptions = usePlanOptions().options;
+  const planName = (code: string) => planOptions.find((p) => p.value === code)?.label ?? code;
   const colors = useMemo(
     () => Object.fromEntries([...PALETTE, '--border', '--muted-foreground'].map((v) => [v, cssVar(v)])),
     [],
@@ -224,19 +227,26 @@ export function MetricsTab() {
               <div className="grid-2">
                 <Card title="Receita recebida por plano">
                   <div className="h-70">
-                    <ChartContainer config={{}} className="h-full w-full aspect-auto">
+                    {/* A legenda lê o nome de cada plano na config do gráfico. */}
+                    <ChartContainer
+                      config={Object.fromEntries(plans.map((p) => [p, { label: planName(p) }]))}
+                      className="h-full w-full aspect-auto"
+                    >
                       <BarChart data={series}>
                         <CartesianGrid stroke={colors['--border']} strokeDasharray="3 3" />
                         <XAxis dataKey="label" {...axis} />
                         <YAxis tickFormatter={short} {...axis} width={70} />
-                        <ChartTooltip content={<ChartTooltipContent />} formatter={(v) => brl(Number(v))} />
+                        <ChartTooltip
+                          content={<ChartTooltipContent />}
+                          formatter={(v, name) => `${name}: ${brl(Number(v))}`}
+                        />
                         <ChartLegend content={<ChartLegendContent />} />
                         {plans.map((p, i) => (
                           <Bar
                             key={p}
                             dataKey={p}
                             stackId="plan"
-                            name={p}
+                            name={planName(p)}
                             fill={colors[PALETTE[i % PALETTE.length]]}
                           />
                         ))}

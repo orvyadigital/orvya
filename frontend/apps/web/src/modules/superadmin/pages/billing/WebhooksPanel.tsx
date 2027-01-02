@@ -22,6 +22,7 @@ import {
   type ToastResult,
   COLUMN_WIDTH,
 } from '@orvya/ui';
+import { chargeProviderLabel } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
 import {
@@ -92,6 +93,14 @@ const GROUPS: FilterGroup[] = [
     ],
   },
 ];
+
+/** Quem gerou a notificação: o provedor, a conferência automática com ele ou uma simulação. */
+const senderLabel = (provider: string) =>
+  provider.endsWith('_RECONCILE')
+    ? 'Conferência automática'
+    : provider.endsWith('_SIMULATED')
+      ? 'Simulação'
+      : chargeProviderLabel(provider);
 
 /** Notificações de pagamento recebidas dos provedores, separadas por situação no menu lateral, com falhas para reprocessar. */
 export function WebhooksPanel() {
@@ -463,7 +472,7 @@ function EventModal({
             items={[
               ['Evento', webhookEventLabel(e.eventType)],
               ['Origem', e.scope === 'PLATFORM' ? 'Plataforma' : (e.tenant?.name ?? 'Escritório')],
-              ['Enviado por', e.provider === 'ASAAS_RECONCILE' ? 'Conferência automática' : e.provider],
+              ['Enviado por', senderLabel(e.provider)],
               ['Código do evento', e.externalId],
               ['Referência da cobrança', e.paymentRef ?? '—'],
               ['Situação', <StatusBadge key="s" kind="webhook" status={e.status} />],

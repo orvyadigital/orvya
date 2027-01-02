@@ -9,6 +9,19 @@ export const CYCLE_OPTIONS = [
 
 export const cycleLabel = (cycle?: string | null) => (cycle === 'YEARLY' ? 'Anual' : 'Mensal');
 
+/** Mudança agendada da assinatura: o plano que vai valer, o ciclo quando ele também muda e a data (vazio sem mudança). */
+export function scheduledChange(s: {
+  cycle: string;
+  pendingPlan: { name: string } | null;
+  pendingCycle: string | null;
+  pendingChangeAt: string | null;
+}) {
+  if (!s.pendingPlan) return '';
+  const cycle =
+    s.pendingCycle && s.pendingCycle !== s.cycle ? ` · ${cycleLabel(s.pendingCycle).toLowerCase()}` : '';
+  return `${s.pendingPlan.name}${cycle} em ${date(s.pendingChangeAt)}`;
+}
+
 /** Perfis de usuário de escritório. */
 export const PROFILE_LABEL: Record<string, string> = {
   COLLABORATOR: 'Colaborador',

@@ -21,7 +21,7 @@ import { periodAhead } from '@/modules/plan/shared';
 import { date, money, plural } from '@/lib/format';
 import { ErrorCard, StatusBadge, useSaPerms, type AdminPage } from '../../ui';
 import type { TenantDetail } from '../../components/TenantActionModal';
-import { cycleLabel } from '../../format';
+import { cycleLabel, scheduledChange } from '../../format';
 import { invoicePath } from '../../paths';
 
 type Row = [ReactNode, ReactNode];
@@ -167,9 +167,7 @@ export function BillingTab({ t }: { t: TenantDetail }) {
                     ]
                   : []),
                 ...(t.status === 'TRIAL' ? [['Teste grátis até', date(t.trialEndsAt)] as Row] : []),
-                ...(s.pendingPlan
-                  ? [['Mudança agendada', `${s.pendingPlan.code} em ${date(s.pendingChangeAt)}`] as Row]
-                  : []),
+                ...(s.pendingPlan ? [['Mudança agendada', scheduledChange(s)] as Row] : []),
                 ...(t.dunningPausedUntil
                   ? [['Cobrança automática pausada até', date(t.dunningPausedUntil)] as Row]
                   : []),

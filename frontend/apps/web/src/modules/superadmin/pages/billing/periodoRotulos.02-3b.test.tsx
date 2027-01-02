@@ -81,8 +81,22 @@ it('mostra a mudança agendada e o cancelamento de quem já pagou a renovação 
       cancelAt: '2099-02-23T00:00:00.000Z',
     },
   ]);
-  expect(await screen.findByText(/B em 23\/01\/2099/)).toBeTruthy();
+  expect(await screen.findByText(/PlanoB em 23\/01\/2099/)).toBeTruthy();
   expect(screen.getByText('Cancela em 23/02/2099')).toBeTruthy();
+});
+
+it('a mudança só de ciclo diz o ciclo novo, na lista e na ficha do escritório', async () => {
+  const yearly = {
+    ...CURRENT,
+    pendingPlan: CURRENT.plan,
+    pendingCycle: 'YEARLY',
+    pendingChangeAt: '2099-01-01T00:00:00.000Z',
+  };
+  show(<SubscriptionsTab />, [yearly]);
+  expect(await screen.findByText(/PlanoA · anual em 01\/01\/2099/)).toBeTruthy();
+  cleanup();
+  show(<BillingTab t={{ id: 't1', subscription: yearly, billingSummary: null } as never} />, []);
+  expect(await screen.findByText('PlanoA · anual em 01/01/2099')).toBeTruthy();
 });
 
 it.each([
