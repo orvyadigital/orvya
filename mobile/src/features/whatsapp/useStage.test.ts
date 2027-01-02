@@ -98,6 +98,31 @@ describe('o texto que estava na caixa', () => {
     expect(stage.current.bearsText).toBe(false);
   });
 
+  it('não sai duas vezes: o arquivo tirado e escolhido de novo volta sem legenda', async () => {
+    const stage = await choose('Seguem os documentos.');
+    await act(async () => stage.current.remove('d1'));
+    await act(async () => stage.current.addDocuments([pdf('d1')]));
+    expect(stage.current.captionOf('d2')).toBe('Seguem os documentos.');
+    expect(stage.current.captionOf('d1')).toBe('');
+  });
+
+  it('levado à mão para outro arquivo, não fica também na caixa', async () => {
+    const stage = await choose('Seguem os documentos.');
+    await act(async () => stage.current.write('d2', 'Seguem os documentos.'));
+    await act(async () => stage.current.write('d1', ''));
+    await act(async () => stage.current.remove('d1'));
+    expect(stage.current.captionOf('d2')).toBe('Seguem os documentos.');
+    expect(stage.current.bearsText).toBe(true);
+  });
+
+  it('reescrito para um arquivo, não passa para outro', async () => {
+    const stage = await choose('Seguem os documentos.');
+    await act(async () => stage.current.write('d1', 'A planta da casa.'));
+    await act(async () => stage.current.remove('d1'));
+    expect(stage.current.captionOf('d2')).toBe('');
+    expect(stage.current.bearsText).toBe(false);
+  });
+
   it('já a legenda escrita para um arquivo sai com ele', async () => {
     const stage = await choose('');
     await act(async () => stage.current.write('d1', 'O contrato.'));

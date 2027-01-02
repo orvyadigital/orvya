@@ -151,10 +151,18 @@ export function useStage(conversationId: string) {
     remove: (id: string) => {
       latest.current = latest.current.filter((item) => item.id !== id);
       setItems(latest.current);
-      if (id !== bearer) return;
-      // O texto da caixa não sai com o arquivo tirado: passa para outro que ainda não tenha legenda.
-      const heir = latest.current.find((item) => !captions[item.id]?.trim());
-      if (heir) setCaptions({ ...captions, [heir.id]: captions[id] ?? '' });
+      // Escolhido de novo, o arquivo volta sem a legenda de antes: o texto pode já estar em outro.
+      const { [id]: carried = '', ...rest } = captions;
+      setCaptions(rest);
+      // Legenda apagada, ou levada à mão para outro arquivo: o texto da caixa já teve o destino que a pessoa quis.
+      if (id !== bearer || !carried.trim()) return;
+      // O texto da caixa não sai com o arquivo tirado: passa para outro que ainda não tenha legenda. O que a pessoa
+      // reescreveu para este arquivo não serve para outro, e na caixa continua o texto de antes.
+      const heir =
+        carried === getDraft(conversationId)
+          ? latest.current.find((item) => !rest[item.id]?.trim())
+          : undefined;
+      if (heir) setCaptions({ ...rest, [heir.id]: carried });
       setBearer(heir?.id ?? null);
     },
     close,
