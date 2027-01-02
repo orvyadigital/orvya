@@ -21,7 +21,7 @@ O painel grava o pedido, e o agente do servidor (`scripts/deploy-agent.sh`) faz 
 
 Se falhar antes da etapa 4, nada muda no ar. Depois dela, o agente volta sozinho às imagens da versão anterior. Nos dois casos, marca o pedido como falho. O log aparece no painel.
 
-Se o próprio agente for encerrado no meio (limite de uma hora, falta de memória, máquina reiniciada), o systemd o chama de novo, e ele fecha o pedido: desfaz a troca que não terminou ou conclui a que já estava no ar. Se ele não voltar, o painel dá a troca por falha depois de 90 minutos sem notícia. Para não esperar, `sudo systemctl start orvya-deploy.service` fecha o pedido; o próximo também o fecha, antes de começar.
+Se o próprio agente for encerrado no meio (limite de uma hora, falta de memória, máquina reiniciada), o systemd o chama de novo, e ele fecha o pedido: desfaz a troca que não terminou ou conclui a que já estava no ar. Se ele não voltar, o painel dá a troca por falha depois de 90 minutos sem notícia, e corrige a situação se ele voltar depois e a concluir. Para não esperar, `sudo systemctl start orvya-deploy.service` fecha o pedido; o próximo também o fecha, antes de começar.
 
 O agente é instalado uma vez, na pasta da instalação, com `sudo scripts/install-host-agents.sh`. O mesmo comando instala o agente que troca o nome do host e o DNS por Super Admin › Geral › Servidor. Rode-o de novo, depois da publicação, quando a versão mudar o instalador, um dos agentes (`scripts/deploy-agent.sh`, `scripts/host-agent.sh`) ou as pastas deles: as de situação são só do root, e o painel só escreve na de pedidos.
 

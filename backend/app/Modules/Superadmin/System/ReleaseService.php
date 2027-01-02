@@ -137,16 +137,22 @@ class ReleaseService
         return $this->present($release);
     }
 
-    /** Lê a situação e o log escritos pelo agente para os pedidos em aberto. */
+    /**
+     * Lê a situação e o log escritos pelo agente para o pedido em aberto e para o último que falhou: dado por falha pelo
+     * silêncio, ele ainda pode ser concluído quando o agente volta.
+     */
     public function sync(): void
     {
-        foreach (AppRelease::admin()->whereIn('status', self::ACTIVE)->get() as $release) {
+        $failed = AppRelease::admin()->where('status', 'FAILED')->orderBy('createdAt', 'desc')->limit(1)->get();
+        foreach ($failed->concat(AppRelease::admin()->whereIn('status', self::ACTIVE)->get()) as $release) {
             $statusFile = $this->dir("status/{$release->id}.status");
             if (! is_file($statusFile)) {
                 continue;
             }
+            // Vazia ou cortada, como fica se a máquina cai antes de ela chegar ao disco: segue em andamento até o silêncio.
             $status = strtoupper(trim((string) @file_get_contents($statusFile)));
-            if (! in_array($status, ['RUNNING', 'SUCCESS', 'FAILED'], true)) {
+            $status = in_array($status, ['SUCCESS', 'FAILED'], true) ? $status : 'RUNNING';
+            if ($release->status === 'FAILED' && $status !== 'SUCCESS') {
                 continue;
             }
             $log = @file_get_contents($this->dir("status/{$release->id}.log"));

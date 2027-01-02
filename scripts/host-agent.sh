@@ -5,7 +5,8 @@
 #   op=dns       value=<servidor1> [servidor2 ...]
 # Este script valida de novo (não confia no app), aplica, e devolve status/log em storage/host-bridge/host/status/<id>.{status,log}.
 # Após cada execução grava storage/host-bridge/host/state (nome do host, FQDN e DNS atuais), lido pelo painel.
-# Se ele for encerrado no meio, o systemd o chama de novo, e ele desfaz a mudança que não terminou.
+# Se ele for encerrado no meio, o systemd o chama de novo, e ele desfaz a mudança que não terminou, a não ser que alguém já
+# tenha acertado o servidor à mão.
 #
 # Somente essas duas operações existem; nada do pedido é executado como comando.
 # Variáveis (testes): HOST_AGENT_DRY_RUN=1 (não executa hostname/netplan/resolvectl), HOST_AGENT_ETC (padrão /etc).
@@ -58,7 +59,7 @@ mark() { # mark <recebido|aplicando>
     echo "$1" > "$DONE/$ID.mark" && sync -f "$DONE/$ID.mark" && mv -f "$DONE/$ID.mark" "$DONE/$ID.running"
 }
 finish() { # finish <success|failed>
-    echo "$1" > "$ST/$ID.status"
+    echo "$1" > "$ST/$ID.status" && sync "$ST/$ID.status"
     rm -rf -- "${BK:?}/${ID:?}"
     rm -f -- "${DONE:?}/${ID:?}.running"
 }
@@ -194,6 +195,14 @@ restore_netplan() {
     run netplan apply || true
 }
 
+# O systemd dá 5 minutos ao agente: o que mudou na rede ou no nome do servidor mais tarde que isso foi acertado à mão.
+changed_since() {
+    local limit files=("$ETC/hostname" "$ETC/hosts")
+    limit=$(($(stat -c %Y "$DONE/$ID.running") + 300))
+    [[ ! -d "$BK/$ID/netplan" ]] || files=("$ETC/netplan")
+    [[ -n "$(find "${files[@]}" -newerct "@$limit" 2>/dev/null)" ]]
+}
+
 undo() { # a mudança começou e ninguém conferiu o resultado: volta ao que a cópia local guarda
     local file
     if [[ -d "$BK/$ID/netplan" ]]; then restore_netplan; return; fi
@@ -210,16 +219,18 @@ shopt -s nullglob
 for stale in "$DONE"/*.running; do
     ID="$(basename "$stale" .running)"
     [[ "$ID" =~ ^[0-9]{1,20}$ ]] || { rm -f -- "${stale:?}"; continue; }
-    if [[ "$(cat "$ST/$ID.status" 2>/dev/null)" == running ]]; then
-        {
-            step "O agente foi encerrado no meio deste pedido."
+    result="$(cat "$ST/$ID.status" 2>/dev/null)"
+    if [[ "$result" =~ ^(success|failed)$ ]]; then finish "$result"; continue; fi # só faltava a limpeza
+    {
+        step "O agente foi encerrado no meio deste pedido."
+        if [[ "$(cat "$stale")" == aplicando ]] && changed_since; then
+            step "Falhou; o servidor foi alterado depois deste pedido, e nada foi desfeito."
+        else
             if [[ "$(cat "$stale")" == aplicando ]]; then undo; fi
             step "Falhou; o servidor ficou como antes."
-        } >> "$ST/$ID.log" 2>&1
-        finish failed
-    else
-        finish "$(cat "$ST/$ID.status")" # só faltava a limpeza
-    fi
+        fi
+    } >> "$ST/$ID.log" 2>&1
+    finish failed
 done
 
 for req in "$REQ"/*.req; do

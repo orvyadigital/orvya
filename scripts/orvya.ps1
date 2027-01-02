@@ -37,11 +37,11 @@ function Initialize-Env {
   Write-Host 'Arquivo .env criado com segredos locais.'
 }
 
-# Valor do .env, sem as aspas que o Compose aceita.
+# Valor do .env, sem as aspas e o comentário no fim da linha que o Compose aceita.
 function Get-EnvValue([string]$Name) {
   if (-not (Test-Path -LiteralPath '.env')) { return '' }
   $line = Get-Content -LiteralPath '.env' | Where-Object { $_ -match "^$Name=" } | Select-Object -Last 1
-  return ("$line" -replace "^$Name=", '').Trim().Trim([char[]]"`"'")
+  return ("$line" -replace "^$Name=", '' -replace '\s#.*$', '').Trim().Trim([char[]]"`"'")
 }
 
 # Apagar os volumes leva o banco, os arquivos, a fila e os números de WhatsApp conectados por QR Code: nunca em produção e,

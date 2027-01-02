@@ -54,7 +54,7 @@ class OrvyaShTest extends TestCase
 
     public function test_em_producao_nada_apaga_os_volumes(): void
     {
-        foreach (["APP_ENV=production\n", "APP_ENV=\"production\"\r\n"] as $env) {
+        foreach (["APP_ENV=production\n", "APP_ENV=\"production\"\r\n", "APP_ENV=production # no ar\n"] as $env) {
             foreach (['reset', 'down -v', 'down -t 5 -v', 'down --volumes'] as $args) {
                 $this->assertSame([1, ''], $this->orvya($args, $env, "orvya-php\n"), $args);
             }

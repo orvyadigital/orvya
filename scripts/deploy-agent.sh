@@ -70,14 +70,15 @@ mark() { # mark <recebido|trocando|trocada>
     printf '%s %s %s\n' "$1" "$PREV" "$PREV_SHA" > "$DONE/$id.mark" && sync "$DONE/$id.mark" && mv -f "$DONE/$id.mark" "$DONE/$id.running"
 }
 finish() { # finish <success|failed>
-    echo "$1" > "$ST/$id.status"
+    echo "$1" > "$ST/$id.status" && sync "$ST/$id.status"
     rm -f -- "${DONE:?}/${id:?}.running"
 }
 
 wait_healthy() {
     [[ "$DRY" == "1" ]] && { echo "(simulação) $HEALTH_URL"; return 0; }
     for _ in $(seq 1 90); do
-        if curl -fsS -o /dev/null "$HEALTH_URL"; then echo "OK: $HEALTH_URL"; return 0; fi
+        # Com prazo em cada tentativa: o aplicativo que aceita a conexão e não responde não pode segurar a volta.
+        if curl -fsS --max-time 10 -o /dev/null "$HEALTH_URL"; then echo "OK: $HEALTH_URL"; return 0; fi
         sleep 2
     done
     echo "O aplicativo não respondeu em $HEALTH_URL"
@@ -199,12 +200,17 @@ conclude() { # a versão nova respondeu: registra as notas e tira a anterior do 
 }
 
 # A versão nova já está inteira no ar: o agente parou só no fim, ou alguém terminou a troca à mão. Numa máquina que acabou de
-# ligar, os contêineres ainda estão subindo: por isso a espera.
+# ligar, os contêineres ainda estão subindo, e o que depende de outro pode cair e voltar: por isso as esperas.
 swap_done() {
     local service
     [[ "$DRY" != "1" && "$(env_get APP_VERSION)" == "$version" ]] || return 1
     for service in app nginx horizon scheduler; do
-        [[ "$(docker compose ps --status running --format '{{.Image}}' "$service" 2>/dev/null)" == *":$version" ]] || return 1
+        [[ "$(docker compose ps -a --format '{{.Image}}' "$service" 2>/dev/null)" == *":$version" ]] || return 1
+        for _ in $(seq 1 18); do
+            [[ -z "$(docker compose ps --status running -q "$service" 2>/dev/null)" ]] || continue 2
+            sleep 5
+        done
+        return 1
     done
     wait_healthy
 }
@@ -236,7 +242,8 @@ shopt -s nullglob
 for stale in "$DONE"/*.running; do
     id="$(basename "$stale" .running)"
     SWAPPED=0
-    if [[ ! "$id" =~ ^[a-z0-9]{8,40}$ || "$(cat "$ST/$id.status" 2>/dev/null)" != running ]]; then
+    # Só a situação final dispensa fechar o pedido: numa queda de energia, ela pode voltar vazia.
+    if [[ ! "$id" =~ ^[a-z0-9]{8,40}$ || "$(cat "$ST/$id.status" 2>/dev/null)" =~ ^(success|failed)$ ]]; then
         rm -f -- "${stale:?}"
     elif resume >> "$ST/$id.log" 2>&1; then finish success
     else finish failed; fi

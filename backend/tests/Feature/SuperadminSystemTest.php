@@ -257,6 +257,31 @@ class SuperadminSystemTest extends TestCase
         $this->assertStringContainsString("==> Parando a fila\n\n==> O agente do servidor parou sem terminar esta troca.", $row->log);
     }
 
+    public function test_situacao_vazia_segue_em_andamento_e_a_troca_concluida_depois_deixa_de_ser_falha(): void
+    {
+        $settings = app(SettingsService::class);
+        $previous = $settings->get(SettingsService::APP_VERSION_SETTING_KEY);
+        $c = $this->ops()['client'];
+        try {
+            $id = $c->post('/superadmin/system/releases', ['version' => '1.0.3', 'notes' => 'n'])->json('id');
+            $status = "{$this->bridge}/deploy/status/$id.status";
+            File::ensureDirectoryExists(dirname($status));
+            File::put($status, '');
+            $this->assertSame('RUNNING', $c->get('/superadmin/system/releases/status')->json('active.status'));
+            touch($status, time() - 2 * 3600);
+            $this->assertNull($c->get('/superadmin/system/releases/status')->json('active'));
+            $this->assertSame('FAILED', AppRelease::admin()->findOrFail($id)->status);
+
+            // O agente voltou e fechou o pedido com a versão nova no ar.
+            File::put($status, "success\n");
+            $c->get('/superadmin/system/releases/status');
+            $this->assertSame('SUCCESS', AppRelease::admin()->findOrFail($id)->status);
+            $this->assertSame('1.0.3', $settings->get(SettingsService::APP_VERSION_SETTING_KEY)['version']);
+        } finally {
+            $previous !== null ? $settings->set(SettingsService::APP_VERSION_SETTING_KEY, $previous) : $settings->remove(SettingsService::APP_VERSION_SETTING_KEY);
+        }
+    }
+
     public function test_backup_sem_copia_conferida_pede_atencao(): void
     {
         $c = $this->ops()['client'];

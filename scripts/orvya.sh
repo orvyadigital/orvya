@@ -24,8 +24,8 @@ stop_workers() {
   docker compose stop horizon scheduler >/dev/null 2>&1 || true
 }
 
-# Valor do .env, sem as aspas que o Compose aceita.
-env_get() { sed -n "s/^$1=//p" .env 2>/dev/null | tail -1 | tr -d "\"' \r" || true; }
+# Valor do .env, sem as aspas e o comentário no fim da linha que o Compose aceita.
+env_get() { sed -n "s/^$1=//p" .env 2>/dev/null | tail -1 | sed 's/[[:space:]]#.*//' | tr -d "\"' \r" || true; }
 
 # Apagar os volumes leva o banco, os arquivos, a fila e os números de WhatsApp conectados por QR Code: nunca em produção e,
 # fora dela, só com o nome do projeto digitado.
