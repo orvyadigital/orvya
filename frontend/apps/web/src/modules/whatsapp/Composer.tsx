@@ -15,7 +15,6 @@ import {
   PromptInput,
   PromptInputBody,
   PromptInputButton,
-  PromptInputHeader,
   PromptInputProvider,
   PromptInputSubmit,
   PromptInputTools,
@@ -41,7 +40,7 @@ import { FormatBar, styleOfKey } from './FormatBar';
 import { Glyph, Inserters, type Inserter } from './Inserters';
 import { duration, fileProblem, missingVariables, variableLabel } from './format';
 import { send, type Content } from './outbox';
-import { Quote, quoteOf } from './Quote';
+import { Replying, quoteOf } from './Quote';
 import { breakLine, fromHtml, toggleBlock, toggleStyle, type TextEdit } from './richText';
 import { useMentions } from './useMentions';
 import { useSlashReplies, type OpenReplies } from './useSlashReplies';
@@ -526,22 +525,27 @@ function Box({
     );
 
   const cards = (
-    <AttachedFiles
-      items={[
-        ...(withFile?.attachment
-          ? [
-              {
-                id: withFile.id,
-                name: withFile.attachment.name,
-                size: withFile.attachment.size,
-                type: withFile.attachment.mime,
-              },
-            ]
-          : []),
-        ...items,
-      ]}
-      onRemove={removeItem}
-    />
+    <>
+      {replyTo && (
+        <Replying quoted={quoteOf(replyTo)} contactName={conversation.name} onCancel={onReplyDone} />
+      )}
+      <AttachedFiles
+        items={[
+          ...(withFile?.attachment
+            ? [
+                {
+                  id: withFile.id,
+                  name: withFile.attachment.name,
+                  size: withFile.attachment.size,
+                  type: withFile.attachment.mime,
+                },
+              ]
+            : []),
+          ...items,
+        ]}
+        onRemove={removeItem}
+      />
+    </>
   );
 
   return (
@@ -559,27 +563,6 @@ function Box({
       {quick.list}
       {mentions.list}
       <PromptInput multiple onSubmit={submit} className="captain-composer">
-        {replyTo && (
-          <PromptInputHeader
-            data-composer-area="header"
-            className="flex-col items-stretch gap-1.5 px-1.5 pt-1.5 pb-0"
-          >
-            <div role="group" aria-label="Respondendo" className="wa-replying">
-              <span className="wa-quote">
-                <Quote quoted={quoteOf(replyTo)} contactName={conversation.name} />
-              </span>
-              <IconButton
-                label="Cancelar resposta"
-                variant="ghost"
-                size="icon-xs"
-                className="no-fill wa-mini-button mx-2 self-center"
-                onClick={onReplyDone}
-              >
-                <Icon name="times" />
-              </IconButton>
-            </div>
-          </PromptInputHeader>
-        )}
         <PromptInputBody>
           <div
             data-composer-area="input"

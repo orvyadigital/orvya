@@ -884,29 +884,6 @@ button.wa-quote {
   object-fit: cover;
 }
 
-/* Respondendo: a citação no alto da caixa, com o X dentro dela. */
-.wa-replying {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  overflow: hidden;
-  border-radius: 8px;
-  background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
-}
-.wa-replying > .wa-quote {
-  width: auto;
-  flex: 1;
-  border-radius: 0;
-  background-color: transparent;
-}
-.wa-replying .wa-quote-body {
-  padding: 7px 12px 10px 11px;
-}
-.wa-replying .wa-quote-thumb {
-  width: 83px;
-  min-height: 83px;
-}
-
 /* Documento: o alto da primeira página, quando há, e o cartão. */
 .wa-doc {
   display: block;
@@ -1213,7 +1190,8 @@ a.wa-file:hover {
   object-fit: cover;
 }
 
-/* Anexos à espera do envio (AttachedFiles.tsx), acima da caixa: um cartão por arquivo, com a linha dela. */
+/* Acima da caixa, com a linha dela: um cartão por anexo à espera do envio (AttachedFiles.tsx) e o da mensagem que está sendo
+   respondida (Replying, em Quote.tsx). */
 .wa-files {
   display: grid;
   max-height: min(232px, 34vh);
@@ -1223,7 +1201,7 @@ a.wa-file:hover {
   overflow-y: auto;
   list-style: none;
 }
-.wa-files > li {
+.wa-files > :is(li, div) {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -1233,7 +1211,7 @@ a.wa-file:hover {
   border-radius: 12px;
   background-color: var(--background);
 }
-:root.dark .wa-files > li {
+:root.dark .wa-files > :is(li, div) {
   border-color: var(--border);
 }
 .wa-files-icon {

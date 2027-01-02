@@ -1,4 +1,4 @@
-import { Icon, type IconName } from '@orvya/ui';
+import { Icon, IconButton, type IconName } from '@orvya/ui';
 import type { Message, Quoted } from './api';
 import { MEDIA_LABEL } from './format';
 import { toneStyle } from './tones';
@@ -41,7 +41,7 @@ export function quoteOf(m: Message): Quoted {
 }
 
 /**
- * Mensagem citada, no balão e na caixa, no layout do WhatsApp Web: a faixa ao lado, quem escreveu e o texto; na mídia, o
+ * Mensagem citada, no balão, no layout do WhatsApp Web: a faixa ao lado, quem escreveu e o texto; na mídia, o
  * ícone do tipo com a legenda ou o nome do arquivo e, na foto, a miniatura no canto.
  */
 export function Quote({ quoted: q, contactName }: { quoted: Quoted; contactName: string }) {
@@ -74,5 +74,49 @@ function Thumb({ id }: { id: string }) {
     <span ref={ref} aria-hidden className="wa-quote-thumb">
       {file.url && <img src={file.url} alt="" />}
     </span>
+  );
+}
+
+/** A mensagem que está sendo respondida, acima da caixa, no mesmo cartão dos anexos (AttachedFiles; 02/01/2027, pedido do dono). */
+export function Replying({
+  quoted: q,
+  contactName,
+  onCancel,
+}: {
+  quoted: Quoted;
+  contactName: string;
+  onCancel: () => void;
+}) {
+  const picture = (q.type === 'image' || q.type === 'sticker') && !!q.mediaReady;
+  const file = useMedia(mediaPath(q.id), picture);
+  return (
+    <div role="group" aria-label="Respondendo" className="wa-files">
+      <div>
+        <span aria-hidden className="wa-files-icon">
+          {file.url ? (
+            <img src={file.url} alt="" draggable={false} />
+          ) : (
+            <Icon name={(q.type && TYPE_ICON[q.type]) || 'undo'} />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm leading-[18px] font-semibold">
+            {q.direction === 'OUT' ? 'Escritório' : (q.author ?? contactName)}
+          </span>
+          <span className="block truncate text-[13px] leading-[18px] text-muted-foreground">
+            {summaryOf(q)}
+          </span>
+        </span>
+        <IconButton
+          label="Cancelar resposta"
+          variant="ghost"
+          size="icon-xs"
+          className="no-fill wa-mini-button"
+          onClick={onCancel}
+        >
+          <Icon name="times" />
+        </IconButton>
+      </div>
+    </div>
   );
 }
