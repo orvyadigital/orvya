@@ -51,16 +51,20 @@ class MatterRemoval
         if (! Permissions::canDeleteRecord(Ctx::member(), $m)) {
             throw Errors::forbidden();
         }
-        self::requireNoFinancial($id);
 
         $now = Carbon::now();
         $notifyIds = [];
-        // O que sai de processo restrito continua restrito a quem via o processo, que fica na tabela por soft delete; o que
-        // sai de processo em segredo de justiça, mesmo público no escritório, continua fora do Orvya IA.
-        $restricted = $m->visibility === 'PUBLIC' && ! $m->judicialSecrecy ? [] : ['restrictedMatterId' => $id];
         $unlinked = [];
-        $deletedActivities = Db::tx(function () use ($id, $now, $restricted, &$notifyIds, &$unlinked) {
+        $deletedActivities = Db::tx(function () use ($id, $now, &$notifyIds, &$unlinked) {
             $this->limits->deactivateMonitoring($id);
+            // Confere de novo com o processo travado: uma segunda exclusão ao mesmo tempo trocaria a data e a lista de
+            // vínculos pelas quais a restauração traz tudo de volta.
+            $current = Matter::query()->where('id', $id)->whereNull('deletedAt')->lockForUpdate()->first(['id', 'visibility', 'judicialSecrecy'])
+                ?? throw Errors::notFound('Processo não encontrado.');
+            self::requireNoFinancial($id);
+            // O que sai de processo restrito continua restrito a quem via o processo, que fica na tabela por soft delete; o que
+            // sai de processo em segredo de justiça, mesmo público no escritório, continua fora do Orvya IA.
+            $restricted = $current->visibility === 'PUBLIC' && ! $current->judicialSecrecy ? [] : ['restrictedMatterId' => $id];
             $activities = Activity::query()->where('matterId', $id)->whereNull('deletedAt')->with(['participants:activityId,userId', 'responsibleTeam:id', 'responsibleTeam.members:teamId,userId'])->get();
             foreach ($activities as $activity) {
                 if (Js::truthy($activity->responsibleId)) {

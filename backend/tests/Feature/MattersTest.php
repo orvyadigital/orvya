@@ -35,6 +35,7 @@ use App\Models\StakeholderRole;
 use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\Tenant;
+use App\Modules\Matters\MatterAccess;
 use App\Modules\Matters\MatterWrites;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -580,6 +581,26 @@ class MattersTest extends TestCase
         $out = $jobs->runNow('matters.bulk', $jobs->find($jobId)['data']);
         $jobs->forget($jobId);
         $this->assertSame([Errors::GENERIC_ERROR_MESSAGE], array_column($out['errors'], 'message'));
+    }
+
+    public function test_segunda_exclusao_ao_mesmo_tempo_nao_troca_a_data_da_primeira(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $m = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => 'Excluído duas vezes', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        // A primeira exclusão termina entre a leitura e a gravação da segunda.
+        $this->app->instance(MatterAccess::class, new class extends MatterAccess
+        {
+            public function getVisible(string $id): Matter
+            {
+                $m = parent::getVisible($id);
+                Matter::admin()->where('id', $id)->update(['deletedAt' => Carbon::parse('2026-12-01T12:00:00Z')]);
+
+                return $m;
+            }
+        });
+        $t['client']->del("/matters/{$m->id}")->assertStatus(404);
+        $this->assertSame('2026-12-01T12:00:00Z', $m->fresh()->deletedAt->utc()->toIso8601ZuluString());
+        $this->assertSame(0, AuditLog::admin()->where('entityId', $m->id)->where('action', 'matter.delete')->count());
     }
 
     public function test_job_revalida_vinculo_e_ids_no_consumo(): void
