@@ -33,15 +33,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('encaminha para quem está na janela de 24 horas e abre a conversa quando é uma só', async () => {
-  vi.spyOn(api, 'get').mockResolvedValue({
-    items: [conversation('c1', 'Ana', true), conversation('c2', 'Bia', false)],
-    nextCursor: null,
-  } as never);
-  const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 'm2', status: 'SENT' } as never);
+function show(onSent = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
-  const onSent = vi.fn();
   render(
     <QueryClientProvider client={client}>
       <FeedbackProvider>
@@ -49,6 +43,16 @@ it('encaminha para quem está na janela de 24 horas e abre a conversa quando é 
       </FeedbackProvider>
     </QueryClientProvider>,
   );
+}
+
+it('encaminha para quem está na janela de 24 horas e abre a conversa quando é uma só', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    items: [conversation('c1', 'Ana', true), conversation('c2', 'Bia', false)],
+    nextCursor: null,
+  } as never);
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 'm2', status: 'SENT' } as never);
+  const onSent = vi.fn();
+  show(onSent);
   const ana = await screen.findByRole('checkbox', { name: 'Ana' });
   expect((screen.getByRole('checkbox', { name: 'Bia' }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.queryByRole('button', { name: 'Encaminhar' })).toBeNull();
@@ -61,4 +65,23 @@ it('encaminha para quem está na janela de 24 horas e abre a conversa quando é 
     ),
   );
   expect(onSent).toHaveBeenCalledWith('c1');
+});
+
+it('a página seguinte que falha avisa, sem tirar da tela as conversas nem a escolha', async () => {
+  let down = true;
+  vi.spyOn(api, 'get').mockImplementation((async (_path: string, query: { cursor?: string }) => {
+    if (!query.cursor) return { items: [conversation('c1', 'Ana', true)], nextCursor: 'p2' };
+    if (down) throw new TypeError('Failed to fetch');
+    return { items: [conversation('c2', 'Bia', true)], nextCursor: null };
+  }) as never);
+  show();
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Ana' }));
+  const more = () => fireEvent.click(screen.getByRole('button', { name: 'Carregar mais' }));
+  more();
+  expect(await screen.findByText('Não foi possível carregar mais.')).toBeTruthy();
+  expect(screen.getByRole('checkbox', { name: 'Ana' }).getAttribute('aria-checked')).toBe('true');
+  down = false;
+  more();
+  expect(await screen.findByRole('checkbox', { name: 'Bia' })).toBeTruthy();
+  expect(screen.queryByText('Não foi possível carregar mais.')).toBeNull();
 });

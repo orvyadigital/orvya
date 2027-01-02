@@ -208,13 +208,14 @@ it('se a lista de quem atende a conversa não vem, dá para atribuir a quem aten
   }
 });
 
-it('uma atualização que falha não derruba a conversa aberta; a que some, sim', async () => {
+it('uma atualização que falha não derruba a lista nem a conversa aberta; a que some, sim', async () => {
   open('c1');
   await screen.findByRole('button', { name: 'Maria da Silva' });
   const get = vi.spyOn(api, 'get').mockRejectedValue(new TypeError('Failed to fetch'));
   await act(() => clients[0].refetchQueries());
   expect(get).toHaveBeenCalledWith('/whatsapp/summary', undefined, expect.anything());
   expect(screen.getByRole('region', { name: 'Conversa com Maria da Silva' })).toBeTruthy();
+  expect(await row(/Ana/)).toBeTruthy();
 
   get.mockImplementation((async (path: string) => {
     if (path === '/whatsapp/summary') return summary;

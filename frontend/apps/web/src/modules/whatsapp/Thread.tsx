@@ -98,9 +98,10 @@ export function Thread({
   const query = useMessagesOf(id);
   const messages = useMemo(() => flatten(query.data), [query.data]);
   const events = useEvents(id).data;
+  const complete = !!query.data && !query.hasNextPage;
   const items = useMemo(
-    () => mergeTimeline(messages, events ?? [], { complete: query.isSuccess && !query.hasNextPage, records }),
-    [messages, events, query.isSuccess, query.hasNextPage, records],
+    () => mergeTimeline(messages, events ?? [], { complete, records }),
+    [messages, events, complete, records],
   );
   const commands = useInboxCommands();
   const outbox = useOutbox(id);

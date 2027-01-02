@@ -18,7 +18,7 @@ export function MessagesTab({ contactId, matterId }: { contactId?: string; matte
   return (
     <>
       <WhatsAppConversations items={chats.items} />
-      {list.isError ? (
+      {list.isError && !list.data ? (
         <ErrorCard error={list.error} onRetry={() => list.refetch()} />
       ) : list.isLoading || rows.length > 0 ? (
         <Table<ContactMessage>

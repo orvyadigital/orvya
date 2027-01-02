@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  Button,
   Checkbox,
   EmptyState,
   Icon,
@@ -16,6 +15,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { uniqueById, useConversations, type Conversation, type Message, type Summary } from './api';
 import { ContactAvatar } from './ContactAvatar';
 import { canForward, windowOpen } from './format';
+import { MoreButton } from './MoreButton';
 import { canSend } from './NewConversationPanel';
 import { copyOf, send } from './outbox';
 
@@ -99,7 +99,7 @@ export function ForwardModal({
         />
       </div>
       <div className="h-[min(26rem,50dvh)] overflow-y-auto px-2 pb-2 sm:px-4">
-        {list.isError ? (
+        {list.isError && !list.data ? (
           <ErrorCard error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
           <Skeleton count={6} height={44} />
@@ -137,18 +137,7 @@ export function ForwardModal({
             })}
           </ul>
         )}
-        {list.hasNextPage && (
-          <div className="flex justify-center pt-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              loading={list.isFetchingNextPage}
-              onClick={() => void list.fetchNextPage()}
-            >
-              Carregar mais
-            </Button>
-          </div>
-        )}
+        <MoreButton list={list} />
       </div>
     </Modal>
   );

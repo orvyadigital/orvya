@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -140,6 +140,17 @@ it('Configurações lista as respostas rápidas, sem os modelos do antigo "Envia
   mount(<QuickRepliesTab />);
   expect(await screen.findByText('Prazo')).toBeTruthy();
   expect(screen.queryByText('Boas-vindas')).toBeNull();
+});
+
+it('uma atualização que falha deixa as respostas rápidas na tela', async () => {
+  mockGet({
+    '/message-templates': [{ id: 'q1', kind: 'QUICK', name: 'Prazo', subject: null, body: 'O prazo corre.' }],
+  });
+  mount(<QuickRepliesTab />);
+  await screen.findByText('Prazo');
+  vi.spyOn(api, 'get').mockRejectedValue(new TypeError('Failed to fetch'));
+  await act(() => clients[0]!.refetchQueries());
+  expect(screen.getByText('Prazo')).toBeTruthy();
 });
 
 it('a resposta rápida começada pergunta antes de fechar; em branco ou salva, fecha direto', async () => {

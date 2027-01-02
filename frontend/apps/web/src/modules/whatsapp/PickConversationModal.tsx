@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, Modal, SearchBox, Select, Skeleton, Spinner, useToast } from '@orvya/ui';
+import { Modal, SearchBox, Select, Skeleton, Spinner, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import type { ContactsPage } from '@/modules/contacts/types';
 import { startConversation, uniqueById, useConversations, type Conversation, type Summary } from './api';
 import { ContactAvatar } from './ContactAvatar';
+import { MoreButton } from './MoreButton';
 import { canSend, complete, entriesOf, Face, useNumberChoice } from './NewConversationPanel';
 
 /**
@@ -57,7 +58,7 @@ export function PickConversationModal({
   });
   const waiting = start.isPending || busy;
   const loading = list.isLoading || (!!q && contacts.isLoading);
-  const failed = list.isError ? list : contacts.isError ? contacts : null;
+  const failed = [list, contacts].find((x) => x.isError && !x.data);
   return (
     <Modal open size="narrow" className="wa-dialog" unpadded onClose={onClose} title={title}>
       <div className="flex flex-col gap-3 px-4 pb-2 sm:px-6">
@@ -105,18 +106,7 @@ export function PickConversationModal({
                     </li>
                   ))}
                 </ul>
-                {list.hasNextPage && (
-                  <div className="flex justify-center py-2">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      loading={list.isFetchingNextPage}
-                      onClick={() => void list.fetchNextPage()}
-                    >
-                      Carregar mais
-                    </Button>
-                  </div>
-                )}
+                <MoreButton list={list} />
               </section>
             )}
             {people.length > 0 && (

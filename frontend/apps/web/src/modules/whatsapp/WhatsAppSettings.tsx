@@ -80,7 +80,9 @@ export function WhatsAppSettings() {
   const overview = useConnections();
   const [reconnecting, setReconnecting] = useState<Connection | null>(null);
   const [editing, setEditing] = useState<{ connection: Connection; fresh: boolean } | null>(null);
-  if (overview.isError) return <ErrorCard error={overview.error} onRetry={() => overview.refetch()} />;
+  // Falha passageira com os números já na tela: eles ficam, com a janela que a pessoa tiver aberto.
+  if (overview.isError && !overview.data)
+    return <ErrorCard error={overview.error} onRetry={() => overview.refetch()} />;
   if (!overview.data) return <Skeleton count={4} height={64} />;
   const { limit, used, signup, qr, items } = overview.data;
   const connected = (connection: Connection) => {

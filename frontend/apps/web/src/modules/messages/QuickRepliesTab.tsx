@@ -53,7 +53,7 @@ export default function QuickRepliesTab() {
           Nova resposta rápida
         </Button>
       </SettingsActions>
-      {templates.isError ? (
+      {templates.isError && !templates.data ? (
         <ErrorCard error={templates.error} onRetry={() => templates.refetch()} />
       ) : (
         <Table<MessageTemplate>

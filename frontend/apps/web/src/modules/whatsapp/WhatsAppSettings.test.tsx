@@ -1,10 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
-import type { Connection } from './api';
+import { keys, type Connection } from './api';
 import { WhatsAppSettings } from './WhatsAppSettings';
 
 // A janela da Meta não abre no teste.
@@ -95,6 +95,16 @@ it('o card resume o número em uma linha, e as ações são só ícones com nome
     expect(screen.getByRole('button', { name }).textContent).toBe('');
   fireEvent.click(screen.getByRole('button', { name: 'Configurar Recepção' }));
   expect(await screen.findByRole('dialog')).toBeTruthy();
+});
+
+it('uma atualização que falha não fecha a janela aberta do número', async () => {
+  open([number('n1', 'Recepção', 'ACTIVE')]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Configurar Recepção' }));
+  const dialog = await screen.findByRole('dialog');
+  vi.spyOn(api, 'get').mockRejectedValue(new TypeError('Failed to fetch'));
+  await act(() => client.refetchQueries());
+  expect(client.getQueryState(keys.connections)?.status).toBe('error');
+  expect(screen.getByRole('dialog')).toBe(dialog);
 });
 
 it('os modelos e o desconectar ficam no card, e desconectar pede confirmação', async () => {

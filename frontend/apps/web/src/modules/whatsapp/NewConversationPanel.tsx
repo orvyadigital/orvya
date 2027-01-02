@@ -1,13 +1,14 @@
 import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Icon, IconButton, SearchBox, Select, Skeleton, Spinner, useToast } from '@orvya/ui';
+import { Icon, IconButton, SearchBox, Select, Skeleton, Spinner, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import type { ContactListItem, ContactsPage } from '@/modules/contacts/types';
 import { putConversation, startConversation, uniqueById, type ConnectionLite } from './api';
 import { ContactAvatar } from './ContactAvatar';
 import { fold } from './format';
+import { MoreButton } from './MoreButton';
 import { NewGroupPanel } from './NewGroupPanel';
 
 /** Número que está enviando: conectado, dentro do limite do plano e pronto. */
@@ -203,8 +204,9 @@ export function People({
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+  /** Perto do fim, a próxima página vem sozinha. Depois de uma falha, só pelo botão. */
   const more = () => {
-    if (list.hasNextPage && !list.isFetching) void list.fetchNextPage();
+    if (list.hasNextPage && !list.isFetching && !list.isError) void list.fetchNextPage();
   };
   // Um contato cadastrado entre uma página e outra empurra os demais: o repetido sai.
   const entries = uniqueById(list.data?.pages.flatMap((p) => p.items) ?? []).flatMap(entriesOf);
@@ -265,7 +267,7 @@ export function People({
             onClick={() => onPick({ phone: typed, contact: null })}
           />
         )}
-        {list.isError ? (
+        {list.isError && !list.data ? (
           <ErrorCard error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
           <div className="px-2 pt-2">
@@ -307,13 +309,7 @@ export function People({
             </section>
           ))
         )}
-        {list.hasNextPage && (
-          <div className="flex justify-center py-2">
-            <Button size="sm" variant="ghost" loading={list.isFetchingNextPage} onClick={more}>
-              Carregar mais
-            </Button>
-          </div>
-        )}
+        <MoreButton list={list} />
       </div>
     </>
   );

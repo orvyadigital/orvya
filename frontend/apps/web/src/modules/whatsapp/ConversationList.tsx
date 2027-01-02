@@ -27,6 +27,7 @@ import { ConversationTable } from './ConversationTable';
 import { listTime } from './format';
 import { countOf, emptyTitle, filtersOf, SORTS, STATUS, titleOf, type ListState } from './inbox';
 import { useInboxCommands } from './InboxCommands';
+import { MoreButton } from './MoreButton';
 import { usePushToggle } from './NotificationsPanel';
 import { Preview } from './Preview';
 import { snoozeTime } from './snooze';
@@ -79,7 +80,9 @@ export function ConversationList({
   const count = state.status === 'OPEN' ? countOf(state, summary) : undefined;
   const closed = state.status === 'CLOSED';
 
-  const body = list.isError ? (
+  // Falha passageira com a lista já na tela: ela fica.
+  const failed = list.isError && !list.data;
+  const body = failed ? (
     <ErrorCard error={list.error} onRetry={() => list.refetch()} />
   ) : list.isLoading ? (
     <div className="px-2">
@@ -223,18 +226,7 @@ export function ConversationList({
       <div className={cn('min-h-0 flex-1 overflow-auto', !state.table && 'px-2 pt-1 pb-2')}>
         {!state.table && <PushInvite />}
         {body}
-        {list.hasNextPage && (
-          <div className="flex justify-center py-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              loading={list.isFetchingNextPage}
-              onClick={() => void list.fetchNextPage()}
-            >
-              Carregar mais
-            </Button>
-          </div>
-        )}
+        <MoreButton list={list} />
       </div>
       <div role="group" aria-label="Forma de ver" className="wa-layouts max-lg:hidden">
         <IconButton
