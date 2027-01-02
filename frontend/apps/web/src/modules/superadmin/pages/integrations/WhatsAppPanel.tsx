@@ -15,7 +15,8 @@ import {
 } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { useSaPerms, type AdminPage } from '../../ui';
+import { loadTenants } from '../../components/lookups';
+import { useSaPerms } from '../../ui';
 import {
   code,
   useIntegrationMutation,
@@ -213,9 +214,6 @@ function QrReleaseModal({ qr, onClose }: { qr: QrView; onClose: () => void }) {
   );
 }
 
-const loadOffices = async (q: string): Promise<AcOption[]> =>
-  (await api.get<AdminPage<Office>>('/superadmin/tenants', { q, pageSize: 20 })).data.map(officeOption);
-
 /** Quem pode usar: ninguém, os escritórios escolhidos na busca ou todos. */
 function ReleaseFields({
   release,
@@ -248,8 +246,9 @@ function ReleaseFields({
             aria-label={officesLabel}
             values={tenants}
             onChange={onTenants}
-            load={loadOffices}
-            placeholder="Digite para procurar"
+            load={loadTenants}
+            minChars={2}
+            placeholder="Digite ao menos 2 letras"
           />
         </Field>
       )}

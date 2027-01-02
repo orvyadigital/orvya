@@ -52,7 +52,8 @@ it('libera o WhatsApp para um escritório escolhido na busca', async () => {
     target: { value: 'Teste' },
   });
   fireEvent.click(await screen.findByRole('option', { name: /Escritório/ }));
-  expect(get).toHaveBeenCalledWith('/superadmin/tenants', expect.objectContaining({ q: 'Teste' }));
+  // A busca comum aos seletores do painel, que não pede a área Clientes.
+  expect(get).toHaveBeenCalledWith('/superadmin/options/tenants', { q: 'Teste' });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith(

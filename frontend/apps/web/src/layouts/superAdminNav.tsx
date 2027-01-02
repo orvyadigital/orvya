@@ -226,7 +226,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
       ['functions', 'Funções', 'bolt'],
       ['coupons', 'Cupons', 'tag'],
       ['addons', 'Adicionais', 'list-plus'],
-      ['partners', 'Convênios', 'id-card'],
+      ['partners', 'Convênios', 'id-card', ['CLIENTS']],
     ]),
   },
   {

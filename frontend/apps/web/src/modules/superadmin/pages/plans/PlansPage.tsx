@@ -21,7 +21,9 @@ type Tab = (typeof TABS)[number];
 /** Planos, as funções de cada plano, cupons, adicionais e convênios: a oferta comercial do Orvya num só lugar. */
 export default function PlansPage() {
   const perms = useSaPerms();
-  const [tab, setTab] = useUrlTab<Tab>(TABS, 'plans', ['q', 'active', 'public', 'new', 'edit']);
+  // Os convênios são da área Clientes, como na API; o resto da página, da Cobrança.
+  const allowed = perms.canClients ? TABS : TABS.filter((key) => key !== 'partners');
+  const [tab, setTab] = useUrlTab<Tab>(allowed, 'plans', ['q', 'active', 'public', 'new', 'edit']);
   const [params, setParams] = useSearchParams();
   const [, addPartner] = useNewParam('partner');
   const [, addCoupon] = useNewParam('coupon');
@@ -101,7 +103,9 @@ export default function PlansPage() {
           { key: 'functions', label: 'Funções', icon: <Icon name="check-square" /> },
           { key: 'coupons', label: 'Cupons', icon: <Icon name="tag" />, count: coupons.data?.total },
           { key: 'addons', label: 'Adicionais', icon: <Icon name="box" /> },
-          { key: 'partners', label: 'Convênios', icon: <Icon name="address-book" /> },
+          ...(perms.canClients
+            ? [{ key: 'partners' as const, label: 'Convênios', icon: <Icon name="address-book" /> }]
+            : []),
         ]}
       />
       {tab === 'plans' && (

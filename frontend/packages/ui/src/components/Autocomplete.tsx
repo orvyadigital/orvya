@@ -295,6 +295,7 @@ export function MultiAutocomplete({
   load,
   placeholder,
   invalid,
+  minChars,
   'aria-label': ariaLabel,
 }: {
   values: AcOption[];
@@ -302,6 +303,7 @@ export function MultiAutocomplete({
   load: (q: string) => Promise<AcOption[]>;
   placeholder?: string;
   invalid?: boolean;
+  minChars?: number;
   'aria-label'?: string;
 }) {
   const aria = useFieldControl({ 'aria-label': ariaLabel });
@@ -311,6 +313,7 @@ export function MultiAutocomplete({
         value={null}
         aria-label={ariaLabel ?? (aria['aria-labelledby'] ? undefined : placeholder)}
         invalid={invalid}
+        minChars={minChars}
         placeholder={placeholder}
         load={async (q) => (await load(q)).filter((o) => !values.some((v) => v.id === o.id))}
         onChange={(o) => o && onChange([...values, o])}

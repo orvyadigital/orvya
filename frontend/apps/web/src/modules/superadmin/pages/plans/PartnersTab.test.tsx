@@ -6,6 +6,7 @@ import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
 import fixtures from '@/test/fixtures/superadmin.json';
 import { PartnersTab } from './PartnersTab';
+import PlansPage from './PlansPage';
 
 const me = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock('@/lib/auth', () => ({ useMe: () => me.current }));
@@ -60,4 +61,28 @@ it('o convênio começado pergunta antes de fechar, e salvo fecha direto', async
     expect.objectContaining({ conditions: '20% no primeiro ano' }),
   );
   expect(screen.getByLabelText('Endereço').textContent).not.toContain('new=partner');
+});
+
+it('sem a área Clientes, os convênios não aparecem nem abrem pelo endereço', async () => {
+  me.current = {
+    ...fixtures.me,
+    user: { ...fixtures.me.user, platformAreas: ['BILLING'], isPrimarySuperAdmin: false },
+  };
+  vi.mocked(api.get).mockImplementation(
+    async (path) => (path === '/superadmin/plans' ? [] : { data: [], total: 0 }) as never,
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/superadmin/plans?tab=partners']}>
+        <FeedbackProvider>
+          <PlansPage />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect((await screen.findByRole('tab', { name: 'Planos' })).getAttribute('aria-selected')).toBe('true');
+  expect(screen.queryByRole('tab', { name: 'Convênios' })).toBeNull();
+  expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).not.toContain('/superadmin/partners');
 });

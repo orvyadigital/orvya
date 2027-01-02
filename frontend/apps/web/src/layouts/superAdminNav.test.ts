@@ -264,6 +264,15 @@ describe('submenus', () => {
     expect(tabs('orvya', ['CLIENTS'])).toBeUndefined();
   });
 
+  it('em Planos, os convênios ficam com quem também tem a área Clientes', () => {
+    const tabs = (areas: PlatformArea[]) =>
+      open('orvya', user(areas))
+        .find((entry) => entry.label === 'Planos')
+        ?.children?.map((child) => child.label);
+    expect(tabs(['BILLING'])).toEqual(['Lista de planos', 'Funções', 'Cupons', 'Adicionais']);
+    expect(tabs(['BILLING', 'CLIENTS'])).toContain('Convênios');
+  });
+
   it('quem não abre a primeira página do destino entra pela que pode, e o destino continua marcado', () => {
     const [people] = open('odsign', user(['CLIENTS']), { modules: ['users'] });
     expect(people.to).toBe('/superadmin/odsign/accounts/users');
