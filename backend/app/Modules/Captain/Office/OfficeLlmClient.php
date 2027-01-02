@@ -231,8 +231,9 @@ class OfficeLlmClient implements OfficeLlm
     /**
      * @param  callable(): mixed  $fn
      * @param  (callable(): bool)|null  $canRetry  conferido na falha: false quando a volta já mostrou texto à pessoa
+     * @param  (callable(): mixed)|null  $before  chamado antes da nova tentativa
      */
-    private static function retrying(callable $fn, ?callable $canRetry = null): mixed
+    private static function retrying(callable $fn, ?callable $canRetry = null, ?callable $before = null): mixed
     {
         try {
             return $fn();
@@ -241,6 +242,9 @@ class OfficeLlmClient implements OfficeLlm
                 throw $e;
             }
             usleep(800_000);
+            if ($before !== null) {
+                $before();
+            }
 
             return $fn();
         }
@@ -375,7 +379,7 @@ class OfficeLlmClient implements OfficeLlm
                     return $this->stream($client, $args, $onEvent, $emitted, $stopped, $shown);
                 }, static function () use (&$emitted) {
                     return ! $emitted;
-                });
+                }, static fn () => $onEvent('retry', []));
             }
             $usage = self::add($usage, $res['usage'] ?? []);
             $content = is_array($res['content'] ?? null) ? $res['content'] : [];

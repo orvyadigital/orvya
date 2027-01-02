@@ -309,6 +309,18 @@ class ChatgptTest extends TestCase
         }
     }
 
+    public function test_pedido_interrompido_e_refeito_avisa_que_a_tentativa_anterior_nao_vale(): void
+    {
+        $added = ['type' => 'response.output_item.added', 'output_index' => 0, 'item' => ['type' => 'function_call', 'call_id' => 'call_1', 'name' => 'ver_agenda']];
+        $this->answers = [[200, [$added]], [200, [$added, ...self::toolCall('ver_agenda', '{}')]], [200, self::text('Pronto.')]];
+        $events = [];
+        app(ChatgptLlm::class)->run(static fn (?string $failed = null) => 'acesso', 'gpt-a', 'Instruções', [['role' => 'user', 'content' => 'Oi']],
+            [['name' => 'ver_agenda', 'description' => 'Agenda', 'schema' => []]], static fn () => ['ok' => 1], 4000, static function (string $type) use (&$events) {
+                $events[] = $type;
+            });
+        $this->assertSame(['tool', 'retry', 'tool', 'text'], $events);
+    }
+
     public function test_resposta_cortada_nao_executa_a_ferramenta_pela_metade(): void
     {
         $cut = ['type' => 'response.incomplete', 'response' => ['usage' => []]];

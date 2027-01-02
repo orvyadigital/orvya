@@ -20,7 +20,8 @@ interface OfficeLlm
      * @param  (callable(string, array<string, mixed>): (bool|null))|null  $onEvent  resposta em tempo real: `text` ({text}) a cada
      *                                                                               trecho e `tool` ({name}) quando o modelo começa a pedir uma ferramenta; `tool_input`
      *                                                                               ({id, name, json}) enquanto escreve um pedido longo e `found` ({name, input, result}) com o que uma
-     *                                                                               pesquisa ou leitura na web trouxe; devolver false interrompe
+     *                                                                               pesquisa ou leitura na web trouxe; `retry` ({}) antes de refazer a volta que falhou: o
+     *                                                                               que ela anunciou e não terminou não vale mais; devolver false interrompe
      * @return array{text: string, tools: list<string>, inputTokens: int, outputTokens: int, cacheReadTokens?: int, cacheWriteTokens?: int, cacheWrite1hTokens?: int, stopped?: bool, cut?: bool, paused?: bool, transcript?: list<array<string, mixed>>, results?: list<array<string, mixed>>, pending?: list<array<string, mixed>>}
      *
      * Com `$onEvent`, o texto devolvido junta o de todas as voltas do ciclo de ferramentas (o que a pessoa viu chegar);

@@ -893,6 +893,38 @@ class CaptainOfficeTest extends TestCase
         }
     }
 
+    public function test_pedido_interrompido_e_refeito_avisa_que_a_tentativa_anterior_nao_vale(): void
+    {
+        $sse = static fn (array $events) => implode('', array_map(static fn (array $e) => 'event: '.$e['type']."\ndata: ".json_encode($e)."\n\n", $events));
+        $start = ['type' => 'message_start', 'message' => ['id' => 'msg_1', 'type' => 'message', 'role' => 'assistant', 'model' => 'claude-opus-5-5', 'content' => [], 'stop_reason' => null, 'stop_sequence' => null, 'usage' => ['input_tokens' => 10, 'output_tokens' => 1]]];
+        $call = static fn (string $id) => ['type' => 'content_block_start', 'index' => 0, 'content_block' => ['type' => 'tool_use', 'id' => $id, 'name' => 'buscar', 'input' => (object) []]];
+        $end = static fn (string $reason) => [['type' => 'content_block_stop', 'index' => 0], ['type' => 'message_delta', 'delta' => ['stop_reason' => $reason, 'stop_sequence' => null], 'usage' => ['output_tokens' => 5]], ['type' => 'message_stop']];
+        $transport = new class([
+            $sse([$start, $call('tu_1'), ['type' => 'error', 'error' => ['type' => 'overloaded_error', 'message' => 'x']]]),
+            $sse([$start, $call('tu_2'), ['type' => 'content_block_delta', 'index' => 0, 'delta' => ['type' => 'input_json_delta', 'partial_json' => '{"termo":"Silva"}']], ...$end('tool_use')]),
+            $sse([$start, ['type' => 'content_block_start', 'index' => 0, 'content_block' => ['type' => 'text', 'text' => '']], ['type' => 'content_block_delta', 'index' => 0, 'delta' => ['type' => 'text_delta', 'text' => 'Achei.']], ...$end('end_turn')]),
+        ]) implements ClientInterface
+        {
+            /** @param list<string> $bodies */
+            public function __construct(private array $bodies) {}
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return new PsrResponse(200, ['Content-Type' => 'text/event-stream'], array_shift($this->bodies) ?? '');
+            }
+        };
+        $events = [];
+        (new OfficeLlmClient(['transporter' => $transport, 'streamingTransporter' => $transport, 'maxRetries' => 0]))
+            ->run('sk-ant-x', 'claude-opus-5-5', 's', [['role' => 'user', 'content' => 'Busque Silva']],
+                [['name' => 'buscar', 'description' => 'd', 'schema' => ['type' => 'object', 'properties' => (object) []]]], static fn () => ['ok' => 1], 4000,
+                static function (string $type) use (&$events) {
+                    $events[] = $type;
+
+                    return null;
+                });
+        $this->assertSame(['tool', 'retry', 'tool', 'text'], $events);
+    }
+
     public function test_resposta_no_teto_de_saida_volta_marcada_e_o_pedido_pela_metade_nao_roda(): void
     {
         $transport = new class implements ClientInterface

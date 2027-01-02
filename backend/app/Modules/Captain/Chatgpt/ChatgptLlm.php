@@ -69,6 +69,9 @@ class ChatgptLlm
                     } else {
                         usleep(800_000);
                     }
+                    if ($onEvent !== null) {
+                        $onEvent('retry', []);
+                    }
                     $res = $this->turn($bearer, $request, $onEvent, $shown, $emitted, $stopped);
                 }
                 foreach ($usage as $k => $n) {
