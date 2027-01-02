@@ -3,12 +3,13 @@
 namespace App\Modules\Activities;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Models\Activity;
 use App\Models\TaskList;
 use App\Models\Team;
 use App\Models\TeamMember;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\DB as Database;
 
 /**
  * Listas de tarefas do usuário (lógica de task-lists.controller.ts) e as filas das equipes de que ele faz parte (ou que
@@ -16,17 +17,34 @@ use Illuminate\Support\Facades\DB;
  */
 class TaskListsService
 {
-    private function ensureDefault(string $userId): void
+    /**
+     * Lista padrão da pessoa, criada quando falta: tarefa sem lista recusa qualquer alteração rápida. A trava evita duas em
+     * aberturas ao mesmo tempo; a repetida que já existir vira lista comum, que pode ser excluída.
+     */
+    public static function defaultOf(string $userId): string
     {
-        if (! TaskList::query()->where('ownerId', $userId)->where('isDefault', true)->exists()) {
-            TaskList::query()->create(['ownerId' => $userId, 'name' => 'Lista de tarefas', 'isDefault' => true, 'sortOrder' => 0]);
+        $defaults = static fn () => TaskList::query()->where('ownerId', $userId)->where('isDefault', true)->orderBy('id')->pluck('id')->all();
+        $ids = $defaults();
+        if (count($ids) === 1) {
+            return $ids[0];
         }
+
+        return Db::tx(static function () use ($userId, $defaults) {
+            Db::app()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [Ctx::tenantId().":default-task-list:$userId"]);
+            $ids = $defaults();
+            if ($ids === []) {
+                return TaskList::query()->create(['ownerId' => $userId, 'name' => 'Lista de tarefas', 'isDefault' => true, 'sortOrder' => 0])->id;
+            }
+            TaskList::query()->whereIn('id', array_slice($ids, 1))->update(['isDefault' => false]);
+
+            return $ids[0];
+        });
     }
 
     public function list(): array
     {
         $userId = Ctx::userId();
-        $this->ensureDefault($userId);
+        self::defaultOf($userId);
         $teams = TeamMember::query()->where('userId', $userId)->pluck('teamId')->all();
         $lists = TaskList::query()->where(static fn ($q) => $q->where(static fn ($own) => $own->where('ownerId', $userId)->whereNull('teamId'))
             ->orWhere(static fn ($queue) => $queue->whereNotNull('teamId')->where(static fn ($w) => $w->where('ownerId', $userId)->orWhereIn('teamId', $teams))))
@@ -34,9 +52,9 @@ class TaskListsService
         // Só o que a pessoa vê (a fila é compartilhada: tarefa de processo restrito não entra na conta de quem não o vê).
         $visible = ActivityUtils::visibleActivityWhere(Ctx::member());
         $open = static fn () => Activity::query()->whereIn('taskListId', $lists->pluck('id')->all())->whereNull('deletedAt')->where('status', 'OPEN')->where($visible);
-        $counts = $open()->select('taskListId', DB::raw('count(*) as n'))->groupBy('taskListId')->toBase()->pluck('n', 'taskListId');
+        $counts = $open()->select('taskListId', Database::raw('count(*) as n'))->groupBy('taskListId')->toBase()->pluck('n', 'taskListId');
         // Sem responsável: só tarefas, as únicas que a fila distribui.
-        $unassigned = $open()->where('type', 'TASK')->whereNull('responsibleId')->select('taskListId', DB::raw('count(*) as n'))->groupBy('taskListId')->toBase()->pluck('n', 'taskListId');
+        $unassigned = $open()->where('type', 'TASK')->whereNull('responsibleId')->select('taskListId', Database::raw('count(*) as n'))->groupBy('taskListId')->toBase()->pluck('n', 'taskListId');
         $teamIds = $lists->pluck('teamId')->filter()->unique()->values()->all();
         $teamNames = $teamIds === [] ? collect() : Team::query()->whereIn('id', $teamIds)->pluck('name', 'id');
         $member = Ctx::member();

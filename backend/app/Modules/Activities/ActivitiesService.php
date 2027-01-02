@@ -1130,7 +1130,7 @@ class ActivitiesService
         if ($template['type'] === 'TASK' && $copy['taskListId'] === null) {
             // Tarefa da equipe não tem pessoa responsável, e a lista precisa de um dono com vínculo no escritório.
             $owner = $responsibleId ?? self::seriesFallback($series, $sees);
-            $copy['taskListId'] = TaskList::query()->where('ownerId', $owner)->where('isDefault', true)->value('id') ?? self::defaultTaskList($owner);
+            $copy['taskListId'] = TaskListsService::defaultOf($owner);
         }
         $duration = $series->startAt && $series->endAt ? $series->endAt->getTimestampMs() - $series->startAt->getTimestampMs() : null;
         // Quem lê a primeira ocorrência como origem da série (apps e versão anterior) continua lendo enquanto ela existir.
@@ -2067,7 +2067,7 @@ class ActivitiesService
                         'responsibleId' => $responsibleId,
                         'responsibleTeamId' => $responsibleTeamId,
                         'createdById' => $m->userId,
-                        'taskListId' => ($responsibleId ? ($defaultLists[$responsibleId] ?? null) : null) ?? $a->taskListId ?? ($defaultLists[$m->userId] ??= self::defaultTaskList($m->userId)),
+                        'taskListId' => ($responsibleId ? ($defaultLists[$responsibleId] ?? null) : null) ?? $a->taskListId ?? ($defaultLists[$m->userId] ??= TaskListsService::defaultOf($m->userId)),
                         'matterId' => $a->matterId,
                         'restrictedMatterId' => $a->restrictedMatterId,
                         'consultationId' => $a->consultationId,
@@ -2086,12 +2086,6 @@ class ActivitiesService
         }
 
         return ['created' => count($created), 'ids' => array_map(static fn (Activity $child) => $child->id, $created), 'dates' => $dates, 'reassigned' => $reassigned];
-    }
-
-    /** Lista padrão da pessoa, criada quando falta: tarefa sem lista recusa qualquer alteração rápida. */
-    private static function defaultTaskList(string $userId): string
-    {
-        return TaskList::query()->create(['ownerId' => $userId, 'name' => 'Lista de tarefas', 'isDefault' => true, 'sortOrder' => 0])->id;
     }
 
     // ---------------------------------------------------------------- relatórios

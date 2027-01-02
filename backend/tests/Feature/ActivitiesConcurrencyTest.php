@@ -8,6 +8,7 @@ use App\Models\ActivitySeries;
 use App\Models\Alert;
 use App\Models\Comment;
 use App\Models\Matter;
+use App\Models\TaskList;
 use App\Models\Tenant;
 use ReflectionProperty;
 use Symfony\Component\Process\Process;
@@ -227,6 +228,18 @@ class ActivitiesConcurrencyTest extends TestCase
         sort($statuses);
         $this->assertSame([201, 409], $statuses);
         $this->assertSame(1, Activity::admin()->where('tenantId', $tenant->id)->where('matterId', $matter->id)->where('type', 'HEARING')->count());
+    }
+
+    public function test_aberturas_simultaneas_criam_uma_so_lista_de_tarefas_padrao(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        TaskList::admin()->where('tenantId', $tenant->id)->delete();
+        Db::admin()->beginTransaction();
+        $this->lockedPid = (int) Db::admin()->selectOne('SELECT pg_backend_pid() AS pid')->pid;
+        Db::admin()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["{$tenant->id}:default-task-list:{$user->id}"]);
+        $responses = $this->runBlocked([$this->curlOf($c, 'GET', '/task-lists'), $this->curlOf($c, 'GET', '/task-lists')]);
+        $this->assertSame([200, 200], array_column($responses, 'status'));
+        $this->assertSame(1, TaskList::admin()->where('tenantId', $tenant->id)->count());
     }
 
     public function test_materializacoes_simultaneas_da_mesma_serie_nao_duplicam_ocorrencias(): void

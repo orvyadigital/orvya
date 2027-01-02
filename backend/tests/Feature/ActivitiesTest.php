@@ -17,6 +17,7 @@ use App\Models\MatterParty;
 use App\Models\OutboundMessage;
 use App\Models\Publication;
 use App\Models\StakeholderRole;
+use App\Models\TaskList;
 use App\Models\Team;
 use App\Models\Tenant;
 use App\Modules\Activities\ActivityJobsService;
@@ -533,6 +534,18 @@ class ActivitiesTest extends TestCase
         $this->assertSame('Trabalhista 2', $c->put('/task-lists/'.$a->json('id'), ['name' => 'Trabalhista 2'])->json('name'));
         $c->del('/task-lists/'.$a->json('id'))->assertStatus(204);
         $this->assertSame(0, $c->get('/task-lists')->json('0.openCount'));
+    }
+
+    public function test_lista_padrao_repetida_vira_lista_comum_e_pode_ser_excluida(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $first = $this->defaultList($c);
+        $extra = TaskList::admin()->create(['tenantId' => $tenant->id, 'ownerId' => $user->id, 'name' => 'Lista de tarefas', 'isDefault' => true, 'sortOrder' => 0])->id;
+        $lists = $c->get('/task-lists')->assertOk()->json();
+        $this->assertEqualsCanonicalizing([$first, $extra], array_column($lists, 'id'));
+        $this->assertSame([true, false], array_column($lists, 'isDefault'));
+        $c->del('/task-lists/'.$lists[1]['id'])->assertStatus(204);
+        $this->assertSame([$lists[0]['id']], array_column($c->get('/task-lists')->json(), 'id'));
     }
 
     // ---------------- Equipe responsável ----------------
