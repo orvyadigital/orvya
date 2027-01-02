@@ -79,3 +79,23 @@ it('sem nenhum selecionado em teste grátis, não há teste a estender', async (
   await pick('Souza Advocacia');
   expect(extend()).toHaveProperty('disabled', true);
 });
+
+it('na ação em lote, quem falhou aparece com o motivo e continua selecionado', async () => {
+  const names = ['Silva Advogados', 'Souza Advocacia', 'Lima Advogados'];
+  open(names.map((name) => office(name, name, 'SUSPENDED')));
+  const error = 'Informe os dados de cobrança do escritório.';
+  vi.spyOn(api, 'post').mockResolvedValue({
+    ok: 1,
+    failed: 2,
+    results: names.map((name, i) => ({ id: name, name, ok: !i, error: i ? error : undefined })),
+  });
+  for (const name of names) await pick(name);
+  fireEvent.click(screen.getByRole('button', { name: 'Reativar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Reativar 3 escritórios' }));
+  expect(await screen.findByText('1 atualizado e 2 com falha, ainda selecionados.')).toBeTruthy();
+  expect(screen.getByText(`Souza Advocacia e Lima Advogados: ${error}`)).toBeTruthy();
+  expect(await screen.findByText('2 selecionados')).toBeTruthy();
+  const checked = (name: string) =>
+    screen.getByRole('checkbox', { name: `Selecionar ${name}` }).getAttribute('aria-checked');
+  expect(names.map(checked)).toEqual(['false', 'true', 'true']);
+});

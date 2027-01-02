@@ -315,7 +315,7 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
           action={bulk.action}
           ids={bulk.ids}
           onClose={() => setBulk(null)}
-          onDone={() => setSelected(settleSelection(bulk.ids, []))}
+          onDone={(failed) => setSelected(settleSelection(bulk.ids, failed))}
         />
       )}
     </>

@@ -425,7 +425,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
           action={bulk.action}
           ids={bulk.ids}
           onClose={() => setBulk(null)}
-          onDone={() => setSelected(settleSelection(bulk.ids, []))}
+          onDone={(failed) => setSelected(settleSelection(bulk.ids, failed))}
         />
       )}
       {impersonate && <ImpersonateModal tenant={impersonate} onClose={() => setImpersonate(null)} />}

@@ -11,22 +11,47 @@ export interface BulkResult {
   results: { id: string; ok: boolean; error?: string; name?: string }[];
 }
 
-/** Resume o resultado de uma ação em lote num aviso: quantos deram certo e o primeiro motivo de falha. */
-export function useBulkAction(path: string, onDone: () => void) {
+const names = new Intl.ListFormat('pt-BR');
+
+/** Quem falhou, por motivo. Com muitos no mesmo motivo, os cinco primeiros e quantos são os demais. */
+function failureLines(failed: BulkResult['results']): string[] {
+  const byReason = new Map<string, string[]>();
+  for (const { name, error = 'Não foi possível concluir.' } of failed)
+    byReason.set(error, [...(byReason.get(error) ?? []), ...(name ? [name] : [])]);
+  return [...byReason].map(([reason, who]) => {
+    const shown = who.length > 6 ? [...who.slice(0, 5), `mais ${who.length - 5}`] : who;
+    return shown.length ? `${names.format(shown)}: ${reason}` : reason;
+  });
+}
+
+/**
+ * Resume o resultado de uma ação em lote num aviso: quantos deram certo, quem falhou e por quê. `onDone` recebe os que
+ * falharam, que continuam selecionados para tentar de novo só com eles.
+ */
+export function useBulkAction(path: string, onDone: (failed: string[]) => void) {
   const toast = useToast();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: Record<string, unknown>) => api.post<BulkResult>(path, body),
     onMutate: () => toast.loading('Aplicando aos itens selecionados…'),
     onSuccess: (r, _body, id) => {
-      const failure = r.results.find((item) => !item.ok);
-      const why = `${failure?.name ? `${failure.name}: ` : ''}${failure?.error ?? ''}`;
+      const failed = r.results.filter((item) => !item.ok);
+      const description = failureLines(failed).map((line) => (
+        <span key={line} className="block">
+          {line}
+        </span>
+      ));
+      // Com nomes e motivos para ler, o aviso fica mais tempo.
+      const details = { id, description, duration: 15_000 };
       if (!r.failed) toast.success(`${plural(r.ok, 'item atualizado', 'itens atualizados')}.`, { id });
-      else if (!r.ok) toast.error(`Nenhum item foi alterado. ${why}`, { id });
+      else if (!r.ok) toast.error('Nenhum item foi alterado.', details);
       else
-        toast.warning(`${plural(r.ok, 'atualizado', 'atualizados')} e ${r.failed} com falha. ${why}`, { id });
+        toast.warning(
+          `${plural(r.ok, 'atualizado', 'atualizados')} e ${r.failed} com falha, ainda ${r.failed === 1 ? 'selecionado' : 'selecionados'}.`,
+          details,
+        );
       void qc.invalidateQueries({ queryKey: ['sa'] });
-      onDone();
+      onDone(failed.map((item) => item.id));
     },
     onError: (e, _body, id) => toast.error(errorMessage(e), { id }),
   });
@@ -51,14 +76,14 @@ export function OfficeBulkModal({
   action: OfficeBulk;
   ids: string[];
   onClose: () => void;
-  onDone: () => void;
+  onDone: (failed: string[]) => void;
 }) {
   const [reason, setReason] = useState('OTHER');
   const [detail, setDetail] = useState('');
   const [notify, setNotify] = useState(true);
   const [days, setDays] = useState('7');
-  const m = useBulkAction('/superadmin/tenants/bulk', () => {
-    onDone();
+  const m = useBulkAction('/superadmin/tenants/bulk', (failed) => {
+    onDone(failed);
     onClose();
   });
   const body = (): Record<string, unknown> => {
@@ -152,10 +177,10 @@ export function UserBulkModal({
   action: UserBulk;
   ids: string[];
   onClose: () => void;
-  onDone: () => void;
+  onDone: (failed: string[]) => void;
 }) {
-  const m = useBulkAction('/superadmin/users/bulk', () => {
-    onDone();
+  const m = useBulkAction('/superadmin/users/bulk', (failed) => {
+    onDone(failed);
     onClose();
   });
   const copy: Record<UserBulk, [string, string, string]> = {
