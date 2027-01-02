@@ -370,7 +370,7 @@ class OfficeCopilot
         $system = $this->legal->compose($this->rules(), $this->today().$this->titlesPrompt().$this->people->prompt().$this->assistantPrompt(), $message);
         $r = $this->account->run('copilot', 'ask', $system, $messages, $this->tools(), function (string $name, array $input) use (&$proposals) {
             return $this->execute($name, $input, $proposals);
-        }, 4000);
+        }, 8000);
 
         return ['text' => $r['text'], 'tools' => $r['tools'], 'proposals' => $proposals];
     }
