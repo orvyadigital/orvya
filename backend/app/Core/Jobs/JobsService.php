@@ -11,7 +11,6 @@ use Cron\CronExpression;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
-use RedisException;
 use RuntimeException;
 use Throwable;
 
@@ -126,40 +125,7 @@ class JobsService
             throw new RuntimeException('Fila desconhecida: '.$options['queue']);
         }
 
-        if (isset($options['jobId'])) {
-            return $this->dispatchOnce((string) $options['jobId'], $name, $data, $options);
-        }
-
         return $this->dispatch($name, $data, $options);
-    }
-
-    /**
-     * Com `jobId`, registro e push entram no mesmo EXEC: separados, uma falha entre os dois deixava um registro sem tarefa na
-     * fila, e os pedidos seguintes o encontravam e não enfileiravam nada.
-     *
-     * @param  array<string, mixed>  $data
-     * @param  array<string, mixed>  $options
-     * @return array{id: string, name: string, data: array<string, mixed>}
-     */
-    private function dispatchOnce(string $id, string $name, array $data, array $options): array
-    {
-        $key = self::key($id);
-        try {
-            $redis = Redis::connection();
-            $redis->watch($key);
-            try {
-                if (! $redis->exists($key)) {
-                    // EXEC recusado: outro processo acabou de criar o registro, e a tarefa é a dele.
-                    $this->publishWatched($redis->client(), fn () => $this->dispatch($name, $data, $options, $id));
-                }
-            } finally {
-                $redis->unwatch();
-            }
-        } catch (RedisException $e) {
-            throw new RuntimeException('Fila temporariamente indisponível', 0, $e);
-        }
-
-        return ['id' => $id, 'name' => $name, 'data' => $data];
     }
 
     /** Cursor, registro e push na fila Redis (conexão default de config/queue.php) são publicados no mesmo EXEC. */
@@ -266,6 +232,24 @@ class JobsService
         }
     }
 
+    /**
+     * Registro e push de um job com `jobId` no mesmo EXEC, se o registro ainda não existe. Separados, uma falha entre os dois
+     * deixava um registro sem tarefa na fila, e os pedidos seguintes o encontravam e não enfileiravam nada.
+     */
+    private function publishOnce(string $key, callable $publish): void
+    {
+        $redis = Redis::connection();
+        $redis->watch($key);
+        try {
+            if (! $redis->exists($key)) {
+                // EXEC recusado: outro processo acabou de criar o registro, e a tarefa é a dele.
+                $this->publishWatched($redis->client(), $publish);
+            }
+        } finally {
+            $redis->unwatch();
+        }
+    }
+
     /** Reprocessa somente se o registro ainda for o de uma falha; nunca herda a sessão do operador. */
     public function retryFailed(string $id): bool
     {
@@ -303,19 +287,27 @@ class JobsService
     {
         try {
             $redis = Redis::connection();
-            $id = $allocatedId ?? (string) $redis->incr('jobs:seq');
+            $once = $allocatedId === null && isset($options['jobId']);
+            $id = $allocatedId ?? (string) ($options['jobId'] ?? $redis->incr('jobs:seq'));
             $delay = (int) ($options['delay'] ?? 0);
             $record = json_encode(['id' => $id, 'name' => $name, 'state' => $delay > 0 ? 'delayed' : 'waiting', 'progress' => 0, 'result' => null, 'failedReason' => null, 'tenantId' => $data['__tenantId'], 'userId' => $data['__userId'], 'data' => $data, 'opts' => $this->publicOpts($options), 'createdAt' => (int) (microtime(true) * 1000)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            // A retenção começa ao terminar; até lá vale um prazo longo para não deixar chaves órfãs.
-            $redis->setex(self::key($id), 14 * 86400, $record);
             $job = new HandlerJob($id, $name, $data, $options);
-            if ($allocatedId !== null) {
+            if ($once || $allocatedId !== null) {
                 $job->onConnection('redis'); // mesmo Redis do MULTI, inclusive se a fila padrão mudar
             }
             if ($delay > 0) {
                 $job->delay((int) ceil($delay / 1000));
             }
-            dispatch($job);
+            $publish = static function () use ($redis, $id, $record, $job): void {
+                // A retenção começa ao terminar; até lá vale um prazo longo para não deixar chaves órfãs.
+                $redis->setex(self::key($id), 14 * 86400, $record);
+                dispatch($job);
+            };
+            if ($once) {
+                $this->publishOnce(self::key($id), $publish);
+            } else {
+                $publish();
+            }
 
             return ['id' => $id, 'name' => $name, 'data' => $data];
         } catch (Throwable $e) {
