@@ -379,7 +379,12 @@ export function Thread({
           <p role="status" className="m-0 min-w-0 flex-1 text-base">
             {plural(chosen.length, 'mensagem escolhida', 'mensagens escolhidas')}
           </p>
-          <Button variant="outline" disabled={!chosen.length} onClick={() => setForwarding(true)}>
+          <Button
+            variant="outline"
+            data-with-icon=""
+            disabled={!chosen.length}
+            onClick={() => setForwarding(true)}
+          >
             <Icon name="share-alt" aria-hidden />
             Encaminhar
           </Button>
