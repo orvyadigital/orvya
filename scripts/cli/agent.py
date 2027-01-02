@@ -622,7 +622,10 @@ class Upload:
         self.received += len(chunk)
         if self.received > self.size:
             raise Refused('Chegou mais do que o tamanho do arquivo.')
-        self.handle.write(chunk)
+        # Com o disco quase cheio, o sistema aceita só parte do trecho e nada diz: é a gravação do resto que dá o erro.
+        rest = memoryview(chunk)
+        while rest:
+            rest = rest[self.handle.write(rest):]
         self.agent.channel.send(t='got', id=self.ident, position=self.received)
 
     def finish(self):

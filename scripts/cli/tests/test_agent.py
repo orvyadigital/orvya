@@ -2,6 +2,7 @@
 
 import os
 import re
+import resource
 import signal
 import stat
 import struct
@@ -346,6 +347,14 @@ class AgentTest(unittest.TestCase):
         self.peer.send(t='detach')
         self.peer.attach()
         self.assertEqual(['envio.bin', 'vazio'], sorted(os.listdir(self.folder())))
+
+    def test_a_disk_that_fills_up_does_not_swap_the_file_for_a_cut_one(self):
+        path = self.write('ficha.txt', b'original')
+        # O limite de tamanho corta o último trecho no meio, como o disco que enche durante o envio.
+        resource.prlimit(self.peer.process.pid, resource.RLIMIT_FSIZE, (100000, resource.getrlimit(resource.RLIMIT_FSIZE)[1]))
+        self.assertIn('error', self.upload('ficha.txt', os.urandom(120000), replace=True))
+        self.assertEqual(b'original', read(path))
+        self.assertEqual(['ficha.txt'], os.listdir(self.folder()))
 
     # ---------------------------------------------------------------- comandos, histórico e medidas
     def test_keeps_the_saved_commands(self):
