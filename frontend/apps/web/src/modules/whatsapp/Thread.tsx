@@ -381,11 +381,6 @@ export function Thread({
             {canWrite && (
               <div className="wa-box-head">
                 <ModeMenu mode={mode} onMode={onMode} />
-                {mode === 'reply' && !closing && (
-                  <span aria-hidden className="wa-box-to">
-                    {conversation.name}
-                  </span>
-                )}
                 {closing && mode === 'reply' && (
                   <p role="status" className="m-0 min-w-0 flex-1 truncate text-xs text-muted-foreground">
                     Dá para escrever livremente por mais {closing}. Depois, só com modelo.

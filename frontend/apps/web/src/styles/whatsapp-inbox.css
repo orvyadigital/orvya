@@ -361,19 +361,6 @@
   border: 0;
   border-radius: 15px;
 }
-/* Para quem vai, ao lado do canal, com o mouse na caixa. */
-.wa-box-to {
-  overflow: hidden;
-  min-width: 0;
-  color: var(--muted-foreground);
-  font-size: 13px;
-  opacity: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.wa-box-card:hover .wa-box-to {
-  opacity: 1;
-}
 /* O contorno é o do cartão: o campo da nota não leva o dele, nem com o mouse nem em foco (field-focus.css). */
 .wa-notebox [data-slot='mention-input-control'] {
   border-color: transparent !important;
