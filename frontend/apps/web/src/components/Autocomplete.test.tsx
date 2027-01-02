@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Autocomplete, type AcOption } from '@orvya/ui';
@@ -51,6 +51,22 @@ it('permite trocar e limpar a seleção pela lista de opções', async () => {
   expect(input.value).toBe('');
   expect(change).toHaveBeenLastCalledWith(null);
   expect(document.activeElement).toBe(input);
+});
+
+it('Enter duas vezes num campo preenchido mantém o valor, também com a lista carregando', async () => {
+  let answer: (found: AcOption[]) => void = () => {};
+  const load = () => new Promise<AcOption[]>((resolve) => (answer = resolve));
+  const change = vi.fn();
+  render(<Autocomplete aria-label="Cliente" value={options[1]} onChange={change} load={load} />);
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Cliente' }), { key: 'Enter' });
+  await screen.findByText('Carregando…');
+  const editor = screen.getByRole('combobox', { name: 'Cliente' });
+  fireEvent.keyDown(editor, { key: 'Enter' });
+  await act(async () => answer(options));
+  expect(editor.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: 'Bruno' }).id);
+  fireEvent.keyDown(editor, { key: 'Enter' });
+  expect(screen.queryByRole('listbox')).toBeNull();
+  expect(change).not.toHaveBeenCalled();
 });
 
 it('o chevron respeita o mínimo de caracteres e fecha a lista sem alterar o valor', async () => {

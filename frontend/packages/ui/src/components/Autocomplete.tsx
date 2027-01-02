@@ -88,7 +88,9 @@ export function Autocomplete({
     let cancelled = false;
     setItems([]);
     setFailed(false);
-    setActive(0);
+    // Com um valor escolhido, a lista abre nele (em nenhuma opção, se ele não veio): Enter duas vezes não troca nem limpa.
+    const current = q ? null : value;
+    setActive(current ? -1 : 0);
     if (!open || disabled || q.length < minChars) {
       setLoading(false);
       return;
@@ -97,7 +99,11 @@ export function Autocomplete({
     const fetchOptions = () => {
       loadRef
         .current(q)
-        .then((r) => !cancelled && setItems(r))
+        .then((r) => {
+          if (cancelled) return;
+          setItems(r);
+          if (current) setActive(r.findIndex((option) => option.id === current.id));
+        })
         .catch(() => {
           if (!cancelled) {
             setItems([]);
@@ -124,7 +130,7 @@ export function Autocomplete({
   const showClear = !!value && !q;
   const resultCount = items.length + (showCreate ? 1 : 0);
   const total = resultCount + (showClear ? 1 : 0);
-  const activeId = open && active < total ? `${listId}-${active}` : undefined;
+  const activeId = open && active >= 0 && active < total ? `${listId}-${active}` : undefined;
   useEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
   }, [activeId]);
@@ -166,10 +172,12 @@ export function Autocomplete({
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       setOpen(true);
-      setActive((a) => Math.max(0, Math.min(a + (e.key === 'ArrowDown' ? 1 : -1), total - 1)));
+      if (!loading) setActive((a) => Math.max(0, Math.min(a + (e.key === 'ArrowDown' ? 1 : -1), total - 1)));
     } else if (e.key === 'Enter' && open) {
       e.preventDefault();
-      if (total) void choose(active);
+      if (loading) return;
+      if (value && items[active]?.id === value.id) close();
+      else void choose(active);
     } else if (e.key === 'Escape' && open) {
       e.preventDefault();
       e.stopPropagation();
