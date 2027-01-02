@@ -196,12 +196,18 @@ export class CourtSession {
   /**
    * Documento do processo (PDF, imagem, áudio…): o corpo vem em `bytes`, até `MAX_FILE_BYTES`. Resposta em
    * HTML (página de erro, login, documento em HTML do eproc) volta em `text`, como em `get`.
+   * `html`: o documento esperado é a própria página.
    */
-  file(url: string | URL, headers: Record<string, string> = {}): Promise<PageResponse> {
+  file(
+    url: string | URL,
+    headers: Record<string, string> = {},
+    options: { html?: boolean } = {},
+  ): Promise<PageResponse> {
     return this.request(new URL(url, this.origin), {
       method: 'GET',
       headers: { Accept: '*/*', ...headers },
       binary: 'file',
+      ...options,
     });
   }
 
@@ -263,6 +269,7 @@ export class CourtSession {
       notFoundOn404?: boolean;
       clientErrors?: boolean;
       binary?: boolean | 'file';
+      html?: boolean;
     },
   ): Promise<PageResponse> {
     let current = url;
@@ -423,10 +430,12 @@ export class CourtSession {
       if (response.status === 404 && init.notFoundOn404) throw new PublicCourtError('NOT_FOUND');
       if (response.status >= 400 && !init.clientErrors)
         throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal recusou o pedido da consulta.');
+      // Uma certidão pode dizer que o sistema esteve indisponível: o documento pedido só não serve em branco.
       if (
         response.status === 200 &&
         /^text\/html|^application\/xhtml/i.test(response.headers.get('content-type') ?? '') &&
-        looksUnavailable(text)
+        looksUnavailable(text) &&
+        !(init.html && htmlText(text))
       )
         throw new PublicCourtError('UNAVAILABLE', 'O site do tribunal está instável ou em manutenção.');
       return {

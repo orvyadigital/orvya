@@ -264,8 +264,9 @@ function eprocLocated(detail: PageResponse, links: EprocLink[]): Located[] {
       if (first.bytes) return fileOf(first, link.name, link.type, false);
       const content = eprocDocumentContentUrl(first.text);
       if (!content) throw new PublicCourtError('INVALID_RESPONSE', 'O eproc não abriu o documento.');
-      const page = await current.file(new URL(content, first.url), { Referer: first.url });
-      return fileOf(page, link.name, link.type, link.type === 'html');
+      const html = link.type === 'html';
+      const page = await current.file(new URL(content, first.url), { Referer: first.url }, { html });
+      return fileOf(page, link.name, link.type, html);
     },
   }));
 }
