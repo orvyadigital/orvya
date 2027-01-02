@@ -254,17 +254,16 @@ function Inbox({ summary }: { summary: Summary }) {
             />
           )}
         </aside>
-        {state.table ? (
-          conversation && <div className="wa-over">{conversation}</div>
+        {!state.table && <ListResizer width={listWidth} onWidth={setListWidth} />}
+        {/* A conversa fica no mesmo lugar em lista e em tabela: recriada, ela perderia o áudio em gravação e a citação. */}
+        {conversation ? (
+          <div className={state.table ? 'wa-over' : 'contents'}>{conversation}</div>
         ) : (
-          <>
-            <ListResizer width={listWidth} onWidth={setListWidth} />
-            {conversation || (
-              <div className="wa-panel wa-thread items-center justify-center max-lg:hidden">
-                <EmptyState compact title="Escolha uma conversa" description="Ctrl+K mostra os comandos." />
-              </div>
-            )}
-          </>
+          !state.table && (
+            <div className="wa-panel wa-thread items-center justify-center max-lg:hidden">
+              <EmptyState compact title="Escolha uma conversa" description="Ctrl+K mostra os comandos." />
+            </div>
+          )
         )}
         {drawer && (
           <Modal

@@ -382,6 +382,17 @@ it('em tabela, a lista mostra o responsável e a situação', async () => {
   }
 });
 
+it('trocar entre lista e tabela não recria a conversa aberta', async () => {
+  open('c1');
+  const region = await screen.findByRole('region', { name: 'Conversa com Maria da Silva' });
+  fireEvent.click(screen.getByRole('button', { name: 'Ver em tabela' }));
+  await screen.findByRole('table');
+  expect(region.isConnected).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Ver em lista' }));
+  await waitFor(() => expect(screen.queryByRole('table')).toBeNull());
+  expect(region.isConnected).toBe(true);
+});
+
 it('as notificações abrem no lugar da lista, com os padrões do WhatsApp', async () => {
   open('c1');
   fireEvent.click(await screen.findByRole('button', { name: 'Gerenciar' }));
