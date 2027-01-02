@@ -37,6 +37,7 @@ import {
   PUBLIC_SEALED_MESSAGE,
   PublicCourtError,
   unreadableReason,
+  WHOLE_QUERY_CODES,
   type CaptchaTrace,
   type PublicMovement,
   type PublicProcess,
@@ -204,9 +205,6 @@ async function eprocAccountSearch(
   if (found.claimAmount === null && info !== null) found.claimAmount = eprocAdditionalClaim(info);
   return found;
 }
-
-/** Recusas que valem para a consulta inteira: a falha numa página seguinte não as esconde. */
-const WHOLE_QUERY_CODES: ReadonlySet<PublicCourtError['code']> = new Set(['LOGIN_REQUIRED', 'RATE_LIMITED', 'BLOCKED']);
 
 /** Falhas de uma página que a próxima coleta costuma resolver (`PublicProcess.movementsRetry`). */
 const PASSING_CODES: ReadonlySet<PublicCourtError['code']> = new Set(['UNAVAILABLE', 'TIMEOUT']);

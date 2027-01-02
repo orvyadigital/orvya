@@ -9,7 +9,14 @@ import {
   type ImageCaptchaHint,
 } from './parsers';
 import { CourtSession, type PageResponse } from './session';
-import { PublicCourtError, unreadableReason, type PublicMovement, type PublicParty, type PublicProcess } from './types';
+import {
+  PublicCourtError,
+  unreadableReason,
+  WHOLE_QUERY_CODES,
+  type PublicMovement,
+  type PublicParty,
+  type PublicProcess,
+} from './types';
 import { PUBLIC_COURT_DEFS } from './courts';
 import { solveChallenge, type ConnectorDeps } from './connectors';
 import type { CaptchaSolution } from './captcha';
@@ -434,7 +441,8 @@ function viewStateOf(html: string): string | null {
 /**
  * Demais páginas dos andamentos, como o slider do navegador pede (mesma sessão): até o total, até o
  * teto `maxMovementPages` do conector ou até um andamento já gravado (`knownKeys`, monitoramento).
- * Completo só quando a contagem confere ou a leitura chegou ao que já estava gravado.
+ * Completo só quando a contagem confere ou a leitura chegou ao que já estava gravado; página que não abre
+ * deixa o que já foi lido, como parcial.
  */
 async function pjeEventPages(
   session: CourtSession,
@@ -450,17 +458,30 @@ async function pjeEventPages(
   const rows = pjeEventRows(detail.text, eventsId, unreadable);
   let fields = pager.fields;
   let reachedKnown = false;
+  /** Por que a leitura parou antes do fim. */
+  let stopped: string | null = null;
+  let movementsRetry = false;
   const lastPage = Math.min(pager.pages, deps.config.maxMovementPages);
   for (let page = 2; page <= lastPage && rows.length + unreadable.count < total; page++) {
     const body = fields.filter(([name]) => name !== pager.pageField);
     body.push([pager.pageField, String(page)], ...pager.ajax);
-    const response = await session.post(new URL(pager.actionUrl, detail.url), body, {
-      Referer: detail.url,
-      Accept: 'text/xml, text/html, */*',
-    });
-    if (!response.text.includes(eventsId)) break;
-    const pageRows = pjeEventRows(response.text, eventsId, unreadable);
-    if (!pageRows.length) break;
+    let response: PageResponse;
+    try {
+      response = await session.post(new URL(pager.actionUrl, detail.url), body, {
+        Referer: detail.url,
+        Accept: 'text/xml, text/html, */*',
+      });
+    } catch (error) {
+      if (!(error instanceof PublicCourtError) || WHOLE_QUERY_CODES.has(error.code)) throw error;
+      stopped = `a página ${page} dos andamentos não abriu`;
+      movementsRetry = true;
+      break;
+    }
+    const pageRows = response.text.includes(eventsId) ? pjeEventRows(response.text, eventsId, unreadable) : [];
+    if (!pageRows.length) {
+      stopped = `a página ${page} dos andamentos não foi reconhecida`;
+      break;
+    }
     rows.push(...pageRows);
     const state = viewStateOf(response.text);
     if (state)
@@ -476,11 +497,15 @@ async function pjeEventPages(
       }
     }
   }
+  const partialReason =
+    unreadableReason(rows.length, unreadable.count) ??
+    (rows.length === total || reachedKnown ? null : (stopped ?? `${rows.length} de ${total} andamentos lidos`));
   return {
     ...process,
     movements: keyPjeMovements(rows, deps.court),
-    movementsComplete: !unreadable.count && (rows.length === total || reachedKnown),
-    partialReason: unreadableReason(rows.length, unreadable.count),
+    movementsComplete: !partialReason,
+    partialReason,
+    movementsRetry,
   };
 }
 

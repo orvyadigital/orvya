@@ -206,6 +206,9 @@ export const CIRCUIT_FAILURES: ReadonlySet<PublicCourtErrorCode> = new Set([
   'CAPTCHA_FAILED',
 ]);
 
+/** Recusas que valem para a consulta inteira: a falha numa página seguinte não as esconde. */
+export const WHOLE_QUERY_CODES: ReadonlySet<PublicCourtErrorCode> = new Set(['LOGIN_REQUIRED', 'RATE_LIMITED', 'BLOCKED']);
+
 /** Falhas só do sistema consultado: a consulta e o teste do painel passam aos outros sistemas do tribunal. */
 export const SYSTEM_DOWN_CODES: ReadonlySet<PublicCourtErrorCode> = new Set(['BLOCKED', 'UNAVAILABLE', 'TIMEOUT']);
 

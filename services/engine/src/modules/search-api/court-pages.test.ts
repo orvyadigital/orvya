@@ -187,20 +187,35 @@ describe('demais sistemas: vazio e desconhecido são coisas diferentes', () => {
     expect(parsePjeJtDetail({ ...detail, itensProcesso: [] }, digits, { court: 'TRT9' }).movements).toEqual([]);
   });
 
-  it('API do PJe: polo maior que o teto de páginas fica com as partes lidas, marcado como incompleto', async () => {
+  /** Processo na API do PJe (TJDFT); `list` responde cada lista pela página, e `null` é a página fora do ar. */
+  const api = (list: (name: string, page: number) => [items: object[], last: number] | null) => {
     const digits = '00000015020268070001';
-    const json = (result: unknown, last = 1) =>
-      new Response(JSON.stringify({ status: 'ok', result, pageInfo: { last } }), { headers: { 'content-type': 'application/json' } });
-    const process = await run('TJDFT', digits, portal((url) => {
-      if (url.pathname.endsWith('/processos')) return json([{ numeroProcesso: digits, idProcesso: 'abc' }]);
-      if (url.pathname.endsWith('/dados')) return json({ numeroProcesso: digits, classeJudicial: 'FALÊNCIA (108)' });
-      if (url.pathname.endsWith('/poloAtivo'))
-        return json(Array.from({ length: 10 }, (_, index) => ({ nome: `Credor ${url.searchParams.get('page')}.${index}`, tipo: 'AUTOR' })), 150);
-      if (url.pathname.endsWith('/poloPassivo')) return json([{ nome: 'Empresa', tipo: 'RÉU' }]);
-      return url.pathname.endsWith('/movimentacoes') ? json([{ dataAtualizacao: '2026-05-24T10:00:00', movimento: 'Conclusos' }]) : json([], 0);
+    return run('TJDFT', digits, portal((url) => {
+      const name = url.pathname.split('/').at(-1)!;
+      const answer =
+        name === 'processos' ? [[{ numeroProcesso: digits, idProcesso: 'abc' }], 1]
+        : name === 'dados' ? [{ numeroProcesso: digits, classeJudicial: 'FALÊNCIA (108)' }, 1]
+        : list(name, Number(url.searchParams.get('page')));
+      if (!answer) return html('', { status: 502 });
+      const [result, last] = answer;
+      return new Response(JSON.stringify({ status: 'ok', result, pageInfo: { last } }), { headers: { 'content-type': 'application/json' } });
     }));
+  };
+  const act = (page: number) => ({ dataAtualizacao: `2026-05-${24 - page}T10:00:00`, movimento: 'Conclusos' });
+  it('API do PJe: polo maior que o teto de páginas fica com as partes lidas, marcado como incompleto', async () => {
+    const process = await api((name, page) => {
+      if (name === 'poloAtivo') return [Array.from({ length: 10 }, (_, index) => ({ nome: `Credor ${page}.${index}`, tipo: 'AUTOR' })), 150];
+      if (name === 'poloPassivo') return [[{ nome: 'Empresa', tipo: 'RÉU' }], 1];
+      return name === 'movimentacoes' ? [[act(0)], 1] : [[], 0];
+    });
     expect(process.parties).toHaveLength(1_001);
     expect(process).toMatchObject({ partiesCut: true, movementsComplete: true });
+  });
+  it('API do PJe: página seguinte dos andamentos fora do ar deixa as já lidas, como parcial; a das partes, não', async () => {
+    const process = await api((name, page) => (name !== 'movimentacoes' ? [[], 0] : page < 2 ? [[act(page)], 3] : null));
+    expect(process.movements).toHaveLength(2);
+    expect(process).toMatchObject({ movementsComplete: false, partialReason: 'a página 3 dos andamentos não abriu', movementsRetry: true });
+    expect(await failure(() => api((name, page) => (name === 'poloAtivo' ? (page ? null : [[{ nome: 'Ana' }], 2]) : [[], 0])))).toMatchObject({ code: 'UNAVAILABLE' });
   });
 
   it('e-SAJ: tabela com andamentos que o leitor não entende é erro; tabela vazia, não', async () => {
@@ -316,6 +331,35 @@ describe('histórico em mais de uma página', () => {
   it('Projudi: página do processo com "próxima página" não é o histórico completo', () => {
     expect(parseProjudiDetail(projudi(act(3) + act(2), true), PROJUDI)).toMatchObject({ movementsComplete: false });
     expect(parseProjudiDetail(projudi(act(2) + act(1)), PROJUDI)).toMatchObject({ movementsComplete: true });
+  });
+});
+
+describe('PJe: páginas de andamentos do slider', () => {
+  const number = '0011153-19.2026.8.17.3090';
+  const table = (n: number) => `<table><tbody id="j:processoEvento:tb"><tr><td>${n}/04/2026 10:30:31 - Ato ${n}</td></tr></tbody></table>`;
+  const slider = `<form id="j:pager"><input id="j:sliderInput" name="j:slider" value="1"><input type="hidden" name="javax.faces.ViewState" value="1"></form>
+    <script>new Richfaces.Slider("j:slider", {'maxValue':'3', 'onchange':'A4J.AJAX.Submit(\\'j:pager\\',event,{\\'actionUrl\\':\\'/1g/pagina.seam\\',\\'containerId\\':\\'j:regiao\\',\\'parameters\\':{\\'j:evento\\':\\'j:evento\\'}})'})</script>`;
+  const run = (page: (n: number) => Response | string) =>
+    connectorFor('TJPE')('00111531920268173090', deps('TJPE', portal((url, init) => {
+      if (/pagina\.seam/.test(url.pathname)) return page(Number(new URLSearchParams(String(init.body)).get('j:slider')));
+      if (init.method === 'POST')
+        return `<table><tbody id="fPP:processosTable:tb"><tr><td>${number} <a onclick="openPopUp('x','/1g/ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam?ca=1')">ver</a></td></tr></tbody></table>`;
+      if (/DetalheProcesso/.test(url.pathname))
+        return `<html>${number}<dl><dt>Classe judicial</dt><dd>PROCEDIMENTO COMUM CÍVEL (7)</dd></dl>${table(30)}3 resultados encontrados${slider}</html>`;
+      return '<form id="fPP" action="/1g/lista.seam"><input type="text" name="fPP:numProcesso-inputNumeroProcesso" value=""><input type="hidden" name="javax.faces.ViewState" value="1"></form>';
+    })));
+  it('lê até o total', async () => {
+    const process = await run((n) => table(31 - n));
+    expect(process.movements.map((item) => item.description)).toEqual(['Ato 30', 'Ato 29', 'Ato 28']);
+    expect(process).toMatchObject({ movementsComplete: true, partialReason: null });
+  });
+  it('página fora do ar ou que o leitor não conhece deixa as já lidas, como parcial', async () => {
+    const down = await run((n) => (n === 2 ? table(29) : html('', { status: 502 })));
+    expect(down.movements).toHaveLength(2);
+    expect(down).toMatchObject({ movementsComplete: false, partialReason: 'a página 3 dos andamentos não abriu', movementsRetry: true });
+    expect(await run((n) => (n === 2 ? table(29) : '<p>Sessão expirada</p>'))).toMatchObject({
+      movementsComplete: false, partialReason: 'a página 3 dos andamentos não foi reconhecida', movementsRetry: false,
+    });
   });
 });
 

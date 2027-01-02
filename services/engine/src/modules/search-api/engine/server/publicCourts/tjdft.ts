@@ -2,7 +2,14 @@ import { createHash } from 'node:crypto';
 import { formatCnjNumber } from '../../lib/cnj';
 import { publicCourtDate } from './dates';
 import { CourtSession } from './session';
-import { PublicCourtError, unreadableReason, type PublicMovement, type PublicParty, type PublicProcess } from './types';
+import {
+  PublicCourtError,
+  unreadableReason,
+  WHOLE_QUERY_CODES,
+  type PublicMovement,
+  type PublicParty,
+  type PublicProcess,
+} from './types';
 import type { ConnectorDeps } from './connectors';
 import { PUBLIC_COURT_DEFS } from './courts';
 
@@ -232,26 +239,36 @@ export async function runTjdft(digits: string, deps: ConnectorDeps): Promise<Pub
       throw new PublicCourtError('INVALID_RESPONSE');
     }
   }
-  /** Páginas de uma lista (`page` de 0), até `limit` ou `stop` devolver verdadeiro. */
+  /**
+   * Páginas de uma lista (`page` de 0), até `limit` ou `stop` devolver verdadeiro. Com `keep`, a falha numa página seguinte
+   * deixa valer as já lidas (`failed`, o número dela); sem ele, é da consulta inteira.
+   */
   async function pages(
     path: string,
     limit: number,
     stop?: (items: unknown[]) => boolean,
-  ): Promise<{ items: unknown[]; complete: boolean }> {
+    keep = false,
+  ): Promise<{ items: unknown[]; complete: boolean; failed?: number }> {
     const items: unknown[] = [];
     const seen = new Set<string>();
     let expected: number | null = null;
     for (let page = 0; page < limit; page++) {
-      const current = listOf(await read(path, page));
-      if (expected !== null && current.last !== expected)
-        throw new PublicCourtError('INVALID_RESPONSE', 'A paginação do tribunal mudou durante a consulta.');
-      expected = current.last;
-      if (!current.items.length && (page > 0 || current.last > 1))
-        throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal encerrou a lista antes da última página.');
-      const signature = createHash('sha256').update(JSON.stringify(current.items)).digest('hex');
-      if (seen.has(signature))
-        throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal repetiu uma página da consulta.');
-      seen.add(signature);
+      let current: Page;
+      try {
+        current = listOf(await read(path, page));
+        if (expected !== null && current.last !== expected)
+          throw new PublicCourtError('INVALID_RESPONSE', 'A paginação do tribunal mudou durante a consulta.');
+        expected = current.last;
+        if (!current.items.length && (page > 0 || current.last > 1))
+          throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal encerrou a lista antes da última página.');
+        const signature = createHash('sha256').update(JSON.stringify(current.items)).digest('hex');
+        if (seen.has(signature))
+          throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal repetiu uma página da consulta.');
+        seen.add(signature);
+      } catch (error) {
+        if (!keep || !page || !(error instanceof PublicCourtError) || WHOLE_QUERY_CODES.has(error.code)) throw error;
+        return { items, complete: false, failed: page + 1 };
+      }
       items.push(...current.items);
       if (page + 1 >= current.last || !current.items.length) return { items, complete: true };
       if (stop?.(current.items)) return { items, complete: true };
@@ -291,6 +308,7 @@ export async function runTjdft(digits: string, deps: ConnectorDeps): Promise<Pub
     `${base}/movimentacoes`,
     Math.max(1, deps.config.maxMovementPages),
     reachedKnown,
+    true,
   );
   const process = parseTjdftProcess(
     {
@@ -304,5 +322,11 @@ export async function runTjdft(digits: string, deps: ConnectorDeps): Promise<Pub
     digits,
     deps,
   );
-  return [active, passive, others].every((list) => list.complete) ? process : { ...process, partiesCut: true };
+  return {
+    ...process,
+    partialReason:
+      process.partialReason ?? (movements.failed ? `a página ${movements.failed} dos andamentos não abriu` : null),
+    movementsRetry: Boolean(movements.failed),
+    ...([active, passive, others].every((list) => list.complete) ? {} : { partiesCut: true }),
+  };
 }
