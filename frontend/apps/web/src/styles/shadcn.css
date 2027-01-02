@@ -303,8 +303,8 @@
   --primary-soft-border: var(--identity-primary-soft-border);
   --selection: var(--identity-primary-selection);
   --selection-foreground: var(--identity-primary-selection-foreground);
-  /* O logotipo acompanha o azul primário nos dois temas. */
-  --logo: var(--primary);
+  /* O logotipo em preto no tema claro (02/01/2027, pedido do dono; antes, o azul primário) e, no escuro, na cor do texto. */
+  --logo: black;
   --logo-seal: var(--primary);
   --secondary: var(--identity-line-subtle);
   /* Texto dos botões neutros (outline, secundário e filtro) no cinza 600 do Astrea: 6,6:1 sobre o cinza claro do fundo,
@@ -621,6 +621,7 @@
   --primary-soft-border: var(--identity-primary-dark-soft-border);
   --selection: var(--identity-primary-dark-selection);
   --selection-foreground: var(--identity-primary-dark-selection-foreground);
+  --logo: var(--foreground);
   --logo-seal: var(--identity-sky);
   --secondary: var(--identity-navy-subtle);
   --secondary-foreground: var(--identity-primary-foreground);

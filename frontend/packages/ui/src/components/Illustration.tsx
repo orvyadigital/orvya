@@ -139,7 +139,8 @@ export const COMPACT_HEADER_LOGO_WIDTH = 96;
 export const HEADER_LOGO_OFFSET = 'translate-y-[4px]';
 
 /**
- * Versões aprovadas (Identidade visual › Versões): `theme` usa o azul primário nos dois temas; `white` para fundos escuros e o Azul Orvya; `sky` (Céu) sobre Marinho quando a marca precisa aparecer em
+ * Versões aprovadas (Identidade visual › Versões): `theme` é preto no tema claro e claro no
+ * escuro (`--logo`); `white` para fundos escuros e o Azul Orvya; `sky` (Céu) sobre Marinho quando a marca precisa aparecer em
  * cor; `navy` (Marinho) é a monocromática. Não distorça, gire, aplique sombras ou outras cores.
  */
 export type LogoTone = 'theme' | 'white' | 'sky' | 'navy';
