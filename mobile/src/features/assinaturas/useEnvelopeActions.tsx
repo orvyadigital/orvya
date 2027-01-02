@@ -11,7 +11,7 @@ import { confirm } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
 import { openFile, shareFile, type FileRequest } from '@/lib/files';
 import { useRefreshAreas } from '@/lib/refresh';
-import { inProgress, voidable } from './labels';
+import { inProgress, signs, voidable } from './labels';
 import { LinkSheet, type EnvelopeLinks } from './LinkSheet';
 import { envelopeKey } from './queries';
 import { neutralError, signatures, withoutProvider } from './service';
@@ -136,15 +136,36 @@ export function useEnvelopeActions({
     });
   };
 
-  /** Só avisa: o link de quem assina é pessoal e vai no convite, que o Reenviar manda de novo. */
-  const remind = ({ subject, contact }: EnvelopeItem) =>
-    whatsApp.send({
-      title: 'Lembrar da assinatura',
-      subject: 'O lembrete',
-      text: `Olá! O documento “${subject}” aguarda a sua assinatura. O convite com o link já foi enviado. Se não encontrar, avise aqui que enviamos de novo.`,
-      contactId: contact?.id,
-      contactName: contact?.name,
-    });
+  /**
+   * Só avisa: o link de quem assina é pessoal e vai no convite, que o Reenviar manda de novo. Vai para quem falta
+   * assinar, que nem sempre é o contato do envelope; com mais de uma pessoa na vez, quem lembra escolhe.
+   */
+  const remind = async (item: EnvelopeItem) => {
+    try {
+      const envelope =
+        'recipients' in item
+          ? (item as EnvelopeDetail)
+          : await signatures.get<EnvelopeDetail>(`/envelopes/${item.id}`);
+      if (!inProgress(envelope.status)) {
+        store(envelope);
+        toast.info('O envelope não aguarda mais assinatura.');
+        return void refresh('odsign');
+      }
+      const pending = envelope.recipients.filter(({ current, type }) => current && signs(type));
+      const only = pending.length === 1 ? pending[0] : undefined;
+      const names = pending.map(({ name }) => name).join(', ');
+      whatsApp.send({
+        title: 'Lembrar da assinatura',
+        subject: 'O lembrete',
+        text: `Olá! O documento “${item.subject}” aguarda a sua assinatura. O convite com o link já foi enviado. Se não encontrar, avise aqui que enviamos de novo.`,
+        contactId: only?.contact?.id,
+        contactName: only?.contact?.name ?? only?.name,
+        note: names && `${only ? 'Falta' : 'Faltam'} assinar: ${names}. Escolha a conversa.`,
+      });
+    } catch (error) {
+      toast.error(error);
+    }
+  };
 
   const open = async (envelope: EnvelopeItem, request: FileRequest, how = openFile) => {
     try {
@@ -279,7 +300,7 @@ export function useEnvelopeActions({
         label: 'Lembrar pelo WhatsApp',
         icon: 'message-dots',
         hidden: !active(envelope) || !inProgress(envelope.status) || !whatsApp.available,
-        onPress: () => remind(envelope),
+        onPress: () => void remind(envelope),
       },
       {
         label: 'Visualizar documento',

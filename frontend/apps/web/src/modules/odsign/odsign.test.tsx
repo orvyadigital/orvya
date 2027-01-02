@@ -22,7 +22,7 @@ import OdsignConnectReturnPage from './OdsignConnectReturnPage';
 import OdsignSettingsPage from './OdsignSettingsPage';
 import { VOID_REASONS } from './labels';
 
-const state = vi.hoisted(() => ({ admin: true }));
+const state = vi.hoisted(() => ({ admin: true, whatsapp: false }));
 
 vi.mock('@/lib/auth', async (original) => ({
   ...(await original<typeof import('@/lib/auth')>()),
@@ -37,7 +37,7 @@ vi.mock('@/lib/auth', async (original) => ({
     user: { id: 'u1', name: 'Ana Prado', email: 'ana@escritorio.com.br', platformRole: 'NONE' },
     tenant: { id: 't1', name: 'Escritório' },
     membership: { profile: 'COORDINATOR', isAdmin: state.admin },
-    features: { odsign: true },
+    features: { odsign: true, whatsapp: state.whatsapp },
   }),
 }));
 
@@ -263,6 +263,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   FakeChannel.open = [];
   state.admin = true;
+  state.whatsapp = false;
 });
 
 describe('ODSign › Envelopes', () => {
@@ -755,6 +756,56 @@ describe('ODSign › Envio sem confirmação', () => {
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ver histórico' })).toBeTruthy();
     expect(post).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('ODSign › Lembrar pelo WhatsApp', () => {
+  /** Lembra pela lista, num envelope ligado à Helena, que já assinou. */
+  const remind = async (...pending: string[]) => {
+    state.whatsapp = true;
+    const row = envelope({ contact: { id: 'c-Helena', name: 'Helena' } });
+    const [base] = detail().recipients;
+    const recipients = ['Helena', ...pending].map((name, i) => ({
+      ...base!,
+      id: i,
+      name,
+      status: i ? 'sent' : 'signed',
+      current: i > 0,
+      contact: { id: `c-${name}`, name },
+    }));
+    const answers: Record<string, unknown> = {
+      '/odsign/connection': connection(),
+      '/odsign/envelopes/counts': {},
+      '/odsign/envelopes': { items: [row], nextCursor: null, total: 1 },
+      '/odsign/envelopes/e1': detail({ ...row, recipients }),
+      '/whatsapp/summary': {
+        connections: [{ id: 'n1', name: 'Recepção', mode: 'QR', status: 'ACTIVE', suspended: false }],
+      },
+      '/whatsapp/conversations': { items: [], nextCursor: null },
+      '/messages/context': { phones: [] },
+    };
+    const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path in answers) return answers[path] as never;
+      throw new Error(path);
+    });
+    renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Mais ações de Assine: Contrato.pdf' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Lembrar pelo WhatsApp' }));
+    return get;
+  };
+
+  it('procura a conversa de quem falta assinar, e não a do contato do envelope', async () => {
+    const get = await remind('Otávio');
+    expect(
+      await screen.findByText('Otávio não tem celular com DDD no cadastro. Escolha a conversa.'),
+    ).toBeTruthy();
+    expect(get).toHaveBeenCalledWith('/messages/context', { contactId: 'c-Otávio' });
+  });
+
+  it('com mais de uma pessoa na vez, diz quem falta e deixa escolher', async () => {
+    const get = await remind('Otávio', 'Rita');
+    expect(await screen.findByText('Faltam assinar: Otávio e Rita. Escolha a conversa.')).toBeTruthy();
+    expect(get.mock.calls.some(([path]) => path === '/messages/context')).toBe(false);
   });
 });
 

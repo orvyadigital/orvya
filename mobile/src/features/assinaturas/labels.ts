@@ -8,6 +8,7 @@ import type {
   EnvelopeItem,
   EnvelopeRecipient,
   EnvelopeStatus,
+  RecipientType,
   Situation,
 } from './types';
 
@@ -56,6 +57,9 @@ export const AUTH: Record<AuthMethod, { label: string; icon: IconName }> = {
 };
 
 export const inProgress = (status: EnvelopeStatus) => status === 'sent' || status === 'delivered';
+
+/** Assina, e não só vê ou recebe cópia. */
+export const signs = (type: RecipientType) => type === 'signer' || type === 'in_person_signer';
 
 /** Em curso ou a corrigir: dá para anular e, para sair do Orvya, precisa ser anulado antes. */
 export const voidable = (status: EnvelopeStatus) => inProgress(status) || status === 'correct';

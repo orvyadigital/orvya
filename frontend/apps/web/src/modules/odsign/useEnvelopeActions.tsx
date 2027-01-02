@@ -17,6 +17,7 @@ import {
   type EnvelopeItem,
 } from './api';
 import { BulkLinkModal, BulkVoidModal, type BulkLinkValue, type BulkPrompt } from './BulkDialogs';
+import { signs } from './labels';
 import { inProgress, LinkModal, voidable, VoidModal } from './parts';
 import { useDrives } from '../drive/DriveProvider';
 
@@ -206,19 +207,37 @@ export function useEnvelopeActions({
       }
     });
 
-  /** Só avisa: o link de quem assina é pessoal e vai no convite, que o Reenviar manda de novo. */
-  const remind = (e: EnvelopeItem) => {
-    const text = `Olá! O documento “${e.subject}” aguarda a sua assinatura. O convite com o link já foi enviado. Se não encontrar, avise aqui que enviamos de novo.`;
-    whatsapp.send(
-      {
+  /**
+   * Só avisa: o link de quem assina é pessoal e vai no convite, que o Reenviar manda de novo. Vai para quem falta
+   * assinar, que nem sempre é o contato do envelope; com mais de uma pessoa na vez, quem lembra escolhe.
+   */
+  const remind = async (item: EnvelopeItem) => {
+    const text = `Olá! O documento “${item.subject}” aguarda a sua assinatura. O convite com o link já foi enviado. Se não encontrar, avise aqui que enviamos de novo.`;
+    // Sem número conectado, a conversa é escolhida no próprio WhatsApp.
+    if (!whatsapp.available) return openExternal(whatsAppLink(null, text));
+    try {
+      const e =
+        'recipients' in item
+          ? (item as EnvelopeDetail)
+          : await api.get<EnvelopeDetail>(`/odsign/envelopes/${item.id}`);
+      if (!inProgress(e.status)) {
+        toast.info('O envelope não aguarda mais assinatura.');
+        return refresh(e);
+      }
+      const pending = e.recipients.filter((r) => r.current && signs(r.type));
+      const only = pending.length === 1 ? pending[0] : undefined;
+      const names = new Intl.ListFormat('pt-BR').format(pending.map((r) => r.name));
+      whatsapp.send({
         title: 'Lembrar da assinatura',
         subject: 'O lembrete',
         text,
-        contactId: e.contact?.id,
-        contactName: e.contact?.name,
-      },
-      () => openExternal(whatsAppLink(null, text)),
-    );
+        contactId: only?.contact?.id,
+        contactName: only?.contact?.name ?? only?.name,
+        note: names && `${only ? 'Falta' : 'Faltam'} assinar: ${names}. Escolha a conversa.`,
+      });
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
   };
 
   const copy = (e: EnvelopeItem) => navigate(`/app/odsign/new?copiar=${encodeURIComponent(e.id)}`);
@@ -322,7 +341,7 @@ export function useEnvelopeActions({
               label: 'Lembrar pelo WhatsApp',
               text: 'WhatsApp',
               icon: 'whatsapp' as const,
-              run: () => remind(e),
+              run: () => void remind(e),
             },
           ]
         : []),
@@ -410,7 +429,7 @@ export function useEnvelopeActions({
       {
         label: 'Lembrar pelo WhatsApp',
         icon: <Icon name="whatsapp" />,
-        onClick: () => remind(e),
+        onClick: () => void remind(e),
         hidden: perms.readOnly || !inProgress(e.status),
       },
       downloadItem,

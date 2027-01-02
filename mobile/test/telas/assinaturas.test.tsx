@@ -2,8 +2,9 @@ import { Stack } from 'expo-router';
 import { ContactSignaturesPanel } from '@/features/assinaturas/ContactSignaturesPanel';
 import { EnvelopesScreen } from '@/features/assinaturas/EnvelopesScreen';
 import { addDaysIso, todayIso } from '@/lib/format';
-import { CONNECTED, COUNTS, envelopeItem, pageOf } from '../dados/documentos';
+import { CONNECTED, COUNTS, envelopeDetail, envelopeItem, pageOf, recipient } from '../dados/documentos';
 import { answerAlert } from '../dados/processos';
+import { ATTENDANT, list, summary } from '../dados/whatsapp';
 import { chooseFromMenus, type OpenedMenu } from '../menu';
 import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 
@@ -221,6 +222,27 @@ describe('lista de envelopes', () => {
     expect(server.sent('DELETE /odsign/envelopes/e2')[0].body).toBeUndefined();
     await fireEvent.press(screen.getByText('Desfazer'));
     expect(await screen.findByText('Envelope restaurado.')).toBeTruthy();
+  });
+
+  test.each([
+    ['uma pessoa na vez', ['Otávio'], 'Otávio não tem celular com DDD no cadastro. Escolha a conversa.'],
+    ['mais de uma', ['Otávio', 'Rita'], 'Faltam assinar: Otávio, Rita. Escolha a conversa.'],
+  ])('com %s, o lembrete vai para quem falta assinar, e não para o contato', async (_case, names, note) => {
+    const pending = names.map((name, index) =>
+      recipient({ id: index + 2, name, status: 'sent', current: true, contact: { id: `c-${name}`, name } }),
+    );
+    await open(
+      {
+        'GET /odsign/envelopes/e1': envelopeDetail({ recipients: [recipient(), ...pending] }),
+        'GET /whatsapp/summary': summary(),
+        'GET /whatsapp/conversations': list([]),
+        'GET /messages/context': { phones: [] },
+      },
+      { me: ATTENDANT },
+    );
+    chooseFromMenus('Lembrar pelo WhatsApp');
+    await menuOf('Contrato de honorários — Helena');
+    expect(await screen.findByText(note)).toBeTruthy();
   });
 
   test('com a conta parada, avisa e deixa só o que fica no Orvya', async () => {

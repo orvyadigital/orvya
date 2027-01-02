@@ -44,6 +44,8 @@ export interface WhatsAppTarget {
   contactName?: string | null;
   /** Sem contato, vale o cliente principal do processo. */
   matterId?: string | null;
+  /** Sem contato nem processo, o que a janela diz a quem escolhe. */
+  note?: string;
 }
 
 /** A conversa pronta ou, sem ela, o que a janela de escolha mostra. */
@@ -73,7 +75,7 @@ async function person(
 async function findConversation(target: WhatsAppTarget, summary: Summary): Promise<Destination> {
   const who = await person(target);
   if (typeof who === 'string')
-    return { note: who || undefined, search: target.contactName?.trim() || undefined };
+    return { note: who || target.note, search: target.contactName?.trim() || undefined };
 
   const numbers = summary.connections.filter(canSend);
   const choose = { note: 'Escolha quem recebe a mensagem.', search: who.name || undefined };
