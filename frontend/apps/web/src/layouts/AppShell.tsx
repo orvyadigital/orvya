@@ -229,9 +229,9 @@ function NotificationsBell() {
 }
 
 /**
- * Barra do topo, por dentro do painel e presa a ele, como a do Console admin: o botão do menu e, à direita, o teste grátis (a
- * partir de 1280 px; abaixo disso, no card do menu), o Orvya IA, antes da pesquisa (01/01/2027, pedido do dono), a pesquisa,
- * o "Adicionar", o Monitor de buscas e o sino. A conta fica no pé do menu. No celular, a pesquisa é só um botão.
+ * Barra do topo, presa acima da página e sem fundo próprio: à esquerda, o botão do menu, a pesquisa e, junto dela, o Orvya IA
+ * (02/01/2027, pedido do dono); à direita, o teste grátis (a partir de 1280 px; abaixo disso, no card do menu), o "Adicionar",
+ * o Monitor de buscas e o sino. A conta fica no pé do menu. No celular, a pesquisa é só um botão.
  * Sem a trilha desde 01/01/2027 (pedido do dono): quem diz onde a pessoa está são o título da página e o menu.
  */
 function Header() {
@@ -252,7 +252,6 @@ function Header() {
         aria-controls="main-navigation"
         aria-expanded={isMobile ? openMobile : open}
       />
-      {/* A pesquisa à esquerda e, junto dela, o Orvya IA (02/01/2027, pedido do dono); o resto, à direita. */}
       <HeaderSearch key={me.tenant?.id} className="max-md:hidden md:w-56 lg:w-72" />
       <CaptainLauncher />
       <TrialHeaderNotice className="max-xl:hidden md:ml-auto" />
