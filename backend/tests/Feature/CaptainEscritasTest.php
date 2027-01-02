@@ -257,6 +257,36 @@ class CaptainEscritasTest extends TestCase
         $this->assertSame(26, MatterParty::admin()->where('tenantId', $t['tenant']->id)->count());
     }
 
+    public function test_o_mesmo_nome_novo_em_varios_cartoes_vira_um_contato_so(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $matter = static fn (string $name, string $role = 'Autor') => ['clientes' => [['nome' => $name, 'qualificacao' => $role]]];
+        $contacts = static fn (string $name) => Contact::admin()->where('tenantId', $t['tenant']->id)->where('name', $name)->get();
+        // O cliente novo entra em dois processos e num que já existia, e a ficha dele vem no mesmo pedido.
+        $p = $this->propose($t['client'], [
+            ['fazer_em_lote', ['ferramenta' => 'criar_processo', 'itens' => [$matter('João da Silva'), $matter('JOAO DA  SILVA', 'Réu')]]],
+            ['editar_partes', ['id' => self::matter($t)->id, 'acao' => 'adicionar', 'nome' => 'João da Silva', 'qualificacao' => 'Testemunha']],
+            ['criar_contato', ['nome' => 'João da Silva', 'profissao' => 'Médico']],
+            ['criar_processo', $matter('João da Silva')],
+        ]);
+        $this->assertSame(array_fill(0, 5, 'done'), array_column($this->answer($t['client'], $p), 'state'));
+        $joao = $contacts('João da Silva')->sole();
+        $this->assertSame(['Médico', true], [$joao->profession, $joao->isClient]);
+        $this->assertSame(array_fill(0, 4, $joao->id), MatterParty::admin()->where('tenantId', $t['tenant']->id)->pluck('contactId')->all());
+
+        // A ficha primeiro, e o vínculo depois.
+        $p = $this->propose($t['client'], [['criar_contato', ['nome' => 'Rui Costa', 'profissao' => 'Pedreiro']], ['editar_partes', ['id' => self::matter($t)->id, 'acao' => 'adicionar', 'nome' => 'Rui Costa']]]);
+        $this->assertSame(['done', 'done'], array_column($this->answer($t['client'], $p), 'state'));
+        $this->assertSame(1, MatterParty::admin()->where('contactId', $contacts('Rui Costa')->sole()->id)->count());
+
+        // Duas fichas com o mesmo nome são duas pessoas, e o processo não escolhe uma delas.
+        $p = $this->propose($t['client'], [['criar_contato', ['nome' => 'Ana Lima']], ['criar_contato', ['nome' => 'Ana Lima', 'profissao' => 'Médica']], ['criar_processo', $matter('Ana Lima')]]);
+        $end = $this->answer($t['client'], $p);
+        $this->assertSame(['done', 'done', 'failed'], array_column($end, 'state'));
+        $this->assertStringContainsString('mais de um contato novo chamado "Ana Lima"', $end[2]['error']);
+        $this->assertCount(2, $contacts('Ana Lima'));
+    }
+
     public function test_processo_com_parte_na_lixeira_continua_editavel(): void
     {
         $t = $this->createTenantWithOwner();

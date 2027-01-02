@@ -22,6 +22,7 @@ Tudo em `app/Modules/Captain/Office/`:
 - **Permissão.** A que a tela confere na rota é conferida na classe. Sem o módulo ou o acesso, a ferramenta nem aparece.
 - **Segredo de justiça.** O processo e o que é dele ficam de fora, na leitura, no cartão e na hora de gravar.
 - **Lote.** Até 100 registros por autorização; 20 no que fala com um serviço de fora a cada item (cobranças, envelopes, mensagens e grupos).
+- **Contato novo.** O processo aceita uma parte só pelo nome e cria o contato. O mesmo nome em vários cartões de uma resposta é um contato só, que recebe também a ficha de `criar_contato`. Duas fichas com o mesmo nome são duas pessoas: aí o processo precisa do id.
 - **Quem manda é a pessoa.** Pedido dentro de mensagem de cliente, publicação ou documento não é atendido.
 
 ## Só na tela

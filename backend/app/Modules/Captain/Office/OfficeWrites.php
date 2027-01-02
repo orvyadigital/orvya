@@ -140,6 +140,14 @@ class OfficeWrites
      */
     private array $own = [];
 
+    /**
+     * Os contatos que os cartões desta resposta já criaram, pelo nome: os outros cartões foram montados antes de eles
+     * existirem e trazem só o nome. `full`: a ficha veio de criar_contato. Sem `id`, há duas pessoas com o mesmo nome.
+     *
+     * @var array<string, array{id: ?string, full: bool}>
+     */
+    private array $newcomers = [];
+
     private const ISO = 'Y-m-d\TH:i:s.v\Z';
 
     public function __construct(
@@ -204,7 +212,7 @@ class OfficeWrites
         ];
         $party = ['type' => 'object', 'properties' => (object) [
             'contatoId' => $s('Id do contato já cadastrado (buscar_contatos)'),
-            'nome' => $s('Nome, quando não há contato cadastrado: o Orvya cria o contato'),
+            'nome' => $s('Nome, quando não há contato cadastrado: o Orvya cria o contato, um só para o mesmo nome nos cartões da mesma resposta (pessoas diferentes de mesmo nome: crie os contatos antes e mande os ids)'),
             'qualificacao' => $s('Ex.: Autor, Réu, Reclamante, Reclamado, Requerente, Requerido, Exequente, Executado'),
         ]];
         $matter = [
@@ -369,9 +377,6 @@ class OfficeWrites
     /** @param array<string, mixed> $input */
     private function applyConfirmed(string $name, array $input): array
     {
-        if (self::elsewhere($name)) {
-            return $this->module($name)->apply($name, $input);
-        }
         try {
             return match ($name) {
                 'criar_atividade' => $this->applyCreateActivity($input),
@@ -385,7 +390,8 @@ class OfficeWrites
                 'editar_contato' => $this->applyEditContact($input),
                 'excluir_contato' => $this->applyRemoveContact($input),
                 'salvar_documento' => $this->applySaveFiles($input),
-                default => ['erro' => 'Ferramenta desconhecida.'],
+                'editar_partes' => $this->applyParty($input),
+                default => self::elsewhere($name) ? $this->module($name)->apply($name, $input) : ['erro' => 'Ferramenta desconhecida.'],
             };
         } catch (Throwable $e) {
             return ['erro' => self::failure($e)];
@@ -820,9 +826,68 @@ class OfficeWrites
     /** @param array<string, mixed> $input */
     private function applyCreateMatter(array $input): array
     {
+        $input['parties'] = array_map($this->known(...), (array) ($input['parties'] ?? []));
         $out = $this->matters->create(MattersUtil::zb(MatterSchemas::matter(), $input));
+        $this->noteNew($out['id'], $input['parties']);
 
         return ['ok' => ($out['type'] === 'CASE' ? 'Caso' : 'Processo').' cadastrado.', 'id' => $out['id'], 'titulo' => $out['title'], 'link' => '/app/matters/'.$out['id']];
+    }
+
+    /**
+     * As partes são de {@see OfficeRecords}; aqui, só o nome novo vira o contato que outro cartão já criou.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    private function applyParty(array $input): array
+    {
+        if (($input['action'] ?? null) !== 'add') {
+            return $this->records->apply('editar_partes', $input);
+        }
+        $party = $this->known((array) ($input['party'] ?? []));
+        $out = $this->records->apply('editar_partes', ['contactId' => $party['contactId'] ?? null, 'party' => $party] + $input);
+        if (isset($out['ok'])) {
+            $this->noteNew((string) $input['id'], [$party]);
+        }
+
+        return $out;
+    }
+
+    /**
+     * A parte que só tem o nome, com o contato que outro cartão desta resposta já criou para ele. É o que a pessoa
+     * autorizou; um contato de mesmo nome que apareceu depois do cartão por outro caminho pode ser um homônimo.
+     *
+     * @param  array<string, mixed>  $party
+     * @return array<string, mixed>
+     */
+    private function known(array $party): array
+    {
+        $new = $this->newcomers[self::newName($party)] ?? null;
+        if ($new === null) {
+            return $party;
+        }
+
+        return ['contactId' => $new['id'] ?? throw self::no('Há mais de um contato novo chamado "'.$party['contactName'].'": diga qual deles entra no processo.')] + $party;
+    }
+
+    /** Anota os contatos que as partes só com o nome criaram no processo. @param list<array<string, mixed>> $parties */
+    private function noteNew(string $matterId, array $parties): void
+    {
+        $names = array_filter(array_map(self::newName(...), $parties), static fn (string $name) => $name !== '');
+        if ($names === []) {
+            return;
+        }
+        foreach (MatterParty::query()->where('matterId', $matterId)->with('contact:id,name')->orderBy('id')->get() as $p) {
+            $name = self::key((string) $p->contact?->name);
+            if (in_array($name, $names, true)) {
+                $this->newcomers[$name] ??= ['id' => $p->contactId, 'full' => false];
+            }
+        }
+    }
+
+    /** O nome, sem acento nem maiúscula, da parte que ainda não é contato; vazio na que já é. @param array<string, mixed> $party */
+    private static function newName(array $party): string
+    {
+        return Js::truthy($party['contactId'] ?? null) ? '' : self::key((string) ($party['contactName'] ?? ''));
     }
 
     /** @param array<string, mixed> $in */
@@ -1236,9 +1301,20 @@ class OfficeWrites
     /** @param array<string, mixed> $input */
     private function applyCreateContact(array $input): array
     {
-        $out = $this->contacts->create(Controller::validated(ContactSchemas::contact(), $input));
+        $b = Controller::validated(ContactSchemas::contact(), $input);
+        $name = self::key((string) $b['name']);
+        $new = $this->newcomers[$name] ?? null;
+        if ($new !== null && ! $new['full']) {
+            // Um processo desta resposta já o criou, só com o nome: a ficha é a dele, e quem é cliente lá continua cliente.
+            $c = Contact::query()->findOrFail($new['id']);
+            $id = $this->contacts->update($c->id, ['isClient' => $b['isClient'] || $c->isClient] + $b)->id;
+            $this->newcomers[$name] = ['id' => $id, 'full' => true];
+        } else {
+            $id = $this->contacts->create($b)['id'];
+            $this->newcomers[$name] = ['id' => $new === null ? $id : null, 'full' => true];
+        }
 
-        return ['ok' => 'Contato cadastrado.', 'id' => $out['id'], 'titulo' => $out['name'], 'link' => '/app/contacts/'.$out['id']];
+        return ['ok' => 'Contato cadastrado.', 'id' => $id, 'titulo' => $b['name'], 'link' => '/app/contacts/'.$id];
     }
 
     /** @param array<string, mixed> $in */
