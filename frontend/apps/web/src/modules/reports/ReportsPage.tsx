@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Icon, PageHeader, Spinner, useToast } from '@orvya/ui';
+import { Button, Icon, Spinner, useToast } from '@orvya/ui';
 import { BI_TABS, DashboardsPanel, type Tab as BiTab } from '../dashboards/DashboardsPage';
 import { ActivitiesAnalysisPanel } from '../dashboards/ActivitiesAnalysisPage';
 import { api } from '@/lib/api';
@@ -103,161 +103,148 @@ export default function ReportsPage() {
 
   if (bi || analysis)
     return (
-      <>
-        <PageHeader title="Relatórios" />
-        <ReportSelector type={bi ? 'bi' : 'analysis'} reports={reports}>
-          <section aria-label={bi ? 'Business Intelligence' : 'Análise de atividades'} className="min-w-0">
-            {bi ? <DashboardsPanel tab={biTab} /> : <ActivitiesAnalysisPanel />}
-          </section>
-        </ReportSelector>
-      </>
+      <ReportSelector type={bi ? 'bi' : 'analysis'} reports={reports}>
+        <section aria-label={bi ? 'Business Intelligence' : 'Análise de atividades'} className="min-w-0">
+          {bi ? <DashboardsPanel tab={biTab} /> : <ActivitiesAnalysisPanel />}
+        </section>
+      </ReportSelector>
     );
 
   return (
-    <>
-      <PageHeader title="Relatórios" />
-      <ReportSelector type={type} reports={reports}>
-        <section
-          aria-labelledby="rp-title"
-          className="min-w-0 sa-block rounded-lg border border-border bg-card"
+    <ReportSelector type={type} reports={reports}>
+      <section aria-label={report.label} className="min-w-0 sa-block rounded-lg border border-border bg-card">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!busy && !badRange && !draftSelection) setApplied((old) => ({ ...old, [type]: draft }));
+          }}
+          className="p-4 md:p-5"
         >
-          {/* O relatório escolhido já aparece destacado na navegação ao lado: o título fica só para leitores de tela. */}
-          <h2 id="rp-title" className="sr-only">
-            {report.label}
-          </h2>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!busy && !badRange && !draftSelection) setApplied((old) => ({ ...old, [type]: draft }));
-            }}
-            className="p-4 md:p-5"
-          >
-            <fieldset disabled={busy} className="m-0 min-w-0 space-y-5 border-0 p-0">
-              <legend className="sr-only">Filtros de {report.label}</legend>
-              <ReportFilters
-                key={`${type}:${resetVersion[type] ?? 0}`}
-                type={type}
-                value={draft}
-                onChange={(value) => setDrafts((old) => ({ ...old, [type]: value }))}
-                labels={lookupLabels}
-                onLabel={(id, label) => setLookupLabels((old) => ({ ...old, [id]: label }))}
-              />
-              {badRange && (
-                <p role="alert" className="m-0 text-sm text-destructive">
-                  A data inicial deve ser anterior ou igual à data final.
+          <fieldset disabled={busy} className="m-0 min-w-0 space-y-5 border-0 p-0">
+            <legend className="sr-only">Filtros de {report.label}</legend>
+            <ReportFilters
+              key={`${type}:${resetVersion[type] ?? 0}`}
+              type={type}
+              value={draft}
+              onChange={(value) => setDrafts((old) => ({ ...old, [type]: value }))}
+              labels={lookupLabels}
+              onLabel={(id, label) => setLookupLabels((old) => ({ ...old, [id]: label }))}
+            />
+            {badRange && (
+              <p role="alert" className="m-0 text-sm text-destructive">
+                A data inicial deve ser anterior ou igual à data final.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+              <Button
+                type="submit"
+                variant={dirty ? 'default' : 'outline'}
+                disabled={busy || badRange || !!draftSelection || !dirty}
+                // Sem nada alterado, o botão desabilitado explica o motivo na dica (o padrão do Button com `title`);
+                // datas invertidas e seleção pendente já têm o aviso visível na tela, sem dica duplicada.
+                title={
+                  !busy && !badRange && !draftSelection && !dirty
+                    ? 'Altere um filtro para aplicar.'
+                    : undefined
+                }
+                icon={<Icon name="filter" />}
+              >
+                Aplicar filtros
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy || (!dirty && customized === 0)}
+                title={
+                  !busy && !dirty && customized === 0 ? 'Nenhum filtro alterado para restaurar.' : undefined
+                }
+                onClick={reset}
+              >
+                Restaurar padrão
+              </Button>
+            </div>
+          </fieldset>
+        </form>
+        {/* Resultado e arquivos na mesma linha: a quantidade à esquerda, os botões à direita. */}
+        <div className="space-y-4 rounded-b-lg border-t border-border bg-muted/30 p-4 md:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div role="status" aria-live="polite" aria-atomic="true" className="min-w-0">
+              {dirty || selection ? (
+                <div className="flex items-start gap-2 text-sm">
+                  <Icon name="info-circle" size="md" className="shrink-0 text-muted-foreground" />
+                  <div>
+                    <p className="m-0 font-normal">
+                      {dirty ? 'Alterações pendentes' : 'Selecione os dados do relatório'}
+                    </p>
+                    <p id="rp-export-hint" className="mb-0 mt-1 text-muted-foreground">
+                      {dirty ? pendingMessage : selection}
+                    </p>
+                  </div>
+                </div>
+              ) : count.isFetching ? (
+                <Spinner label="Consultando quantidade" />
+              ) : count.isError ? null : count.data?.count === 0 ? (
+                <p id="rp-export-hint" className="m-0 font-normal">
+                  Nenhum registro encontrado
+                </p>
+              ) : (
+                <p className="m-0 flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-2xl font-semibold tabular-nums">
+                    {count.data?.count.toLocaleString('pt-BR') ?? '—'}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {count.data?.unit === 'meses'
+                      ? count.data.count === 1
+                        ? 'mês no relatório'
+                        : 'meses no relatório'
+                      : count.data?.count === 1
+                        ? 'registro no relatório'
+                        : 'registros no relatório'}
+                  </span>
                 </p>
               )}
-              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-                <Button
-                  type="submit"
-                  variant={dirty ? 'default' : 'outline'}
-                  disabled={busy || badRange || !!draftSelection || !dirty}
-                  // Sem nada alterado, o botão desabilitado explica o motivo na dica (o padrão do Button com `title`);
-                  // datas invertidas e seleção pendente já têm o aviso visível na tela, sem dica duplicada.
-                  title={
-                    !busy && !badRange && !draftSelection && !dirty
-                      ? 'Altere um filtro para aplicar.'
-                      : undefined
-                  }
-                  icon={<Icon name="filter" />}
-                >
-                  Aplicar filtros
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={busy || (!dirty && customized === 0)}
-                  title={
-                    !busy && !dirty && customized === 0 ? 'Nenhum filtro alterado para restaurar.' : undefined
-                  }
-                  onClick={reset}
-                >
-                  Restaurar padrão
-                </Button>
-              </div>
-            </fieldset>
-          </form>
-          {/* Resultado e arquivos na mesma linha: a quantidade à esquerda, os botões à direita. */}
-          <div className="space-y-4 rounded-b-lg border-t border-border bg-muted/30 p-4 md:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div role="status" aria-live="polite" aria-atomic="true" className="min-w-0">
-                {dirty || selection ? (
-                  <div className="flex items-start gap-2 text-sm">
-                    <Icon name="info-circle" size="md" className="shrink-0 text-muted-foreground" />
-                    <div>
-                      <p className="m-0 font-normal">
-                        {dirty ? 'Alterações pendentes' : 'Selecione os dados do relatório'}
-                      </p>
-                      <p id="rp-export-hint" className="mb-0 mt-1 text-muted-foreground">
-                        {dirty ? pendingMessage : selection}
-                      </p>
-                    </div>
-                  </div>
-                ) : count.isFetching ? (
-                  <Spinner label="Consultando quantidade" />
-                ) : count.isError ? null : count.data?.count === 0 ? (
-                  <p id="rp-export-hint" className="m-0 font-normal">
-                    Nenhum registro encontrado
-                  </p>
-                ) : (
-                  <p className="m-0 flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-2xl font-semibold tabular-nums">
-                      {count.data?.count.toLocaleString('pt-BR') ?? '—'}
-                    </span>
-                    <span className="text-sm text-muted-foreground">
-                      {count.data?.unit === 'meses'
-                        ? count.data.count === 1
-                          ? 'mês no relatório'
-                          : 'meses no relatório'
-                        : count.data?.count === 1
-                          ? 'registro no relatório'
-                          : 'registros no relatório'}
-                    </span>
-                  </p>
-                )}
-              </div>
-              {/* Respiro à direita: com a bolha do chat na posição padrão do canto, os botões de exportação
-                  terminam antes da zona da bolha e nunca ficam cobertos por ela. */}
-              <div className="me-20 flex flex-wrap gap-2">
-                <Button
-                  disabled={disabled}
-                  loading={busy}
-                  aria-describedby={
-                    dirty || selection || count.data?.count === 0 ? 'rp-export-hint' : undefined
-                  }
-                  icon={<Icon name="file-alt" />}
-                  onClick={() => void generate('pdf')}
-                >
-                  Gerar PDF
-                </Button>
-                {target && (
-                  <Button
-                    variant="outline"
-                    disabled={disabled}
-                    icon={<Icon name="download" />}
-                    onClick={() => void generate('data')}
-                  >
-                    {target.name.endsWith('.csv') ? 'Exportar CSV' : 'Exportar planilha'}
-                  </Button>
-                )}
-              </div>
             </div>
-            {!dirty && !selection && count.isError && (
-              <ErrorCard error={count.error} onRetry={() => count.refetch()} />
-            )}
-            {!dirty && !selection && (
-              <>
-                <MirrorNotice mirror={count.data?.mirror} />
-                <MirrorCoverage
-                  mirror={count.data?.mirror}
-                  from={period.from}
-                  older="informe a data inicial do período"
-                />
-              </>
-            )}
+            {/* Respiro à direita: com a bolha do chat na posição padrão do canto, os botões de exportação
+                  terminam antes da zona da bolha e nunca ficam cobertos por ela. */}
+            <div className="me-20 flex flex-wrap gap-2">
+              <Button
+                disabled={disabled}
+                loading={busy}
+                aria-describedby={
+                  dirty || selection || count.data?.count === 0 ? 'rp-export-hint' : undefined
+                }
+                icon={<Icon name="file-alt" />}
+                onClick={() => void generate('pdf')}
+              >
+                Gerar PDF
+              </Button>
+              {target && (
+                <Button
+                  variant="outline"
+                  disabled={disabled}
+                  icon={<Icon name="download" />}
+                  onClick={() => void generate('data')}
+                >
+                  {target.name.endsWith('.csv') ? 'Exportar CSV' : 'Exportar planilha'}
+                </Button>
+              )}
+            </div>
           </div>
-        </section>
-      </ReportSelector>
-    </>
+          {!dirty && !selection && count.isError && (
+            <ErrorCard error={count.error} onRetry={() => count.refetch()} />
+          )}
+          {!dirty && !selection && (
+            <>
+              <MirrorNotice mirror={count.data?.mirror} />
+              <MirrorCoverage
+                mirror={count.data?.mirror}
+                from={period.from}
+                older="informe a data inicial do período"
+              />
+            </>
+          )}
+        </div>
+      </section>
+    </ReportSelector>
   );
 }
