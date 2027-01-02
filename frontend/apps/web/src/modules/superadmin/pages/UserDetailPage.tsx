@@ -41,7 +41,7 @@ import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useQueryFilters, ErrorCard, StatusBadge, TenantLink, useSaPerms } from '../ui';
 import { AuditList } from '../components/shared';
-import { PROFILE_LABEL } from '../format';
+import { browserName, PROFILE_LABEL, systemName } from '../format';
 import { UserStatusBadge as UserStatus } from './accounts/UsersTab';
 import { accountsPath } from '../paths';
 import { HeroHeader } from '../kit';
@@ -88,30 +88,7 @@ interface UserDetail {
 }
 const yn = (b: boolean) => (b ? 'Sim' : 'Não');
 
-const ua = (s: string | null) => {
-  if (!s) return '—';
-  const b = /Edg\//.test(s)
-    ? 'Edge'
-    : /Chrome\//.test(s)
-      ? 'Chrome'
-      : /Firefox\//.test(s)
-        ? 'Firefox'
-        : /Safari\//.test(s)
-          ? 'Safari'
-          : 'Navegador';
-  const os = /Windows/.test(s)
-    ? 'Windows'
-    : /Mac OS/.test(s)
-      ? 'macOS'
-      : /Android/.test(s)
-        ? 'Android'
-        : /iPhone|iPad/.test(s)
-          ? 'iOS'
-          : /Linux/.test(s)
-            ? 'Linux'
-            : '';
-  return `${b}${os ? ` · ${os}` : ''}`;
-};
+const ua = (s: string | null) => (s ? [browserName(s), systemName(s)].filter(Boolean).join(' · ') : '—');
 
 type UserModal = 'edit' | 'reset' | 'revoke' | 'unlock' | 'toggle' | null;
 

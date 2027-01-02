@@ -13,6 +13,7 @@ import {
   type Column,
 } from '@orvya/ui';
 import { date, relative } from '@/lib/format';
+import { browserName, systemName } from '../../format';
 import { HeroHeader, useUrlTab } from '../../kit';
 import { useOds, useOdsAction, useOdsPage } from '../client';
 import { odsPath } from '../paths';
@@ -44,34 +45,12 @@ interface Props {
   roles: Record<string, string>;
   can: OdsCan;
 }
-const browser = (ua: string) =>
-  /Edg\//.test(ua)
-    ? 'Edge'
-    : /Chrome\//.test(ua)
-      ? 'Chrome'
-      : /Firefox\//.test(ua)
-        ? 'Firefox'
-        : /Safari\//.test(ua)
-          ? 'Safari'
-          : 'Navegador';
-const system = (ua: string) =>
-  /Windows/.test(ua)
-    ? 'Windows'
-    : /Android/.test(ua)
-      ? 'Android'
-      : /iPhone|iPad/.test(ua)
-        ? 'iOS'
-        : /Mac OS/.test(ua)
-          ? 'macOS'
-          : /Linux/.test(ua)
-            ? 'Linux'
-            : '';
 
 const SESSION_COLUMNS: Column<Session>[] = [
   {
     key: 'device',
     header: 'Dispositivo',
-    render: (s) => (s.app ? `${s.app} · ${s.agent}` : `${browser(s.agent)} ${system(s.agent)}`),
+    render: (s) => (s.app ? `${s.app} · ${s.agent}` : `${browserName(s.agent)} ${systemName(s.agent)}`),
   },
   { key: 'ip', header: 'Endereço IP', render: (s) => s.ip ?? '—' },
   { key: 'last', header: 'Última atividade', render: (s) => relative(s.last_activity) },

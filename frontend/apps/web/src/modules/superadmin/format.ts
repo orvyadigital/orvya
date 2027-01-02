@@ -17,6 +17,32 @@ export const PROFILE_LABEL: Record<string, string> = {
   COORDINATOR: 'Coordenador',
 };
 
+/** Navegador, pelo identificador que ele envia. */
+export const browserName = (ua: string) =>
+  /Edg\//.test(ua)
+    ? 'Edge'
+    : /Chrome\//.test(ua)
+      ? 'Chrome'
+      : /Firefox\//.test(ua)
+        ? 'Firefox'
+        : /Safari\//.test(ua)
+          ? 'Safari'
+          : 'Navegador';
+
+/** Sistema, pelo mesmo identificador (vazio se ele não diz). O iPhone se apresenta "like Mac OS X": vem antes do macOS. */
+export const systemName = (ua: string) =>
+  /Windows/.test(ua)
+    ? 'Windows'
+    : /Android/.test(ua)
+      ? 'Android'
+      : /iPhone|iPad/.test(ua)
+        ? 'iOS'
+        : /Mac OS/.test(ua)
+          ? 'macOS'
+          : /Linux/.test(ua)
+            ? 'Linux'
+            : '';
+
 /** Valor para `<input type="datetime-local">` no fuso do navegador. */
 export function localDateTime(value: string | null | undefined) {
   if (!value) return '';

@@ -22,7 +22,7 @@ function List() {
   return <p>Lista de usuários ({location.search})</p>;
 }
 
-function open(isPrimary = false) {
+function open(isPrimary = false, sessions: object[] = [], search = '') {
   vi.spyOn(api, 'get').mockResolvedValue({
     user: {
       id: 'target',
@@ -37,13 +37,13 @@ function open(isPrimary = false) {
       createdAt: '2026-11-03T12:00:00Z',
     },
     memberships: [],
-    sessions: [],
+    sessions,
   });
   const remove = vi.spyOn(api, 'del').mockResolvedValue(undefined);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
-    <MemoryRouter initialEntries={['/superadmin/accounts/users/target']}>
+    <MemoryRouter initialEntries={[`/superadmin/accounts/users/target${search}`]}>
       <QueryClientProvider client={client}>
         <FeedbackProvider>
           <Routes>
@@ -74,6 +74,29 @@ it('confirma a exclusão global imediata e retorna para a lista após sucesso', 
   fireEvent.click(within(dialog).getByRole('button', { name: 'Excluir conta' }));
   await waitFor(() => expect(remove).toHaveBeenCalledExactlyOnceWith('/superadmin/users/target'));
   await screen.findByText('Lista de usuários (?tab=users)');
+});
+
+it('a sessão aberta no iPhone aparece como iOS, e não como macOS', async () => {
+  const session = (id: string, userAgent: string) => ({
+    id,
+    userAgent,
+    createdAt: '2026-11-03T12:00:00Z',
+    lastSeenAt: '2026-11-03T12:00:00Z',
+    ip: null,
+    tenantName: null,
+    impersonation: false,
+  });
+  const safari = 'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+  open(
+    false,
+    [
+      session('a', `Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) ${safari}`),
+      session('b', `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${safari}`),
+    ],
+    '?tab=sessions',
+  );
+  expect(await screen.findByText('Safari · iOS')).toBeTruthy();
+  expect(screen.getByText('Safari · macOS')).toBeTruthy();
 });
 
 it('não oferece exclusão do administrador padrão', async () => {
