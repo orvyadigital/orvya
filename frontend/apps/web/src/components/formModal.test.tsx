@@ -1,5 +1,14 @@
 import { useState } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmDialog, FeedbackProvider, FormModal, Modal, ModalActions } from '@orvya/ui';
 
@@ -263,6 +272,27 @@ describe('padrões dos modais', () => {
       </Modal>,
     );
     expect(panel().style.width).toBe('var(--size-modal-w-xl)');
+  });
+
+  it('clicar ao lado do modal fecha; na barra de rolagem da tela, não', () => {
+    const onClose = vi.fn();
+    render(
+      <Modal open onClose={onClose} title="Longo">
+        Conteúdo
+      </Modal>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Longo' });
+    // Tela de 1000 px com uma barra de 6 px: nas duas áreas, o alvo do clique é o próprio diálogo.
+    Object.defineProperties(dialog, { offsetWidth: { value: 1000 }, clientWidth: { value: 994 } });
+    const press = (offsetX: number) => {
+      const event = createEvent.pointerDown(dialog, { button: 0 });
+      Object.defineProperty(event, 'offsetX', { value: offsetX });
+      fireEvent(dialog, event);
+    };
+    press(996);
+    expect(onClose).not.toHaveBeenCalled();
+    press(20);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('o rodapé padrão tem Cancelar só em texto antes da ação, que envia o formulário indicado', () => {

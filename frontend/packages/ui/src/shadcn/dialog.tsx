@@ -69,6 +69,14 @@ const DIALOG_ENTER = 'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:d
 const DIALOG_PANEL =
   'relative grid w-full gap-4 rounded-lg bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border dark:ring-ink-neutral/10 outline-none';
 
+/** Clique na barra de rolagem do elemento: o navegador dá o próprio elemento como alvo, como num clique na área dele. */
+function onScrollbar({ currentTarget: box, nativeEvent }: React.PointerEvent<HTMLElement>) {
+  return (
+    (box.offsetWidth > box.clientWidth && nativeEvent.offsetX >= box.clientWidth) ||
+    (box.offsetHeight > box.clientHeight && nativeEvent.offsetY >= box.clientHeight)
+  );
+}
+
 function DialogContent({
   className,
   children,
@@ -80,7 +88,8 @@ function DialogContent({
   showCloseButton?: boolean;
   /**
    * Sem rolagem interna: o conteúdo do Radix ocupa a tela inteira, rola como uma página e leva o painel (`panelClassName`
-   * e `style`) dentro dele, na altura do que tiver. Clicar fora do painel conta como clique fora do diálogo.
+   * e `style`) dentro dele, na altura do que tiver. Clicar fora do painel conta como clique fora do diálogo, menos na barra
+   * de rolagem.
    */
   pageScroll?: boolean;
   panelClassName?: string;
@@ -134,7 +143,7 @@ function DialogContent({
             ? (event) => {
                 props.onPointerDown?.(event);
                 // A área em volta do painel pertence ao conteúdo do Radix: o clique nela equivale a clicar no fundo.
-                if (event.target === event.currentTarget && presentation.active)
+                if (event.target === event.currentTarget && presentation.active && !onScrollbar(event))
                   props.onPointerDownOutside?.(event as never);
               }
             : props.onPointerDown
