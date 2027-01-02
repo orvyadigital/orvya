@@ -119,6 +119,22 @@ class AlertMailTest extends TestCase
         $this->assertSame(['userId' => $lawyer->id, 'prefKey' => 'hearings', 'activityId' => $created->json('id')], $mail->payload['authorization']);
     }
 
+    public function test_evento_de_varios_dias_traz_as_duas_datas(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $lawyer] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $this->userPreferences($lawyer->id);
+        $event = $this->catalogTitle($c, 'EVENT', 'Congresso') + ['responsibleId' => $lawyer->id];
+
+        $c->post('/activities', $event + ['startAt' => '2026-12-22T17:00:00.000Z', 'endAt' => '2026-12-24T21:00:00.000Z'])->assertStatus(201);
+        $c->post('/activities', $event + ['allDay' => true, 'startAt' => '2026-12-22T03:00:00.000Z', 'endAt' => '2026-12-24T03:00:00.000Z'])->assertStatus(201);
+
+        $mails = $this->mails($lawyer->email, 'alert.calendar');
+        $this->assertCount(2, $mails);
+        $this->assertStringContainsString('22/12/2026 às 14:00 – 24/12/2026 às 18:00 (horário de Brasília)', (string) $mails[0]->payload['html']);
+        $this->assertStringContainsString('22/12/2026 – 24/12/2026', (string) $mails[1]->payload['html']);
+    }
+
     public function test_publicacoes_importadas_vao_inteiras_e_so_para_quem_abre_publicacoes(): void
     {
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();

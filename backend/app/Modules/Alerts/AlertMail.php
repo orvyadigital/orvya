@@ -333,14 +333,14 @@ final class AlertMail
     private static function agendaWhen(Activity $a, string $zone, ?string $day): string
     {
         $time = $a->startAt && ! $a->allDay
-            ? self::time($a->startAt, $zone).($a->endAt ? ' – '.self::time($a->endAt, $zone) : '').' ('.self::zoneLabel($a->startAt, $zone).')'
+            ? self::time($a->startAt, $zone).self::until($a, $zone).' ('.self::zoneLabel($a->startAt, $zone).')'
             : null;
         $date = $a->dueDate?->format('Y-m-d');
         if ($day === null || $date === $day) {
             return $time ?? 'Dia inteiro ou sem horário definido';
         }
 
-        return $date === null ? 'Sem data' : Reports::fmtDate($a->dueDate).($time !== null ? " às $time" : '');
+        return $date === null ? 'Sem data' : Reports::fmtDate($a->dueDate).($time !== null ? " às $time" : self::until($a));
     }
 
     /**
@@ -760,10 +760,29 @@ final class AlertMail
             return 'Sem data';
         }
         if ($a->startAt && ! $a->allDay) {
-            return "$day às ".self::time($a->startAt).($a->endAt ? ' – '.self::time($a->endAt) : '').' (horário de Brasília)';
+            return "$day às ".self::time($a->startAt).self::until($a).' (horário de Brasília)';
         }
 
-        return $day;
+        return $day.self::until($a);
+    }
+
+    /**
+     * Término ao lado do início, como na Agenda: " – 15:30" ou, em outro dia, " – 24/12/2026 às 18:00"; no dia inteiro, só o
+     * último dia, se não for o primeiro.
+     */
+    private static function until(Activity $a, string $zone = self::ZONE): string
+    {
+        if (! $a->startAt || ! $a->endAt) {
+            return '';
+        }
+        // O dia inteiro é contado em Brasília, seja qual for o fuso da pessoa.
+        $zone = $a->allDay ? self::ZONE : $zone;
+        $sameDay = self::local($a->endAt, $zone)->isSameDay(self::local($a->startAt, $zone));
+        if ($a->allDay) {
+            return $sameDay ? '' : ' – '.self::local($a->endAt)->format('d/m/Y');
+        }
+
+        return ' – '.($sameDay ? self::time($a->endAt, $zone) : self::dateTime($a->endAt, $zone));
     }
 
     private static function status(Activity $a): string

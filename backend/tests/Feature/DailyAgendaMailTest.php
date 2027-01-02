@@ -121,6 +121,21 @@ class DailyAgendaMailTest extends TestCase
         $this->assertStringContainsString('Audiência · 14:00 – 15:00 (horário de Brasília)', (string) $this->mail($recife->email, 'alerts.dailyDigest')->payload['text']);
     }
 
+    public function test_o_que_termina_em_outro_dia_traz_a_data_do_termino(): void
+    {
+        ['tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $lawyer] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $event = ['type' => 'EVENT', 'responsibleId' => $lawyer->id, 'createdById' => $lawyer->id];
+        $this->activity($tenant->id, $event + ['title' => 'Congresso', 'startAt' => Carbon::parse('2026-11-10T17:00:00Z'), 'endAt' => Carbon::parse('2026-11-12T21:00:00Z')]);
+        $this->activity($tenant->id, $event + ['title' => 'Viagem', 'allDay' => true, 'dueDate' => self::at('2026-11-05'), 'startAt' => Carbon::parse('2026-11-05T03:00:00Z'), 'endAt' => Carbon::parse('2026-11-06T03:00:00Z'), 'status' => 'DONE', 'completedAt' => Carbon::parse('2026-11-10T18:00:00Z')]);
+
+        app(JobsService::class)->runNow('alerts.dailyDigest', ['tenantId' => $tenant->id, 'now' => self::MORNING]);
+        app(JobsService::class)->runNow('alerts.dailyReport', ['tenantId' => $tenant->id, 'now' => self::EVENING]);
+
+        $this->assertStringContainsString('Evento · 14:00 – 12/11/2026 às 18:00 (horário de Brasília)', (string) $this->mail($lawyer->email, 'alerts.dailyDigest')->payload['text']);
+        $this->assertStringContainsString('Evento · 05/11/2026 – 06/11/2026', (string) $this->mail($lawyer->email, 'alerts.dailyReport')->payload['text']);
+    }
+
     public function test_relatorio_do_dia_divide_em_cumpridas_nao_cumpridas_e_pendentes(): void
     {
         ['user' => $owner, 'tenant' => $tenant] = $this->createTenantWithOwner(['name' => 'Silva & Associados']);
