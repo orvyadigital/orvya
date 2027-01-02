@@ -85,6 +85,17 @@ it('o chevron respeita o mínimo de caracteres e fecha a lista sem alterar o val
   expect(change).not.toHaveBeenCalled();
 });
 
+it('a lista continua aberta quando o teclado do celular sobe e muda a altura da janela', async () => {
+  const load = vi.fn().mockResolvedValue(options);
+  render(<Autocomplete aria-label="Cliente" value={null} onChange={vi.fn()} load={load} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar opções' }));
+  await screen.findByRole('option', { name: 'Ana' });
+  act(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  expect(screen.getByRole('option', { name: 'Ana' })).toBeTruthy();
+});
+
 it('não abre a lista de um campo desabilitado', () => {
   const load = vi.fn().mockResolvedValue(options);
   render(<Autocomplete aria-label="Cliente" value={null} onChange={vi.fn()} load={load} disabled />);

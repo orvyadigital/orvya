@@ -257,9 +257,11 @@ export function SelectSearchControl({
   const trigger = useRef<HTMLInputElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const wasOpen = useRef(false);
+  const windowWidth = useRef(0);
   useLayoutEffect(() => {
     if (wasOpen.current && !open) restoreFocus(trigger.current);
     wasOpen.current = open;
+    windowWidth.current = window.innerWidth;
   }, [open]);
   const field = (editing: boolean) => (
     <OptionSearch
@@ -282,7 +284,11 @@ export function SelectSearchControl({
       open={open}
       value={value ?? ''}
       disabled={inputProps.disabled}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        // O Select fecha quando a janela muda de tamanho, e o teclado do celular, ao subir, muda a altura dela.
+        if (window.event?.type === 'resize' && window.innerWidth === windowWidth.current) return;
+        onOpenChange(next);
+      }}
     >
       <SelectTrigger
         asChild
