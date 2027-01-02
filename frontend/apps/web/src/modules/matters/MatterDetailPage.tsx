@@ -1,7 +1,6 @@
 import { useMatterSectionScroll } from './useMatterSectionScroll';
 import { FieldHistoryModal } from '@/modules/history/FieldHistory';
-import { cn } from '@orvya/ui/lib/utils';
-import { copyPillClass, financialSections, MonitorIcon, monitorPillClass } from './components';
+import { financialSections, headerCircleClass, MonitorIcon } from './components';
 import { Badge, Tabs, Skeleton, ModalActions, type IconName, type TabSection } from '@orvya/ui';
 import { TagPicker } from '../tags/TagPicker';
 import { Link } from 'react-router-dom';
@@ -454,15 +453,15 @@ export default function MatterDetailPage() {
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span>Ficha {m.recordNumber}</span>
                 {m.cnjFormatted && (
-                  // No toque, o link do tribunal (16 px) ganha área de clique invisível e se afasta para não se sobrepor.
-                  <span className="inline-flex items-center gap-2 pointer-coarse:gap-3">
+                  // Copiar, tribunal e monitoramento no desenho e no tamanho das ações à direita (02/01/2027, pedido do dono).
+                  <span className="inline-flex items-center gap-0.5">
                     <span className="tabular-nums">{m.cnjFormatted}</span>
                     <CopyButton
                       circle
                       text={m.cnjFormatted}
                       label="Copiar número CNJ"
                       message="Número CNJ copiado."
-                      className={copyPillClass}
+                      className="-my-1.5"
                     />
                     {m.tribunalUrl && (
                       <a
@@ -471,9 +470,9 @@ export default function MatterDetailPage() {
                         rel="noopener noreferrer"
                         aria-label="Abrir no tribunal (nova aba)"
                         title="Abrir no tribunal"
-                        className="relative inline-flex size-4 items-center justify-center text-muted-foreground hover:text-foreground pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5"
+                        className={headerCircleClass}
                       >
-                        <Icon name="external-link" size="xs" />
+                        <Icon name="external-link" />
                       </a>
                     )}
                   </span>
@@ -485,7 +484,7 @@ export default function MatterDetailPage() {
                   <MonitorIcon
                     monitored={m.isMonitored}
                     status={m.monitorStatus}
-                    className={cn(monitorPillClass, 'text-foreground')}
+                    className={headerCircleClass}
                   />
                 )}
               </span>

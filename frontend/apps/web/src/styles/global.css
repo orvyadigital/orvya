@@ -1362,3 +1362,30 @@ html:has(
   z-index: 2147483001 !important;
   pointer-events: auto;
 }
+
+/* Ícones do cabeçalho das páginas do app no mesmo tamanho à vista (02/01/2027, pedido do dono): a caixa é a mesma, mas cada desenho
+   a ocupa de um jeito (o do WhatsApp, inteira; o de gerar documento, pouco mais da metade). A escala leva todos a uns 14 px. */
+:root[data-shell='app'] [data-slot='page-header'] {
+  .app-icon[data-symbol='plus'] > svg {
+    scale: 1.08;
+  }
+  .app-icon[data-symbol='whatsapp'] > svg {
+    scale: 0.88;
+  }
+  .app-icon[data-symbol='bell-slash'] > svg {
+    scale: 1.06;
+  }
+  .app-icon:is([data-symbol='bell'], [data-symbol='copy']) > svg {
+    scale: 0.94;
+  }
+  .app-icon[data-symbol='file-edit'] > svg {
+    scale: 1.15;
+    translate: 0 -6%;
+  }
+  .app-icon[data-symbol='external-link'] > svg {
+    scale: 1.12;
+  }
+  .app-icon[data-symbol^='wifi'] > svg {
+    scale: 0.96;
+  }
+}
