@@ -152,6 +152,25 @@ describe('detalhe da integração', () => {
     expect(screen.queryByText('Conexão verificada')).toBeNull();
   });
 
+  it('o teste refeito atualiza a situação e o alerta do cabeçalho', async () => {
+    const refused = { ok: false, at: '2026-11-09T10:00:00Z', error: 'Credencial recusada.' };
+    const data = {
+      overview: [
+        summary('storage', 'Armazenamento', { state: 'error', stateLabel: 'Com erro', lastTest: refused }),
+      ],
+    };
+    vi.spyOn(api, 'post').mockImplementation((async () => {
+      data.overview = OVERVIEW;
+      return { ok: true };
+    }) as never);
+    renderPage('/superadmin/integrations/storage', data);
+    const head = within(await screen.findByRole('region', { name: 'Resumo' }));
+    expect(head.getByText('Credencial recusada.')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Testar' }));
+    expect(await head.findByText('Ativa', { selector: '[data-slot="badge"]' })).toBeTruthy();
+    expect(head.queryByText('Credencial recusada.')).toBeNull();
+  });
+
   it('mantém os comandos de alteração ocultos para suporte', async () => {
     auth.role = 'SUPPORT';
     renderPage('/superadmin/integrations/storage');

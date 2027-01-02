@@ -186,8 +186,10 @@ export function useIntegrationMutation(
 
 /** Teste de integração: andamento e desfecho no mesmo aviso; o cabeçalho da página mostra o último resultado gravado. */
 export function useIntegrationTest(path: string, loading?: string) {
+  const qc = useQueryClient();
   return useTestAction<TestResult, unknown>(path, {
     loading,
+    onDone: () => void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] }),
     outcome: (r) =>
       r.ok
         ? {
