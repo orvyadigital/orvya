@@ -145,9 +145,9 @@ class MatterImport
 
     /**
      * Cliente da linha: o contato com o mesmo CPF/CNPJ, ou com o mesmo nome (sem documento que conflite); sem nenhum dos
-     * dois, um contato novo com o nome (e o documento) da planilha.
+     * dois, um contato novo com o nome (e o documento) da planilha, criado junto com o processo.
      *
-     * @return array{contactId: string, label: string}|null
+     * @return array{contactId?: string, contactName?: string, contact?: array<string, mixed>, label: string}|null
      */
     private function client(string $name, string $document): ?array
     {
@@ -171,12 +171,9 @@ class MatterImport
             return ['contactId' => $found->id, 'label' => $found->name];
         }
 
+        $name = mb_substr($name, 0, 200);
         $documents = $document === '' ? [] : [strlen($document) === 14 ? 'cnpj' : 'cpf' => $document];
-        $contact = Contact::query()->create([
-            'tenantId' => Ctx::tenantId(), 'kind' => strlen($document) === 14 ? 'COMPANY' : 'PERSON', 'name' => mb_substr($name, 0, 200),
-            'isClient' => true, 'documents' => Js::obj($documents), 'createdById' => Ctx::userId(),
-        ]);
 
-        return ['contactId' => $contact->id, 'label' => $contact->name];
+        return ['contactName' => $name, 'contact' => ['kind' => strlen($document) === 14 ? 'COMPANY' : 'PERSON', 'documents' => Js::obj($documents)], 'label' => $name];
     }
 }

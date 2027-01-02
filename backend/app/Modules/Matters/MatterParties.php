@@ -40,7 +40,8 @@ class MatterParties
     /**
      * Resolve contatos/qualificações "creatable" e grava as partes do processo. Chame dentro de uma transação.
      * O polo vem do cadastro; sem ele (clientes antigos da API, edição pelo detalhe), segue a qualificação e, se ela não
-     * tiver polo conhecido, mantém `$keepPole` (o polo anterior da parte editada).
+     * tiver polo conhecido, mantém `$keepPole` (o polo anterior da parte editada). `contact` traz o tipo e os documentos
+     * do contato novo, quando se sabem (importação).
      */
     public function writeParties(string $matterId, array $parties, ?string $retainedId = null, ?string $keepPole = null): void
     {
@@ -55,7 +56,7 @@ class MatterParties
         foreach ($rows as $p) {
             $contactId = Js::truthy($p['contactId'] ?? null) ? $p['contactId'] : null;
             if ($contactId === null) {
-                $contactId = Contact::query()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => $p['contactName'], 'isClient' => $p['isClient'], 'createdById' => $userId])->id;
+                $contactId = Contact::query()->create(['tenantId' => $tenantId, 'name' => $p['contactName'], 'isClient' => $p['isClient'], 'createdById' => $userId] + ($p['contact'] ?? []) + ['kind' => 'PERSON'])->id;
             } elseif ($p['isClient']) {
                 Contact::query()->where('id', $contactId)->where('isClient', false)->update(['isClient' => true]);
             }

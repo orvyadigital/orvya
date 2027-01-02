@@ -12,6 +12,7 @@ use App\Models\MatterParty;
 use App\Models\Publication;
 use App\Models\Tenant;
 use Illuminate\Support\Carbon;
+use RuntimeException;
 use Tests\TestCase;
 
 /** Importação para quem migra: CSV e XLSX, mapeamento de colunas com prévia, planilha modelo e processos por CNJ. */
@@ -135,6 +136,15 @@ class SpreadsheetImportTest extends TestCase
         $res = $t['client']->upload('/matters/import', 'file', "numero_cnj\n$a\n$b\n", 'processos.csv')->assertOk()->assertJsonPath('created', 1);
         $this->assertSame([['line' => 3, 'message' => 'Não deu tempo de importar esta linha: use Reimportar para continuar.']], $res->json('errors'));
         $this->assertSame("numero_cnj\n$b\n", $res->json('rejectedCsv'));
+    }
+
+    public function test_linha_que_falha_no_cadastro_nao_deixa_o_contato_solto(): void
+    {
+        $t = $this->createTenantWithOwner();
+        Contact::created(static fn () => throw new RuntimeException('falha sintética do banco'));
+        $t['client']->upload('/matters/import', 'file', "numero_cnj;cliente\n".self::cnj().";Cliente Novo\n", 'processos.csv')->assertOk()
+            ->assertJsonPath('created', 0)->assertJsonPath('errors.0.message', 'Não foi possível cadastrar o processo');
+        $this->assertSame([0, 0], [Contact::admin()->where('tenantId', $t['tenant']->id)->count(), Matter::admin()->where('tenantId', $t['tenant']->id)->count()]);
     }
 
     public function test_processo_restrito_ja_cadastrado_nao_e_revelado_a_quem_nao_o_ve(): void
