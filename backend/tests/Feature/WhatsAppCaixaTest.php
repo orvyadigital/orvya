@@ -8,6 +8,7 @@ use App\Models\TeamMember;
 use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppConversationEvent;
 use App\Models\WhatsAppMessage;
+use App\Modules\WhatsApp\ConversationLog;
 use App\Modules\WhatsApp\ConversationSnooze;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -69,6 +70,17 @@ class WhatsAppCaixaTest extends TestCase
         $other['client']->get("/whatsapp/conversations/{$c->id}/events")->assertStatus(404);
         $other['client']->del("/whatsapp/notes/$note")->assertStatus(404);
         $this->assertSame(1, WhatsAppConversationEvent::admin()->where('id', $note)->count());
+    }
+
+    public function test_os_registros_automaticos_nao_tiram_da_tela_a_nota_antiga(): void
+    {
+        $t = $this->office();
+        $c = $this->conversation($this->number($t));
+        $note = $t['client']->post("/whatsapp/conversations/{$c->id}/notes", ['body' => 'Combinado na reunião'])->assertOk()->json('id');
+        WhatsAppConversationEvent::admin()->where('id', $note)->update(['createdAt' => Carbon::now()->subDay()]);
+        WhatsAppConversationEvent::insertRows(array_fill(0, 301, ['tenantId' => $c->tenantId, 'conversationId' => $c->id, 'type' => ConversationLog::CLOSED]), 'admin');
+        $items = $t['client']->get("/whatsapp/conversations/{$c->id}/events")->assertOk()->assertJsonCount(301, 'items')->json('items');
+        $this->assertSame([$note, 'NOTE', 'CLOSED'], [$items[0]['id'], $items[0]['type'], $items[300]['type']]);
     }
 
     public function test_adiada_sai_da_caixa_e_volta_na_hora(): void

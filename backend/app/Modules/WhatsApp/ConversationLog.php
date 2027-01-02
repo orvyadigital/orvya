@@ -41,6 +41,9 @@ class ConversationLog
 
     private const LIMIT = 300;
 
+    /** As notas não contam com os registros automáticos, que numa conversa movimentada as tirariam da tela. */
+    private const NOTES = 1000;
+
     public function __construct(private WhatsAppAccess $access, private AlertsService $alerts) {}
 
     /** @param array<string, mixed> $payload @param ?string $userId quem fez; nulo, o sistema */
@@ -92,7 +95,11 @@ class ConversationLog
     public function items(string $conversationId): array
     {
         $c = $this->access->conversation($conversationId);
-        $rows = WhatsAppConversationEvent::query()->where('conversationId', $c->id)->orderByDesc('createdAt')->orderByDesc('id')->limit(self::LIMIT)->get()->reverse()->values()->all();
+        $latest = static fn (string $operator, int $limit) => WhatsAppConversationEvent::query()->where('conversationId', $c->id)->where('type', $operator, self::NOTE)
+            ->orderByDesc('createdAt')->orderByDesc('id')->limit($limit)->select('id');
+        $rows = WhatsAppConversationEvent::query()->where('conversationId', $c->id)
+            ->where(static fn ($w) => $w->whereIn('id', $latest('=', self::NOTES))->orWhereIn('id', $latest('<>', self::LIMIT)))
+            ->orderBy('createdAt')->orderBy('id')->get()->all();
 
         return ['items' => self::present($rows)];
     }
