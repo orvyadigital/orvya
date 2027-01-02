@@ -351,15 +351,16 @@
   gap: 8px;
   padding: 4px 8px 0;
 }
-.wa-write > [data-slot='alert'] {
-  width: auto;
-  margin: 4px 12px 12px;
-}
-/* Só leitura: sem o cabeçalho, o aviso ocupa o cartão. */
-.wa-write:first-child > [data-slot='alert'] {
-  margin: 0;
+/* O aviso no lugar do campo (a janela de 24 horas, o bloqueio) é o próprio cartão: sem borda nem fundo dele, no alinhamento
+   do cabeçalho. O fundo dos avisos (rhea.css) vem com o peso de um id: daí o !important. */
+.wa-chat .wa-box-card .wa-write > [data-slot='alert'] {
+  padding: 8px 16px 16px;
   border: 0;
-  border-radius: 15px;
+  background: transparent !important;
+}
+/* Só leitura: sem o cabeçalho, o mesmo espaço em cima e embaixo. */
+.wa-chat .wa-box-card .wa-write:first-child > [data-slot='alert'] {
+  padding-top: 16px;
 }
 /* O contorno é o do cartão: o campo da nota não leva o dele, nem com o mouse nem em foco (field-focus.css). */
 .wa-notebox [data-slot='mention-input-control'] {
