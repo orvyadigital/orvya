@@ -6,6 +6,7 @@ import {
   daysBetween,
   daysInMonthYM,
   isValidLocalDate,
+  maxDate,
   minDate,
   plusDays,
   plusMonthsClamped,
@@ -273,8 +274,9 @@ function cutoffAt(end: LocalDate, months: number, pause: Pause | null): LocalDat
 /**
  * Corte na dívida: o ajuizamento menos os dias de suspensão e, depois, menos o prazo em meses. Com marco interruptivo
  * anterior, as parcelas não prescritas na data dele ficam preservadas enquanto o prazo reiniciado (integral ou pela
- * metade, com arredondamento para baixo, sem reduzir o prazo original) não terminar antes do ajuizamento. Não calcula
- * valores, decadência nem prescrição do fundo de direito.
+ * metade, com arredondamento para baixo, sem reduzir o prazo original) não terminar antes do ajuizamento: a suspensão
+ * anterior ao marco conta no prazo que corria até ele, e a posterior, no reiniciado. Não calcula valores, decadência nem
+ * prescrição do fundo de direito.
  */
 export function prescription(input: PrescriptionInput): PrescriptionResult {
   const { months, firstDue, lastDue, filing } = input;
@@ -293,23 +295,17 @@ export function prescription(input: PrescriptionInput): PrescriptionResult {
   const memory = [`Prazo prescricional: ${months} meses. Ajuizamento: ${formatDateBR(filing)}.`];
 
   // Suspensão: dias em que o prazo não corre, no máximo até a véspera do ajuizamento.
-  let cutoff = cutoffAt(filing, months, null);
-  let suspended = 0;
-  let suspensionNote: string | null = null;
+  let pause: Pause | null = null;
   const s = input.suspension;
   if (s?.start) {
     if (!isValidLocalDate(s.start)) return { ok: false, error: 'Data inicial da suspensão inválida.' };
     if (s.end && (!isValidLocalDate(s.end) || s.end < s.start))
       return { ok: false, error: 'O fim da suspensão não pode ser anterior ao início.' };
     if (s.start >= filing) return { ok: false, error: 'A suspensão precisa começar antes do ajuizamento.' };
-    const last = s.end && s.end < filing ? s.end : plusDays(filing, -1);
-    const withSuspension = cutoffAt(filing, months, { start: s.start, last });
-    if (withSuspension !== cutoff) suspended = daysBetween(s.start, last) + 1;
-    cutoff = withSuspension;
-    const until = s.end && s.end < filing ? formatDateBR(s.end) : `o ajuizamento (${formatDateBR(filing)})`;
-    suspensionNote = `Suspensão: ${formatDateBR(s.start)} até ${until}, ${formatDayCount(suspended)}, ${suspended > 0 ? 'com efeito sobre a dívida' : 'sem efeito sobre a dívida'}.`;
+    pause = { start: s.start, last: s.end && s.end < filing ? s.end : plusDays(filing, -1) };
   }
 
+  let mark: { date: LocalDate; ends: LocalDate } | null = null;
   let interruptionNote: string | null = null;
   const it = input.interruption;
   if (it?.date) {
@@ -318,10 +314,27 @@ export function prescription(input: PrescriptionInput): PrescriptionResult {
       return { ok: false, error: 'O marco interruptivo precisa ser anterior ao ajuizamento.' };
     const restart = it.effect === 'HALF' ? Math.floor(months / 2) : months;
     interruptionNote = `Marco interruptivo anterior: ${formatDateBR(it.date)} — reinício ${it.effect === 'HALF' ? 'pela metade' : 'integral'} por ${restart} meses.`;
-    const preserved = plusMonthsClamped(it.date, -months);
-    // O prazo reiniciado não pode terminar antes do ajuizamento (descontada a suspensão posterior ao marco).
-    const restartEnds = plusMonthsClamped(it.date, restart);
-    if (plusDays(filing, -suspended) <= restartEnds && preserved < cutoff) cutoff = preserved;
+    mark = { date: it.date, ends: plusMonthsClamped(it.date, restart) };
+  }
+
+  const cutoffWith = (p: Pause | null): LocalDate => {
+    const original = cutoffAt(filing, months, p);
+    if (!mark) return original;
+    // O prazo reiniciado não pode terminar antes do ajuizamento, descontados os dias suspensos desde o marco.
+    const after = p && p.last >= mark.date ? daysBetween(maxDate(p.start, mark.date), p.last) + 1 : 0;
+    return plusDays(filing, -after) <= mark.ends
+      ? minDate(original, cutoffAt(mark.date, months, p))
+      : original;
+  };
+  const cutoff = cutoffWith(pause);
+
+  let suspensionNote: string | null = null;
+  if (pause) {
+    // Com efeito é mudar o corte; sem efeito, nenhum dia foi descontado da dívida.
+    const effective = cutoff !== cutoffWith(null);
+    const days = effective ? daysBetween(pause.start, pause.last) + 1 : 0;
+    const until = s?.end && s.end < filing ? formatDateBR(s.end) : `o ajuizamento (${formatDateBR(filing)})`;
+    suspensionNote = `Suspensão: ${formatDateBR(pause.start)} até ${until}, ${formatDayCount(days)}, ${effective ? 'com efeito sobre a dívida' : 'sem efeito sobre a dívida'}.`;
   }
 
   let status: PrescriptionStatus;

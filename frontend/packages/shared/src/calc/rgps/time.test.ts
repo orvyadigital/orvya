@@ -149,6 +149,35 @@ describe('prescrição de parcelas sucessivas', () => {
     );
   });
 
+  it.each([
+    // O reinício pela metade acabou em 01/12/2021: a suspensão de antes do marco não o estende.
+    ['2019-06-01', 'HALF', '2018-01-01', '2018-12-31', '2016-06-01', '365 dias, com efeito'],
+    // O marco preserva também o que só estava em tempo nele por causa da suspensão anterior.
+    ['2020-06-01', 'FULL', '2018-01-01', '2018-12-31', '2014-06-02', '365 dias, com efeito'],
+    // Longe do ajuizamento, mas ainda dentro do prazo que corria até o marco.
+    ['2018-06-01', 'FULL', '2014-01-01', '2014-12-31', '2012-06-01', '365 dias, com efeito'],
+    // Depois do marco, estende o prazo reiniciado.
+    ['2019-06-01', 'HALF', '2020-01-01', '2020-12-31', '2014-06-01', '366 dias, com efeito'],
+    // Dos dois lados do marco, cada parte conta no prazo dela.
+    ['2019-06-01', 'HALF', '2019-01-01', '2020-12-31', '2014-01-01', '731 dias, com efeito'],
+    // O prazo reiniciado já alcançava o ajuizamento sem ela.
+    ['2020-06-01', 'FULL', '2021-01-01', '2021-12-31', '2015-06-01', '0 dias, sem efeito'],
+  ] as const)(
+    'marco em %s (%s) com suspensão de %s a %s: corte em %s',
+    (date, effect, start, end, cutoff, note) => {
+      const r = prescription({
+        months: 60,
+        firstDue: '2010-01-10',
+        lastDue: '2022-05-10',
+        filing: '2022-06-01',
+        interruption: { date, effect },
+        suspension: { start, end },
+      });
+      expect(r).toMatchObject({ ok: true, status: 'PARTIAL', cutoff });
+      expect(r.ok && r.memory.at(-1)).toContain(`${note} sobre a dívida.`);
+    },
+  );
+
   it('valida as datas', () => {
     expect(prescription({ ...base, lastDue: '2024-12-10' })).toEqual({
       ok: false,
