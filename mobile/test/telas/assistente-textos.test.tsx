@@ -488,6 +488,14 @@ describe('caixa de mensagem', () => {
     expect(canSend({ ...EMPTY, files: [file('a.pdf', 'application/pdf')] })).toBe(true);
   });
 
+  test('o texto que passa do limite não é enviado nem perde o fim', () => {
+    const long = { ...EMPTY, content: 'a'.repeat(8_001) };
+    expect(canSend({ ...EMPTY, content: `${'a'.repeat(8_000)}\n` })).toBe(true);
+    expect(canSend(long)).toBe(false);
+    expect(canSend({ ...long, skill: SKILLS[1], files: [file('a.pdf', 'application/pdf')] })).toBe(false);
+    expect(putBack({ ...EMPTY, content: 'Primeira' }, long).content).toBe(`Primeira\n\n${long.content}`);
+  });
+
   test('cita até seis registros, sem repetir, e a pergunta recusada volta com tudo', () => {
     const many = Array.from({ length: 9 }, (_, n) => ({ ...MARINA, id: `c${n}` }));
     expect(many.reduce(addMention, EMPTY).mentions).toHaveLength(6);

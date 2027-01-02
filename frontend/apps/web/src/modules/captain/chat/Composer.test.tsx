@@ -178,6 +178,37 @@ it('Análise profunda por /analisar vai junto do envio e desliga depois', async 
   );
 });
 
+it('o texto que passa do limite fica inteiro na caixa, avisa e só segue como anexo', () => {
+  const { box, type, onSubmit } = setup();
+  const attach = () => screen.queryByRole('button', { name: 'Transformar em anexo' });
+  const long = 'a'.repeat(15_000);
+  type(long);
+  expect(box.getAttribute('maxlength')).toBeNull();
+  expect(box.value).toBe(long);
+  expect(screen.getByText(/^O texto tem 15\.000 caracteres; o limite é 8\.000\./)).toBeTruthy();
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(onSubmit).not.toHaveBeenCalled();
+
+  fireEvent.click(attach()!);
+  expect(box.value).toBe('');
+  const list = screen.getByRole('list', { name: 'Arquivos anexados' });
+  expect(within(list).getByText('texto-colado.txt')).toBeTruthy();
+  expect(screen.queryByText(/^O texto tem/)).toBeNull();
+  type('Resuma o texto');
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(onSubmit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      content: 'Resuma o texto',
+      attachments: [expect.objectContaining({ name: 'texto-colado.txt', type: 'text/plain', size: 15_000 })],
+    }),
+  );
+
+  // Maior do que o modelo lê de um arquivo de texto: virar anexo também perderia o fim.
+  type('a'.repeat(30_001));
+  expect(screen.getByText(/^O texto tem 30\.001 caracteres; .* anexe em PDF\.$/)).toBeTruthy();
+  expect(attach()).toBeNull();
+});
+
 it('sem poder usar, a caixa mostra o motivo; durante a resposta o botão vira Parar', () => {
   const { box, view, onStop } = setup({
     usable: false,

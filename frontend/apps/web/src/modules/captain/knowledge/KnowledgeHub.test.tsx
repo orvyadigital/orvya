@@ -98,6 +98,18 @@ it('a prévia pergunta com a base de agora e manda o histórico na pergunta segu
   );
 });
 
+it('a pergunta de teste que passa do limite fica inteira na caixa, com o aviso', async () => {
+  const post = vi.spyOn(api, 'post');
+  setup();
+  const box = (await openPreview()) as HTMLTextAreaElement;
+  fireEvent.change(box, { target: { value: 'a'.repeat(8_001) } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(await screen.findByText('O texto tem 8.001 caracteres; o limite é 8.000.')).toBeTruthy();
+  expect(post).not.toHaveBeenCalled();
+  expect(box.getAttribute('maxlength')).toBeNull();
+  expect(box.value).toHaveLength(8_001);
+});
+
 it('a ferramenta de fora espera a confirmação, e recusar segue a resposta sem ela', async () => {
   const post = vi.spyOn(api, 'post').mockImplementation(async (path: string) =>
     path.endsWith('/resume')

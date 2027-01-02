@@ -156,6 +156,20 @@ describe('caixa de mensagem', () => {
       expect(screen.getByLabelText(label)).toBeTruthy();
   });
 
+  test('o texto que passa do limite fica inteiro na caixa, com o aviso, e não é enviado', async () => {
+    await openAssistant();
+    await screen.findByText('Minha semana');
+    const long = 'a'.repeat(8_001);
+    await type(long);
+    expect(messageBox().props.maxLength).toBeUndefined();
+    expect(messageBox().props.value).toBe(long);
+    expect(screen.getByText(/^O texto tem 8\.001 caracteres; o limite é 8\.000\./)).toBeTruthy();
+    expect(screen.getByLabelText('Enviar')).toBeDisabled();
+    await type('Resuma os prazos');
+    expect(screen.queryByText(/^O texto tem/)).toBeNull();
+    expect(screen.getByLabelText('Enviar')).toBeEnabled();
+  });
+
   test('o que foi escrito volta quando a pessoa reabre a conversa nova', async () => {
     await openAssistant();
     await screen.findByText('Minha semana');

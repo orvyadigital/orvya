@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { fold } from '@orvya/shared/whatsapp';
-import { Dropdown, Icon, useFileSources, useToast, type MenuItem } from '@orvya/ui';
+import { Button, Dropdown, Icon, useFileSources, useToast, type MenuItem } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import {
@@ -36,6 +36,7 @@ import { MENTION_META, searchMentions, type ChatMention, type ChatSkill, type Me
 import {
   ATTACHMENT_ACCEPT,
   MAX_ATTACHMENTS,
+  MAX_TEXT_FILE_CHARS,
   attachmentIcon,
   checkAttachments,
   toComposerAttachment,
@@ -94,6 +95,8 @@ export const mentionIcon = (type: MentionType): IconName => MENTION_ICON[type] ?
 const MENTION_TRIGGER = /(?:^|\s)@((?:[^\s@]+(?: [^\s@]+){0,4} ?)?)$/u;
 const SKILL_TRIGGER = /(?:^|\s)\/([\p{L}\p{N}-]{0,30})$/u;
 const MAX_MENTIONS = 6;
+/** Caracteres que o servidor aceita numa mensagem. O campo não corta: o que passa fica inteiro na caixa, com o aviso. */
+const MAX_TEXT = 8_000;
 /** Texto do campo vazio, quando não há habilidade escolhida. */
 const placeholderFor = (name: string) => `Pergunte ou peça ao ${name}`;
 /** O que a caixa aceita, para a leitura de tela. */
@@ -181,6 +184,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
   },
   ref,
 ) {
+  const toast = useToast();
   const sources = useFileSources();
   const { textInput, attachments } = usePromptInputController();
   const text = textInput.value;
@@ -440,7 +444,26 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
 
   const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
 
-  const canSend = usable && !busy && !onlyTrigger && (!!text.trim() || !!skill || files.length > 0);
+  const { length } = text.trim();
+  const tooLong = length > MAX_TEXT;
+  /** O texto que não cabe na mensagem segue num arquivo de texto, de onde o modelo lê mais. */
+  const attachText = () => {
+    const file = new File([text.trim()], 'texto-colado.txt', { type: 'text/plain' });
+    // Conferido antes de entrar: o texto só sai da caixa quando o arquivo cabe nela.
+    const { error } = checkAttachments(
+      files.map((f) => ({ size: f.file?.size ?? 0 })),
+      [file],
+    );
+    if (error) {
+      toast.error(error);
+      return;
+    }
+    attachments.add([file]);
+    setText('');
+    setPicker(null);
+  };
+
+  const canSend = usable && !busy && !onlyTrigger && !tooLong && (length > 0 || !!skill || files.length > 0);
   /** O envio do Prompt Input (Enter ou o botão): devolve `false` quando não envia, e a caixa fica como está. */
   const submit = (message: PromptInputMessage) => {
     if (!canSend) return false;
@@ -725,7 +748,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
             aria-activedescendant={picker && options.length ? optionId(activeIndex) : undefined}
             placeholder={placeholder}
             disabled={!usable}
-            maxLength={8000}
+            aria-invalid={tooLong || undefined}
             onChange={(e) => detect(e.target.value, e.target.selectionStart ?? e.target.value.length)}
             onSelect={(e) => {
               const el = e.currentTarget;
@@ -793,6 +816,18 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
           <PromptInputSubmit onStop={busy ? onStop : undefined} disabled={!canSend} size="icon-xs" />
         </div>
       </PromptInput>
+      {tooLong && usable && (
+        <p role="status" className="m-0 px-1 pt-1.5 text-xs text-destructive">
+          {`O texto tem ${length.toLocaleString('pt-BR')} caracteres; o limite é ${MAX_TEXT.toLocaleString('pt-BR')}. `}
+          {length <= MAX_TEXT_FILE_CHARS && files.length < MAX_ATTACHMENTS ? (
+            <Button variant="link" size="inline" className="text-xs" onClick={attachText}>
+              Transformar em anexo
+            </Button>
+          ) : (
+            'Envie em partes ou anexe em PDF.'
+          )}
+        </p>
+      )}
     </div>
   );
 });

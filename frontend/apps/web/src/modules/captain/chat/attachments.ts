@@ -5,6 +5,8 @@ import type { IconName } from '@orvya/ui/icons';
  * (OfficeChatAttachments), conferidos antes de entrarem na caixa para a pessoa saber na hora o que não vai.
  */
 export const MAX_ATTACHMENTS = 4;
+/** Caracteres que o modelo lê de um arquivo de texto (OfficeChatAttachments::TEXT_CHARS). */
+export const MAX_TEXT_FILE_CHARS = 30_000;
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const PDF_TYPE = 'application/pdf';

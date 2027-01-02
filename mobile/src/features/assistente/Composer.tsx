@@ -16,7 +16,7 @@ import { colors, space } from '@/theme';
 import { AttachedFiles } from './AttachedFiles';
 import { ACCEPT, checkFiles, isPhoto, MAX_FILES, roomFor } from './attachments';
 import type { Question } from './conversationState';
-import { addMention, canSend, MAX_LENGTH, MAX_MENTIONS } from './draft';
+import { addMention, canSend, MAX_MENTIONS, problemOf } from './draft';
 import { shrinkPhoto } from './readFile';
 import { MENTIONS, RecordChip, skillIcon } from './RecordChip';
 import { SkillsSheet } from './SkillsSheet';
@@ -134,7 +134,7 @@ export function Composer({
   const allowedToSend = !blocked && !offline && !loading && !attaching && !answering;
   const dictation = useDictation({
     onEnd: ({ text, problem, send }) => {
-      const spoken = { ...draft, content: joined(content, text).slice(0, MAX_LENGTH) };
+      const spoken = { ...draft, content: joined(content, text) };
       if (text) {
         onChange(spoken);
         setCaret(spoken.content.length);
@@ -194,6 +194,7 @@ export function Composer({
   };
 
   const ready = allowedToSend && canSend(draft);
+  const tooLong = problemOf(draft);
   return (
     <View>
       {trigger && (
@@ -233,7 +234,6 @@ export function Composer({
                 ? 'Indisponível agora'
                 : (skill?.placeholder ?? 'Pergunte ao Orvya IA')
         }
-        maxLength={MAX_LENGTH}
         editable={!blocked}
         listening={dictating}
         value={dictating ? joined(content, dictation.text) : content}
@@ -350,8 +350,19 @@ export function Composer({
           )
         }
       />
+      {tooLong && (
+        <Text
+          variant="small"
+          tone="danger"
+          align="center"
+          accessibilityLiveRegion="polite"
+          style={styles.note}
+        >
+          {tooLong}
+        </Text>
+      )}
       {offline && canSend(draft) && (
-        <Text variant="small" tone="muted" align="center" style={styles.offline}>
+        <Text variant="small" tone="muted" align="center" style={styles.note}>
           Sem conexão. Sua mensagem fica aqui até a internet voltar.
         </Text>
       )}
@@ -369,5 +380,5 @@ const styles = StyleSheet.create({
     paddingTop: space.md,
   },
   stop: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.onIaInk },
-  offline: { paddingTop: space.sm },
+  note: { paddingTop: space.sm },
 });

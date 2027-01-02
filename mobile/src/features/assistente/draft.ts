@@ -6,7 +6,8 @@ import type { Mention } from './types';
 export const EMPTY: Question = { content: '', mentions: [], skill: null, deep: false, files: [] };
 
 export const MAX_MENTIONS = 6;
-export const MAX_LENGTH = 8000;
+/** O que o servidor aceita numa mensagem. */
+const MAX_LENGTH = 8000;
 
 export const isBlank = ({ content, mentions, skill, files }: Question) =>
   !content.trim() && !mentions.length && !skill && !files.length;
@@ -14,8 +15,21 @@ export const isBlank = ({ content, mentions, skill, files }: Question) =>
 /** Texto só com o "@" ou o "/", de uma escolha que não foi feita, nunca vira mensagem. */
 const LONE_TRIGGER = /^[@/]$/;
 
-export const canSend = ({ content, skill, files }: Question) =>
-  !!skill || files.length > 0 || (!!content.trim() && !LONE_TRIGGER.test(content.trim()));
+/** O texto que não cabe na mensagem fica inteiro na caixa, com este aviso: cortado, perderia o fim sem a pessoa ver. */
+export function problemOf({ content }: Question): string | null {
+  const { length } = content.trim();
+  return length > MAX_LENGTH
+    ? `O texto tem ${length.toLocaleString('pt-BR')} caracteres; o limite é ${MAX_LENGTH.toLocaleString('pt-BR')}. Envie em partes ou anexe em PDF.`
+    : null;
+}
+
+export const canSend = (question: Question) => {
+  const text = question.content.trim();
+  return (
+    !problemOf(question) &&
+    (!!question.skill || question.files.length > 0 || (!!text && !LONE_TRIGGER.test(text)))
+  );
+};
 
 export const addMention = (question: Question, mention: Mention): Question => ({
   ...question,
@@ -29,7 +43,7 @@ export function putBack(returned: Question, current: Question): Question {
   if (isBlank(current)) return returned;
   return {
     ...returned,
-    content: [returned.content, current.content].filter(Boolean).join('\n\n').slice(0, MAX_LENGTH),
+    content: [returned.content, current.content].filter(Boolean).join('\n\n'),
     mentions: current.mentions.reduce(addMention, returned).mentions,
     files: [...returned.files, ...current.files],
   };

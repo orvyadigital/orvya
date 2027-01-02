@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Icon, IconButton } from '@orvya/ui';
+import { Button, Icon, IconButton, useToast } from '@orvya/ui';
 import { MessageResponse } from '@/components/ai-elements/message';
 import {
   PromptInput,
@@ -22,9 +22,9 @@ interface Turn {
   failed?: boolean;
 }
 
-/** Falas que o servidor aceita no histórico (Schemas::play) e o tamanho de cada uma. */
+/** Falas que o servidor aceita no histórico (Schemas::play) e o tamanho de cada uma, o mesmo da pergunta. */
 const HISTORY = 24;
-const HISTORY_CHARS = 8000;
+const MAX_TEXT = 8_000;
 
 /**
  * Prévia da base (02/01/2027, pedido do dono; o bloco "Prévia" do Fin): pergunta ao Orvya IA como a equipe perguntaria, com a
@@ -32,6 +32,7 @@ const HISTORY_CHARS = 8000;
  */
 export function KnowledgePreview({ onClose }: { onClose: () => void }) {
   const ia = useIaName();
+  const toast = useToast();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [waiting, setWaiting] = useState<PreviewRun | null>(null);
   const [busy, setBusy] = useState(false);
@@ -63,10 +64,17 @@ export function KnowledgePreview({ onClose }: { onClose: () => void }) {
   const ask = (text: string) => {
     const message = text.trim();
     if (!message || busy || waiting) return false;
+    const { length } = message;
+    if (length > MAX_TEXT) {
+      toast.error(
+        `O texto tem ${length.toLocaleString('pt-BR')} caracteres; o limite é ${MAX_TEXT.toLocaleString('pt-BR')}.`,
+      );
+      return false;
+    }
     const history = turns
       .filter((t) => !t.failed)
       .slice(-HISTORY)
-      .map(({ role, content }) => ({ role, content: content.slice(0, HISTORY_CHARS) }));
+      .map(({ role, content }) => ({ role, content: content.slice(0, MAX_TEXT) }));
     setTurns((now) => [...now, { role: 'user', content: message }]);
     void follow(() => knowledgeApi.preview(message, history));
     return true;
@@ -177,7 +185,6 @@ export function KnowledgePreview({ onClose }: { onClose: () => void }) {
                 data-composer-area="input"
                 aria-label="Pergunta de teste"
                 placeholder="Faça uma pergunta"
-                maxLength={8000}
                 className="max-h-40"
               />
             </PromptInputBody>
