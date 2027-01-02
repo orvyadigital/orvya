@@ -3,16 +3,16 @@ import { CNJ, CNJ_MASKED, matterDetail, party } from '../../../../test/dados/pro
 import { ApiError } from '@/lib/errors';
 import type { MatterDetail } from '../types';
 import {
-  checkMatter,
+  checkEdit,
   checkNewMatter,
   cnjOrEmpty,
   courtDataPatch,
   editBody,
   fieldErrorsOf,
-  hasCompleteParties,
   newMatterValues,
   valuesOf,
   withFormFields,
+  type MatterEditGroup,
   type MatterValues,
 } from './matterForm';
 import { clientParty, partiesOf } from './parties';
@@ -142,7 +142,7 @@ describe('cadastro', () => {
 describe('edição por grupo', () => {
   test('sem mexer em nada, o corpo repete o processo gravado, com o juízo nos campos de origem', () => {
     const saved = matter();
-    const body = editBody(saved, valuesOf(saved), ['process']);
+    const body = editBody(saved, valuesOf(saved), 'process');
     expect(body).toMatchObject({
       title: 'Marina Prates x Banco Lagoa Clara',
       courtDivision: null,
@@ -158,19 +158,19 @@ describe('edição por grupo', () => {
   test('só os campos do grupo mudam', () => {
     const saved = matter();
     const values = { ...valuesOf(saved), claimValue: '20000.00', subject: 'Outro assunto' };
-    const body = editBody(saved, values, ['values']);
+    const body = editBody(saved, values, 'values');
     expect(body).toMatchObject({ claimValue: '20000.00', subject: 'Cobrança indevida' });
   });
 
   test('mudar o juízo junta os três campos num só', () => {
     const saved = matter();
-    const body = editBody(saved, { ...valuesOf(saved), courtDivision: '5ª Vara Cível' }, ['process']);
+    const body = editBody(saved, { ...valuesOf(saved), courtDivision: '5ª Vara Cível' }, 'process');
     expect(body).toMatchObject({ courtDivision: '5ª Vara Cível', courtBranch: null, courtForum: null });
   });
 
   test('virar extrajudicial tira também os valores da causa', () => {
     const saved = matter({ convictionValue: '900' });
-    const { body } = checkMatter(editBody(saved, { ...valuesOf(saved), type: 'CASE' }, ['process']), []);
+    const { body } = checkEdit(saved, { ...valuesOf(saved), type: 'CASE' }, 'process');
     expect(body).toMatchObject({
       type: 'CASE',
       cnjNumber: null,
@@ -183,16 +183,31 @@ describe('edição por grupo', () => {
 
   test('editar as partes grava o polo mostrado na tela e o título novo', () => {
     const saved = matter();
-    const body = editBody(saved, valuesOf(saved), ['parties']);
+    const body = editBody(saved, valuesOf(saved), 'parties');
     expect(body.parties[1]).toMatchObject({ pole: 'PASSIVE' });
     expect(body.title).toBe('Marina Prates x Banco Lagoa Clara');
   });
 
-  test('processo importado sem cliente ou sem qualificação não salva nenhum outro grupo', () => {
-    expect(hasCompleteParties(matter())).toBe(true);
-    expect(hasCompleteParties(matter({ parties: [] }))).toBe(false);
-    expect(hasCompleteParties(matter({ parties: [party({ isClient: false })] }))).toBe(false);
-    expect(hasCompleteParties(matter({ parties: [party({ roleId: null, roleName: null })] }))).toBe(false);
+  test('processo sem cliente ou de equipe excluída: os outros grupos salvam, com isso como está', () => {
+    const imported = matter({
+      parties: [party({ roleId: null, roleName: null, isClient: false, isMainClient: false })],
+      visibility: 'TEAM',
+      teamId: null,
+      team: null,
+    });
+    const check = (group: MatterEditGroup) => checkEdit(imported, valuesOf(imported), group);
+    for (const group of ['process', 'values', 'notes'] as const) {
+      const { body, errors } = check(group);
+      expect(errors).toEqual({});
+      expect(body).toMatchObject({
+        parties: [{ contactId: 'c1', roleId: null, isClient: false }],
+        visibility: 'TEAM',
+        teamId: null,
+      });
+    }
+    // No grupo de cada um, o que falta continua sendo pedido.
+    expect(check('parties').errors).toEqual({ parties: 'Informe ao menos um cliente' });
+    expect(check('access').errors).toEqual({ team: 'Selecione a equipe' });
   });
 });
 

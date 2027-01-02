@@ -141,16 +141,16 @@ describe('edição do processo', () => {
     expect(screen.getByLabelText('Valor da condenação').props.value).toBe('');
   });
 
-  test('processo importado sem cliente: pede para completar as partes junto do que se quer editar', async () => {
+  test('processo importado sem cliente: salva o que se mudou, com as partes como estão', async () => {
     await open('values', matter({ parties: [{ ...CLIENT, isClient: false, isMainClient: false }] }));
-    expect(await screen.findByText('Complete as partes do processo')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Marina Prates é cliente' }));
+    await screen.findByLabelText('Valor da condenação');
+    expect(screen.queryByRole('checkbox', { name: 'Marina Prates é cliente' })).toBeNull();
     await type('Valor da condenação', '100,00');
     await press('Salvar alterações');
     await waitFor(() => expect(server.sent('PUT /matters/m1')).toHaveLength(1));
     expect(put().body).toMatchObject({
       convictionValue: '100.00',
-      parties: [{ contactId: 'c1', isClient: true }],
+      parties: [{ contactId: 'c1', isClient: false, isMainClient: false }],
     });
   });
 

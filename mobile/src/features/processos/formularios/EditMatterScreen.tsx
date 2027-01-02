@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FormScreen, FormSection, useForm } from '@/components/FormScreen';
-import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api, ApiError } from '@/lib/api';
@@ -11,15 +10,7 @@ import { confirm } from '@/lib/dialogs';
 import { useRefreshAreas } from '@/lib/refresh';
 import { patchMatter } from '../queries';
 import type { MatterDetail, MatterType } from '../types';
-import {
-  checkMatter,
-  editBody,
-  hasCompleteParties,
-  partyErrors,
-  valuesOf,
-  withFormFields,
-  type MatterEditGroup,
-} from './matterForm';
+import { checkEdit, partyErrors, valuesOf, withFormFields, type MatterEditGroup } from './matterForm';
 import { AccessFields, invalidFields, NotesFields, ProcessFields, ValuesFields } from './MatterFields';
 import type { PartyDraft } from './parties';
 import { PartiesField } from './PartiesField';
@@ -99,11 +90,7 @@ function EditMatterForm({
   const form = useForm(valuesOf(matter));
   const { values, errors, set, setErrors } = form;
   const [tried, setTried] = useState(false);
-  // O servidor confere o processo inteiro a cada gravação. Processos importados chegam sem cliente ou sem qualificação, e
-  // nenhum outro grupo salvaria: as partes entram junto, para a pessoa completar.
-  const [incomplete] = useState(() => group !== 'parties' && !hasCompleteParties(matter));
-  const groups: MatterEditGroup[] = incomplete ? ['parties', group] : [group];
-  const check = () => checkMatter(editBody(matter, values, groups), values.parties);
+  const check = () => checkEdit(matter, values, group);
 
   const changeParties = (parties: PartyDraft[]) => {
     set({ parties });
@@ -158,38 +145,26 @@ function EditMatterForm({
     toast.success('As alterações foram salvas.');
   };
 
-  const parties = <PartiesField parties={values.parties} errors={errors} onChange={changeParties} />;
   return (
     <FormScreen
       title={title}
       submitLabel={SUBMIT}
       dirty={form.dirty}
       submitting={form.submitting}
-      invalid={invalidFields(
-        errors,
-        groups.flatMap((open) => GROUPS[open].fields),
-      )}
+      invalid={invalidFields(errors, GROUPS[group].fields)}
       onSubmit={() => {
         setTried(true);
         return form.submit(() => check().errors, save);
       }}
     >
       <Text tone="muted">{matter.title}</Text>
-      {incomplete && (
-        <>
-          <Banner tone="warning" title="Complete as partes do processo">
-            Informe ao menos um cliente, com a qualificação, para salvar alterações neste processo.
-          </Banner>
-          <FormSection title="Partes" required>
-            {parties}
-          </FormSection>
-        </>
-      )}
-      <FormSection title={incomplete ? titleOf(group, matter.type) : undefined}>
+      <FormSection>
         {group === 'process' && (
           <ProcessFields form={form} matter={matter} onChangeType={(type) => void changeType(type)} />
         )}
-        {group === 'parties' && parties}
+        {group === 'parties' && (
+          <PartiesField parties={values.parties} errors={errors} onChange={changeParties} />
+        )}
         {group === 'access' && <AccessFields form={form} />}
         {group === 'values' && <ValuesFields form={form} />}
         {group === 'notes' && <NotesFields form={form} />}

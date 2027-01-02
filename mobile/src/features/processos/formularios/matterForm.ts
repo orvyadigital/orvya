@@ -3,6 +3,7 @@ import {
   formatMatterCourt,
   formatMatterTitle,
   isValidCnj,
+  matterFieldsSchema,
   matterSchema,
   type Instance,
   type MatterLookupResult,
@@ -173,12 +174,12 @@ const savedBody = (matter: MatterDetail) => ({
   judicialSecrecy: matter.judicialSecrecy,
 });
 
-/** Corpo da edição: o servidor recebe o processo completo, e só os campos dos grupos abertos mudam. */
-export function editBody(matter: MatterDetail, values: MatterValues, groups: MatterEditGroup[]) {
+/** Corpo da edição: o servidor recebe o processo completo, e só os campos do grupo aberto mudam. */
+export function editBody(matter: MatterDetail, values: MatterValues, group: MatterEditGroup) {
   const edited = bodyOf(values);
-  const fields = groups.flatMap<keyof Body>((group) => [...GROUP_FIELDS[group]]);
+  const fields: (keyof Body)[] = [...GROUP_FIELDS[group]];
   // O juízo de registros antigos ocupa até três campos: só quando a pessoa muda o texto eles viram um.
-  if (groups.includes('process') && edited.courtDivision !== formatMatterCourt(matter))
+  if (group === 'process' && edited.courtDivision !== formatMatterCourt(matter))
     fields.push('courtDivision', 'courtBranch', 'courtForum');
   // Ao virar extrajudicial, os valores da causa saem junto com os dados do tribunal.
   if (edited.type === 'CASE') fields.push(...GROUP_FIELDS.values);
@@ -213,8 +214,8 @@ export function fieldErrorsOf(
 }
 
 /** Confere com o mesmo esquema do web e do servidor. `parties` são as linhas enviadas, na mesma ordem. */
-export function checkMatter(body: object, parties: PartyDraft[]) {
-  const result = matterSchema.safeParse(body);
+export function checkMatter(body: object, parties: PartyDraft[], schema = matterSchema) {
+  const result = schema.safeParse(body);
   if (result.success) return { body: result.data, errors: {} };
   return {
     body: null,
@@ -227,6 +228,20 @@ export function checkMatter(body: object, parties: PartyDraft[]) {
 
 export const checkNewMatter = (values: MatterValues, fromConsultationId?: string) =>
   checkMatter({ ...bodyOf(values), fromConsultationId }, values.parties);
+
+/**
+ * Confere a edição de um grupo. Partes e acesso fora da tela vão como estão gravados, sem conferência, como no servidor: o
+ * processo importado sem cliente e o de uma equipe excluída também podem ser editados.
+ */
+export function checkEdit(matter: MatterDetail, values: MatterValues, group: MatterEditGroup) {
+  const body = editBody(matter, values, group);
+  const { body: checked, errors } = checkMatter(
+    group === 'access' ? body : { ...body, visibility: 'PUBLIC' },
+    values.parties,
+    group === 'parties' ? matterSchema : matterFieldsSchema,
+  );
+  return { body: checked && { ...checked, visibility: body.visibility }, errors };
+}
 
 /** Só o que falta nas partes, para conferir a cada mudança delas. */
 export const partyErrors = (values: MatterValues) =>
@@ -246,10 +261,6 @@ export function withFormFields(error: unknown, parties: PartyDraft[]): unknown {
     error.requestId,
   );
 }
-
-/** O processo já pode ser gravado com as partes que tem? Sem isso, nenhum outro grupo salva. */
-export const hasCompleteParties = (matter: MatterDetail) =>
-  !Object.keys(checkMatter(savedBody(matter), []).errors).some((field) => field.startsWith('parties'));
 
 /**
  * O que a busca no tribunal preenche: só os campos que a pessoa não mexeu desde o toque em "Buscar dados".
