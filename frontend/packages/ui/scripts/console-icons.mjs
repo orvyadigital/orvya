@@ -265,8 +265,11 @@ const APP = {
 };
 
 // Só no app, no lugar do desenho do pacote, já na grade de 16: o "+" de braços com 2,6, mais grossos que os 1,7 do pacote
-// (01/01/2027, pedido do dono). O do chat do WhatsApp, na grade de 24, fica em modules/whatsapp/icons.ts.
+// (01/01/2027, pedido do dono). O do chat do WhatsApp, na grade de 24, fica em modules/whatsapp/icons.ts. E a Assinatura digital: a
+// marca do ODSign cheia, como os demais ícones (02/01/2027, pedido do dono), com as proporções de modules/odsign/OdsignSymbol.tsx.
 const DRAWN = {
+  odsign:
+    'M1.333 1.333H8a6.667 6.667 0 1 1 -6.667 6.667zM4.667 8a3.333 3.333 0 1 0 6.666 0a3.333 3.333 0 1 0 -6.666 0z',
   plus: 'M6.7 2h2.6v4.7H14v2.6H9.3V14H6.7V9.3H2V6.7h4.7z',
 };
 

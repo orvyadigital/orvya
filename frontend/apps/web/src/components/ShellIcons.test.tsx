@@ -38,6 +38,11 @@ it('o "+" do app é mais grosso que o do console, que não muda', () => {
 });
 
 it('as marcas seguem com o símbolo delas', () => {
-  for (const name of ['odsign', 'whatsapp', 'captain'] as const)
+  for (const name of ['whatsapp', 'captain'] as const)
     if (name in ICON_PATHS) expect(APP_ICONS.paths[name], name).toBeUndefined();
+});
+
+it('a Assinatura digital é a marca cheia no app, e o console não muda', () => {
+  expect(APP_ICONS.paths.odsign).toBeTruthy();
+  expect(CONSOLE_ICONS.paths.odsign).toBeUndefined();
 });

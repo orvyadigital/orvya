@@ -3,8 +3,8 @@ import type { IconName } from '@orvya/ui';
 /**
  * Ícones do menu principal do escritório, todos regulares (contorno) e sem repetir o desenho de outro destino nem o de
  * outra função no menu do Console Admin. Atendimentos é a pessoa com uma agenda pequena, desenho próprio (24/12/2026).
- * Assinatura digital (pela conta ODSign do escritório) usa a marca do ODSign no mesmo traço dos demais (desde 10/12/2026;
- * antes o `file-signature`).
+ * Assinatura digital (pela conta ODSign do escritório) usa a marca do ODSign (desde 10/12/2026; antes o `file-signature`), no app
+ * cheia, como os demais ícones dele (02/01/2027).
  */
 export const APP_NAV_ICONS = {
   // Início (antiga Área de trabalho): a casa, `home` (desde 17/12/2026; de 15/12 a 17/12 o `layout-dashboard`, antes o
