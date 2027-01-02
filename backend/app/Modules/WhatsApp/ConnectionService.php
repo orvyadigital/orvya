@@ -227,6 +227,7 @@ class ConnectionService
                     'pinEnc' => ($phone['platform_type'] ?? null) === 'CLOUD_API' && ! $coexistence ? Crypto::encrypt('') : null,
                 ];
                 if ($row) {
+                    InboundService::returning($row);
                     $row->update($data);
 
                     return $row;

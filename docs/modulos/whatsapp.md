@@ -45,6 +45,7 @@ O ODSign usa o mesmo aplicativo e, por decisão do dono (28/12/2026), fica sem o
 - O `wamid` é único por escritório, e uma situação atrasada não volta atrás.
 - **Mídia do histórico:** a mensagem vem sem o arquivo (`media_placeholder`), e a Meta manda o arquivo à parte, só dos últimos 14 dias: em `messages`, o do cliente; em `message_echoes`, o do escritório. Os dois chegam em qualquer ordem: o arquivo espera a mensagem no cache, cifrado, por 7 dias (o prazo do ID na Meta). Refazer a importação exige desconectar e conectar de novo.
 - Só mensagem do cliente recebida ao vivo abre a janela de 24 horas. O que saiu pelo celular e o histórico não abrem.
+- Número em Coexistência que caiu e voltou: o que os clientes escreveram nesse tempo vem com o histórico e entra como não lido, com um aviso por pessoa e sem resposta automática, pela mesma regra do [QR Code](whatsapp-qr.md).
 - O telefone acha o contato sozinho. Com dois contatos iguais, quem atende escolhe.
 - A Meta pode omitir o telefone: a conversa também guarda o identificador da pessoa (`bsuid`).
 

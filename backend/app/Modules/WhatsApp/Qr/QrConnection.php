@@ -15,6 +15,7 @@ use App\Models\WhatsAppQrSession;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\WhatsApp\ConnectionService;
+use App\Modules\WhatsApp\InboundService;
 use App\Modules\WhatsApp\Numbers;
 use App\Modules\WhatsApp\WhatsAppAccess;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -370,6 +371,7 @@ class QrConnection
             if (! $c) {
                 $c = WhatsAppConnection::query()->create($data + ['tenantId' => $row->tenantId, 'phoneNumberId' => $phoneId, 'connectedAt' => $now, 'name' => $name !== '' ? mb_substr($name, 0, 60) : 'WhatsApp']);
             } else {
+                InboundService::returning($c);
                 // Queda curta mantém o tempo de uso do número; desconexão ou banimento recomeçam os limites baixos.
                 $restart = $c->status === 'DISCONNECTED' || in_array($c->restriction, ['TEMPORARY_BAN', 'BANNED'], true);
                 $banned = in_array($c->restriction, ['TEMPORARY_BAN', 'BANNED'], true);

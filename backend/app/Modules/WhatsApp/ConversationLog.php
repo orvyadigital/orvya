@@ -46,6 +46,18 @@ class ConversationLog
         return WhatsAppConversationEvent::query()->create(['tenantId' => $c->tenantId, 'conversationId' => $c->id, 'userId' => $userId, 'type' => $type, 'payload' => $payload === [] ? null : $payload]);
     }
 
+    /** O cliente escreveu: a conversa fechada reabre, e a adiada volta às caixas antes da hora. @return array<string, mixed> o que gravar nela */
+    public static function reopen(WhatsAppConversation $c): array
+    {
+        if ($c->status === 'CLOSED') {
+            self::add($c, self::REOPENED);
+        } elseif ($c->snoozedUntil !== null) {
+            self::add($c, self::WOKE, ['reason' => 'MESSAGE']);
+        }
+
+        return ['status' => 'OPEN', 'snoozedUntil' => null, 'snoozedById' => null];
+    }
+
     /** Os mais recentes, em ordem de leitura. @return array{items: list<array<string, mixed>>} */
     public function items(string $conversationId): array
     {

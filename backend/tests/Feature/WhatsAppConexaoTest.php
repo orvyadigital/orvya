@@ -19,9 +19,11 @@ use App\Modules\WhatsApp\MediaService;
 use App\Modules\WhatsApp\MetaClient;
 use App\Modules\WhatsApp\MetaException;
 use App\Modules\WhatsApp\ReminderTemplates;
+use App\Modules\WhatsApp\ReplyAssistant;
 use App\Modules\WhatsApp\TemplatesService;
 use App\Modules\WhatsApp\WhatsAppPlatform;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -269,6 +271,35 @@ class WhatsAppConexaoTest extends TestCase
         $this->webhook($removed(1799000000))->assertOk();
         $this->processEvents($c);
         $this->assertSame('RECONNECT_REQUIRED', $c->refresh()->status);
+    }
+
+    public function test_na_coexistencia_o_que_chegou_durante_a_queda_volta_como_nao_lido_sem_resposta_automatica(): void
+    {
+        $this->platform();
+        $t = $this->office();
+        $waba = self::digits();
+        $phone = self::phone();
+        $n = $this->number($t, ['phoneNumberId' => $phone['id'], 'wabaId' => $waba, 'aiMode' => 'AUTO', 'connectedAt' => Carbon::now()->subDays(30)]);
+        $c = $this->conversation($n);
+        $c->update(['unreadCount' => 0, 'status' => 'CLOSED']);
+        $this->deliver($n, 'account_update', ['event' => 'PARTNER_REMOVED', 'waba_info' => ['waba_id' => $waba]]);
+        $this->travel(40)->minutes();
+        $this->meta($waba, $phone);
+        $t['client']->post('/whatsapp/connections', self::CODE)->assertSuccessful()->assertJsonPath('status', 'ACTIVE');
+        $this->deliver($n, 'history', ['history' => [['metadata' => ['phase' => 0, 'chunk_order' => 1, 'progress' => 100], 'threads' => [['id' => '5511987654321', 'messages' => [
+            self::textMessage('5511987654321', 'Preciso falar com vocês', at: Carbon::now()->subMinutes(20)), self::textMessage('5511987654321', 'De antes da queda', at: Carbon::now()->subDays(3)),
+        ]]]]]]);
+
+        $window = $c->lastInboundAt;
+        $c->refresh();
+        $this->assertSame([1, 'OPEN'], [$c->unreadCount, $c->status]);
+        // Só a mensagem recebida ao vivo abre a janela de 24 horas da Meta.
+        $this->assertEquals($window, $c->lastInboundAt);
+        $missed = WhatsAppMessage::admin()->where('conversationId', $c->id)->where('body', 'Preciso falar com vocês')->sole();
+        $this->assertFalse($missed->isHistory);
+        $this->assertTrue(WhatsAppMessage::admin()->where('conversationId', $c->id)->where('body', 'De antes da queda')->sole()->isHistory);
+        $this->assertSame(1, Alert::admin()->where('tenantId', $n->tenantId)->where('link', '/app/crm/conversas')->count());
+        $this->assertSame([], array_filter(app(JobsService::class)->records(), static fn (array $j) => ($j['name'] ?? '') === ReplyAssistant::JOB && ($j['data']['messageId'] ?? null) === $missed->id));
     }
 
     public function test_excluir_a_caixa_apaga_as_conversas_so_de_um_numero_desconectado(): void

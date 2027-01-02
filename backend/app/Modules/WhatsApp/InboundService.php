@@ -32,6 +32,15 @@ class InboundService
     /** Prazo do ID de um arquivo na Meta: a mídia do histórico espera a mensagem dela por este tempo. */
     private const MEDIA_WAIT = 7 * 86400;
 
+    /** Número que caiu e voltou: desde quando faltam mensagens e a hora da volta. */
+    private const RETURNED = 'whatsapp:returned:';
+
+    /** Na Coexistência, o histórico do celular pode levar dias para chegar inteiro. */
+    private const RETURNED_WAIT = 7 * 86400;
+
+    /** Depois de uma queda longa, o que é mais antigo que isto entra só como histórico, como numa primeira conexão. */
+    private const MISSED_DAYS = 14;
+
     public function __construct(
         private ConversationStore $conversations,
         private WhatsAppAccess $access,
@@ -220,13 +229,7 @@ class InboundService
             if ($direction === 'IN' && self::silenced($c, $conversation)) {
                 $first = null;
             } elseif ($direction === 'IN') {
-                // O cliente voltou a escrever: a conversa fechada reabre, e a adiada volta às caixas antes da hora.
-                $patch += ['unreadCount' => $conversation->unreadCount + 1, 'status' => 'OPEN', 'snoozedUntil' => null, 'snoozedById' => null];
-                if ($conversation->status === 'CLOSED') {
-                    ConversationLog::add($conversation, ConversationLog::REOPENED);
-                } elseif ($conversation->snoozedUntil !== null) {
-                    ConversationLog::add($conversation, ConversationLog::WOKE, ['reason' => 'MESSAGE']);
-                }
+                $patch += ['unreadCount' => $conversation->unreadCount + 1] + ConversationLog::reopen($conversation);
                 if (! $conversation->lastInboundAt || $data['sentAt']->gt($conversation->lastInboundAt)) {
                     $patch['lastInboundAt'] = $data['sentAt'];
                 }
@@ -475,7 +478,26 @@ class InboundService
     }
 
     /**
-     * Grava as mensagens antigas de uma conversa, sem aviso nem não lidas. As que já existem ficam como estão.
+     * O número caiu e está voltando: o que os clientes escreveram nesse tempo chega junto do histórico do celular, e ninguém no
+     * escritório viu. Chamar antes de gravar a volta. A conta começa na última mensagem que chegou, e não na hora da queda,
+     * porque a ligação pode parar bem antes de a queda ser notada. Número desligado pelo próprio escritório volta só com histórico.
+     */
+    public static function returning(WhatsAppConnection $c): void
+    {
+        $key = self::RETURNED.$c->id;
+        if ($c->status === 'DISCONNECTED') {
+            Cache::forget($key);
+        } elseif ($c->status === 'RECONNECT_REQUIRED') {
+            $last = WhatsAppConversation::query()->where('connectionId', $c->id)->whereNotNull('lastInboundAt')->orderByDesc('lastInboundAt')->first(['id', 'lastInboundAt'])?->lastInboundAt;
+            // Caiu de novo antes de a importação acabar: continua valendo a primeira queda.
+            $since = min(max($c->connectedAt->getTimestamp(), (int) $last?->getTimestamp()), Cache::get($key)['since'] ?? PHP_INT_MAX);
+            Cache::put($key, ['since' => max($since, Carbon::now()->subDays(self::MISSED_DAYS)->getTimestamp()), 'at' => Carbon::now()->getTimestamp()], self::RETURNED_WAIT);
+        }
+    }
+
+    /**
+     * Grava as mensagens antigas de uma conversa, sem aviso nem não lidas. As que já existem ficam como estão. Em número que
+     * voltou de uma queda ({@see returning}), as desse tempo são novas, com a hora em que foram escritas.
      *
      * @param  list<array<string, mixed>>  $rows  colunas, com o lado e a situação ({@see past})
      * @param  array{chatId?: string, isGroup?: bool}  $chat
@@ -484,14 +506,16 @@ class InboundService
      */
     public function saveHistory(WhatsAppConnection $c, ?string $waId, ?string $bsuid, ?string $name, array $rows, array $chat = [], int $spacing = 0): int
     {
-        return Db::tx(function () use ($c, $waId, $bsuid, $name, $rows, $chat, $spacing) {
+        $returned = Cache::get(self::RETURNED.$c->id);
+        [$conversation, $added, $waiting] = Db::tx(function () use ($c, $waId, $bsuid, $name, $rows, $chat, $spacing, $returned) {
             $conversation = $this->conversations->resolve($c, $waId, $bsuid, $name);
             if (! $conversation) {
-                return 0;
+                return [null, 0, 0];
             }
             $known = WhatsAppMessage::query()->whereIn('wamid', array_values(array_filter(array_column($rows, 'wamid'))))->pluck('wamid')->flip();
             $newest = null;
             $inbound = null;
+            $missed = [];
             $added = 0;
             $files = 0;
             foreach ($rows as $data) {
@@ -499,8 +523,12 @@ class InboundService
                     continue;
                 }
                 $known[$data['wamid']] = true;
-                $row = WhatsAppMessage::query()->create($data + ['tenantId' => $c->tenantId, 'conversationId' => $conversation->id, 'isHistory' => true]);
+                $old = $returned === null || $data['sentAt']->getTimestamp() < $returned['since'];
+                $row = WhatsAppMessage::query()->create($data + ['tenantId' => $c->tenantId, 'conversationId' => $conversation->id, 'isHistory' => $old]);
                 $added++;
+                if (! $old) {
+                    $missed[] = $row;
+                }
                 if ($row->mediaStatus === 'PENDING') {
                     $this->jobs->enqueue(MediaService::JOB, ['id' => $row->id], ['jobId' => 'wa-media-'.$row->id, 'attempts' => 5, 'delay' => 5000 + $spacing * $files++, 'backoff' => ['type' => 'exponential', 'delay' => 10000]]);
                 }
@@ -512,12 +540,46 @@ class InboundService
             if ($c->mode === 'QR' && $inbound && (! $conversation->lastInboundAt || $inbound->gt($conversation->lastInboundAt))) {
                 $patch['lastInboundAt'] = $inbound;
             }
+            $waiting = $missed === [] || self::silenced($c, $conversation) ? 0 : self::unanswered($conversation, $missed);
+            if ($waiting > 0) {
+                $patch += ['unreadCount' => $conversation->unreadCount + $waiting] + ConversationLog::reopen($conversation);
+            }
             if ($patch !== []) {
                 $conversation->update($patch);
             }
 
-            return $added;
+            return [$conversation, $added, $waiting];
         });
+        // Mensagem de horas atrás não chama o Orvya IA nem a notificação do navegador.
+        if ($waiting > 0) {
+            $this->access->changed($c, $conversation->id);
+            $this->notifyReturned($c, $conversation, $returned['at']);
+        }
+
+        return $added;
+    }
+
+    /** Quantas o cliente escreveu depois da última resposta do escritório, que pode ter saído pelo celular. @param list<WhatsAppMessage> $messages */
+    private static function unanswered(WhatsAppConversation $conversation, array $messages): int
+    {
+        $reply = WhatsAppMessage::query()->where('conversationId', $conversation->id)->where('direction', 'OUT')->whereNotIn('status', ['SENDING', 'FAILED'])
+            ->orderByDesc('sentAt')->first(['id', 'sentAt'])?->sentAt;
+
+        return count(array_filter($messages, static fn (WhatsAppMessage $m) => $m->direction === 'IN' && (! $reply || $m->sentAt->gt($reply))));
+    }
+
+    /** Um aviso por pessoa a cada volta do número, e não um por mensagem nem por conversa. */
+    private function notifyReturned(WhatsAppConnection $c, WhatsAppConversation $conversation, int $at): void
+    {
+        try {
+            $this->alerts->notify($this->access->listenerIds($c, $conversation), [
+                'tenantId' => $c->tenantId, 'category' => 'OTHER', 'title' => "Chegaram mensagens enquanto o WhatsApp {$c->displayPhone} estava desconectado",
+                'body' => 'Elas estão na caixa de entrada como não lidas, com a hora em que foram enviadas.', 'link' => '/app/crm/conversas', 'prefKey' => 'whatsapp',
+                'dedupeKey' => self::RETURNED.$c->id.':'.$at,
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('[WhatsApp] Aviso das mensagens da queda não criado: '.$e->getMessage());
+        }
     }
 
     /** Agenda do celular: só dá nome às conversas. @param array<string, mixed> $value */

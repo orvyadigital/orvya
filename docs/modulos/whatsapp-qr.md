@@ -56,6 +56,7 @@ A cada 10 minutos, `QrConnection::check` retoma sessão parada, uma vez por conf
 
 - **`wamid`:** `<número>:<ID>`, porque o ID se repete quando dois números do escritório estão na mesma conversa.
 - **Conversas:** até 6 meses, 1.000 conversas e 300 mensagens em cada uma, em quatro passadas, porque o celular manda o histórico aos poucos.
+- **Queda:** quando um número que caiu volta, o que os clientes escreveram nesse tempo vem com o histórico e entra como não lido, com a hora em que foi escrito: a conversa fechada ou adiada volta às caixas, e cada pessoa recebe um aviso só (`InboundService::returning`). Conta apenas o que veio depois da última resposta do escritório, inclusive pelo celular, e até 14 dias atrás. Número desligado pelo próprio escritório volta só com histórico.
 - **Arquivos:** os dos últimos 14 dias são baixados sozinhos; os anteriores, quando alguém clica em **Baixar** (`media.onDemand`).
 - **Nomes:** os da agenda do celular, relidos de madrugada. Quem nunca conversou com o escritório não vira registro.
 - **Fotos de perfil:** em `photoKey`, renovadas a cada 15 dias.

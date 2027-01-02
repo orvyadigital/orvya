@@ -558,6 +558,52 @@ class WhatsAppQrTest extends TestCase
         $this->assertSame([null, true], [$items[0]['media'], $items[1]['media']['onDemand']]);
     }
 
+    public function test_o_que_chegou_durante_a_queda_volta_como_nao_lido_com_um_aviso_so(): void
+    {
+        $t = $this->office();
+        [$c, $s] = $this->paired($t);
+        [$answeredPhone, $blockedPhone, $newPhone] = ['5511912345678', '5511955554444', '5511933332222'];
+        $closed = $this->chat($c, $s);
+        $answered = $this->chat($c, $s, $answeredPhone);
+        $blocked = $this->chat($c, $s, $blockedPhone);
+        $closed->update(['unreadCount' => 0, 'status' => 'CLOSED']);
+        $answered->update(['unreadCount' => 0]);
+        $blocked->update(['unreadCount' => 0, 'blockedAt' => Carbon::now()]);
+        Alert::admin()->where('tenantId', $c->tenantId)->delete();
+        $this->travel(1)->minutes();
+        $this->receive($s, 'session.status', ['status' => 'FAILED', 'data' => ['reason' => ['event' => 'LoggedOut', 'Reason' => 401]]]);
+        $this->travel(40)->minutes();
+        $this->pairing($t, ['connectionId' => $c->id]);
+        $this->working($s);
+        $this->assertSame('ACTIVE', $c->refresh()->status);
+
+        $ago = static fn (int $minutes) => ['timestamp' => Carbon::now()->subMinutes($minutes)->getTimestamp()];
+        $written = $ago(20)['timestamp'];
+        $this->waha = [
+            'GET /api/[^/]+/chats$' => array_map(static fn (string $phone) => ['id' => $phone.'@c.us'], [self::CLIENT, $answeredPhone, $blockedPhone, $newPhone]),
+            'GET /api/[^/]+/chats/'.self::CLIENT => [self::text('Preciso falar com vocês', extra: ['timestamp' => $written]), self::text('De antes da queda', extra: $ago(3 * 1440))],
+            'GET /api/[^/]+/chats/'.$answeredPhone => [
+                self::text('Já resolveram?', $answeredPhone, $ago(30)),
+                self::text('Sim, tudo certo', $answeredPhone, $ago(10) + ['fromMe' => true, 'id' => "true_{$answeredPhone}@c.us_CELULAR"]),
+            ],
+            'GET /api/[^/]+/chats/'.$blockedPhone => [self::text('Oi?', $blockedPhone, $ago(20))],
+            'GET /api/[^/]+/chats/'.$newPhone => [self::text('Vi o site de vocês', $newPhone, $ago(15))],
+        ];
+        $import = static fn (int $round) => Ctx::runAsTenant($c->tenantId, static fn () => app(QrHistory::class)->import(['id' => $c->id, 'round' => $round, 'offset' => 0, 'since' => cache('whatsapp:qr:import:'.$c->id)], new JobHandle('t', QrHistory::JOB_IMPORT, [], 0, 5)));
+        $import(1);
+        // O celular manda o histórico em várias passadas: o que já entrou não conta de novo.
+        $import(2);
+
+        $closed->refresh();
+        $this->assertSame([1, 'OPEN', $written], [$closed->unreadCount, $closed->status, $closed->lastMessageAt->getTimestamp()]);
+        $this->assertSame(['De antes da queda' => true, 'Bom dia' => false, 'Preciso falar com vocês' => false], WhatsAppMessage::admin()->where('conversationId', $closed->id)->orderBy('sentAt')->pluck('isHistory', 'body')->all());
+        $this->assertSame([0, 0], [$answered->refresh()->unreadCount, $blocked->refresh()->unreadCount]);
+        $this->assertSame(1, WhatsAppConversation::admin()->where('connectionId', $c->id)->where('waId', $newPhone)->value('unreadCount'));
+        $this->assertSame([1, 0], [
+            Alert::admin()->where('tenantId', $c->tenantId)->where('link', '/app/crm/conversas')->count(), Alert::admin()->where('tenantId', $c->tenantId)->where('link', 'like', '/app/crm/conversas/%')->count(),
+        ]);
+    }
+
     public function test_desconectar_tira_o_aparelho_do_celular_e_guarda_as_conversas(): void
     {
         $t = $this->office();
