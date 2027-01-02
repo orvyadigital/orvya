@@ -41,7 +41,13 @@ export function ShellProvider({
       open={open}
       onOpenChange={setOpen}
       style={
-        { ...SHELL_SIZES, '--sidebar-width': '220px', '--shell-notice-h': noticeHeight } as CSSProperties
+        {
+          ...SHELL_SIZES,
+          '--sidebar-width': '220px',
+          // Barra do topo baixa (02/01/2027, pedido do dono): 48 px no celular; no computador, a altura dos botões (app-rhea.css).
+          '--shell-header-h': '3rem',
+          '--shell-notice-h': noticeHeight,
+        } as CSSProperties
       }
       className={cn(
         'min-h-dvh pt-(--shell-notice-h) text-foreground',

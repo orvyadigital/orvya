@@ -243,7 +243,7 @@ function Header() {
     <header
       data-app-header=""
       data-slot="console-header"
-      className="sticky top-(--shell-top-offset)! z-40 flex h-16 shrink-0 items-center gap-2 bg-background px-4 md:h-12 md:px-0"
+      className="sticky top-(--shell-top-offset)! z-40 flex h-12 shrink-0 items-center gap-2 bg-background px-4 md:h-8 md:px-0"
     >
       <SidebarTrigger
         className="mr-auto -ml-1 md:ml-0"

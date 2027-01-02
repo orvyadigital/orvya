@@ -70,7 +70,7 @@
 
 /*
  * Blocos da página (02/01/2027, pedido do dono, nas medidas da Intercom): cantos de 16 px, sombra curta e 8 px entre eles, sobre
- * o fundo do menu. A altura da barra do topo passa a contar os 8 px embaixo dela: é onde a página começa e onde param as
+ * o fundo do menu. A altura da barra do topo, a dos botões dela (32 px), passa a contar os 8 px de baixo: é onde a página começa e onde param as
  * partes presas.
  */
 @media (min-width: 768px) {
@@ -79,7 +79,7 @@
     --block-shadow: var(--rhea-shadow-current);
 
     [data-slot='console-panel'] {
-      --shell-header-h: 3.5rem;
+      --shell-header-h: 2.5rem;
       border-radius: 0;
       background-color: transparent;
       box-shadow: none;

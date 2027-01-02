@@ -188,7 +188,7 @@ function TrialCalendar({ daysLeft }: { daysLeft: number | null }) {
   const over = daysLeft !== null && daysLeft <= 0;
   const band = over ? 'fill-warning' : 'fill-primary';
   return (
-    <svg viewBox="0 0 36 38" width="34" height="36" aria-hidden focusable="false" className="shrink-0">
+    <svg viewBox="0 0 36 38" width="26" height="27.5" aria-hidden focusable="false" className="shrink-0">
       <defs>
         <clipPath id={page}>
           <rect x="2" y="5" width="32" height="31" rx="6" />
@@ -256,7 +256,7 @@ function trialHeaderText(daysLeft: number | null, endsAt: string | null) {
 
 /**
  * Teste grátis ao lado da pesquisa do cabeçalho (desde 09/12/2026; antes, só o card do fim do menu): a folha de
- * calendário com os dias que faltam, as duas linhas de texto e o "Ver planos", numa moldura azul-clara que separa o
+ * calendário com os dias que faltam, o texto numa linha e o "Ver planos", numa moldura azul-clara que separa o
  * conjunto da barra de pesquisa. O botão é de quem gerencia o plano — a equipe vê só o prazo. O prazo acompanha a
  * pessoa em toda página, as do plano inclusive (09/12/2026, pedido do dono), onde o botão só marca onde ela já está.
  * Abaixo de 1280 px o card do menu volta a mostrá-lo (`useOfficePlanNotice`), porque aqui não há espaço.
@@ -279,19 +279,19 @@ export function TrialHeaderNotice({ className }: { className?: string }) {
     <div
       data-slot="trial-notice"
       className={cn(
-        'flex h-11 shrink-0 items-center gap-2 rounded-(--rhea-radius) border border-primary/15 bg-primary/5 py-1 pr-1 pl-1.5',
+        'flex h-8 shrink-0 items-center gap-1.5 rounded-(--rhea-radius) border border-primary/15 bg-primary/5 pr-0.5 pl-1',
         className,
       )}
     >
       <span className="sr-only">{spoken}</span>
       <TrialCalendar daysLeft={days} />
-      <span aria-hidden className="flex flex-col gap-0.5 leading-none">
+      <span aria-hidden className="flex items-baseline gap-1.5 leading-none">
         <span className="text-[13px] font-semibold whitespace-nowrap text-foreground">{lead}</span>
         <span className="text-[11px] whitespace-nowrap text-muted-foreground">{note}</span>
       </span>
       {/* Azul primário, a cor das ações do app (09/12/2026, escolha do dono). */}
       {canManage && (
-        <Button asChild size="xs" className="ml-0.5 rounded-control-md">
+        <Button asChild size="xs" className="ml-0.5 h-6.5 rounded-control-md">
           <Link to={PLAN_PATH} aria-current={inPlan ? 'page' : undefined}>
             Ver planos
           </Link>
