@@ -97,7 +97,7 @@ export function ReactionBar({
           className="mx-0.5 size-6 pointer-coarse:size-8"
           onClick={onMore}
         >
-          <Icon name="plus" className="size-3.5!" />
+          <Icon name="plus" />
         </IconButton>
       </div>
     </Popover>

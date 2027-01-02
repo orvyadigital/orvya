@@ -1363,6 +1363,26 @@ html:has(
   pointer-events: auto;
 }
 
+/* O "+" dos botões num tamanho só em todo o app, o do topo (02/01/2027, pedido do dono): a caixa de 20 px e uns 15 px à vista. O
+   desenho das Conversas vem de outra família, numa caixa mais folgada, e a escala compensa. Nas listas suspensas, ele segue os
+   ícones vizinhos. */
+:root[data-shell='app']
+  :is(button, a, [role='button']):not([role^='menuitem'], [role='option'])
+  .app-icon[data-symbol='plus'] {
+  --icon-size: 20px !important;
+  width: 20px !important;
+  height: 20px !important;
+
+  & > svg {
+    width: 100% !important;
+    height: 100% !important;
+    scale: 1.08 !important;
+  }
+  & > svg[viewBox='0 0 24 24'] {
+    scale: 1.31 !important;
+  }
+}
+
 /* Botões só de ícone do app num tamanho só (02/01/2027, pedido do dono; antes, 28, 32 e 36 px, com ícone de 16, 20 ou 28 px):
    a caixa dos do cabeçalho da página, com o ícone de 20 px, também nos blocos, nas listas e no cabeçalho dos modais, com o X.
    Ficam de fora os do topo do app, do menu, dos campos e dos calendários, e a caixa de entrada e o Orvya IA, que têm desenho

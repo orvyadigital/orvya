@@ -242,11 +242,8 @@
 }
 
 /* Botões da caixa de resposta: a caixa do ícone é a mesma, mas cada desenho a ocupa de um jeito. A escala leva cada um à medida
-   à vista do Atende: o +, 13 px; os demais, de 14 a 15 px. */
+   à vista do Atende, de 14 a 15 px. O +, no tamanho do app todo, está em global.css. */
 .wa-box-card .wa-mini-button:not(.wa-format *) {
-  & > .app-icon[data-symbol='plus'] > svg {
-    scale: 1.29;
-  }
   & > .app-icon:is([data-symbol='ellipsis-h'], [data-symbol='sound']) > svg {
     scale: 1.17;
   }
