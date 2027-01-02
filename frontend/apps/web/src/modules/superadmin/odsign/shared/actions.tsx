@@ -141,10 +141,18 @@ export function useOdsUserActions() {
       ],
       confirm: 'Enviar link',
     })) && !!(await run('POST', `/usuarios/${u.id}/senha-link`));
-  /** Menu ⋮ de um usuário de cliente, igual na lista, na conta e no perfil. Quem só consulta tem o que não muda nada. */
+  /**
+   * Menu ⋮ de um usuário de cliente, igual na lista, na conta e no perfil. Quem só consulta tem o que não muda nada.
+   * `removed`: para onde ir depois da exclusão, na página da própria pessoa.
+   */
   const menu = (
     u: OdsUserRow,
-    opts: { edit: () => void; detail?: boolean; impersonate: (u: OdsImpersonateTarget) => void },
+    opts: {
+      edit: () => void;
+      detail?: boolean;
+      impersonate: (u: OdsImpersonateTarget) => void;
+      removed?: () => void;
+    },
   ): MenuItem[] => [
     { label: 'Abrir perfil', hidden: !opts.detail, onClick: () => navigate(odsPath.user(u.id)) },
     { label: 'Editar', hidden: !canWrite, onClick: opts.edit },
@@ -162,7 +170,7 @@ export function useOdsUserActions() {
       label: 'Excluir',
       danger: true,
       hidden: !canWrite || u.is_superadmin,
-      onClick: () => void remove(u),
+      onClick: () => void remove(u).then((ok) => ok && opts.removed?.()),
     },
   ];
   const bulk = async (action: OdsUserBulk, ids: number[], extra: Record<string, unknown> = {}) => {

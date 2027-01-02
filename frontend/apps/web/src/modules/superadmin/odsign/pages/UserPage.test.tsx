@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -11,10 +11,10 @@ vi.mock('../../ui', async (original) => ({
   ...(await original<typeof import('../../ui')>()),
   useSaPerms: () => perms,
 }));
-const http = vi.hoisted(() => ({ get: vi.fn() }));
+const http = vi.hoisted(() => ({ get: vi.fn(), response: vi.fn() }));
 vi.mock('@/lib/api', async (original) => {
   const real = await original<typeof import('@/lib/api')>();
-  return { ...real, api: { ...real.api, get: http.get } };
+  return { ...real, api: { ...real.api, get: http.get, response: http.response } };
 });
 afterEach(() => {
   cleanup();
@@ -74,6 +74,7 @@ function open(patch: object = {}) {
             }}
           >
             <Routes>
+              <Route path="/superadmin/odsign/accounts/users" element={<p>Lista de usuários</p>} />
               <Route path="/superadmin/odsign/accounts/users/:id" element={<UserPage />} />
             </Routes>
           </OdsProvider>
@@ -110,4 +111,16 @@ it('quem pode mudar continua com todas as ações', async () => {
     'Excluir',
     'Promover à equipe do ODSign',
   ]);
+});
+
+it('depois de excluir a pessoa, a página dela dá lugar à lista de usuários', async () => {
+  http.response.mockResolvedValue({
+    json: () => Promise.resolve({ ok: true, message: 'Usuário excluído.', flash: {} }),
+  });
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Ações' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Excluir' }));
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Excluir' }));
+  expect(await screen.findByText('Lista de usuários')).toBeTruthy();
+  expect(http.response).toHaveBeenCalledWith('DELETE', '/superadmin/odsign/data/usuarios/7', {});
 });

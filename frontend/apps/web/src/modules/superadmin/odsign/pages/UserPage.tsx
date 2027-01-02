@@ -115,7 +115,11 @@ function UserDetail({ user: u, stats, sessions, featureRows, activity, roles, ca
           <ActionsMenu
             loading={actions.pending}
             items={[
-              ...actions.menu(u, { edit: () => setEditing(true), impersonate: setImpersonating }),
+              ...actions.menu(u, {
+                edit: () => setEditing(true),
+                impersonate: setImpersonating,
+                removed: () => navigate(odsPath.users()),
+              }),
               { separator: true, hidden: !canPromote },
               {
                 label: 'Promover à equipe do ODSign',
