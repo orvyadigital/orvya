@@ -87,9 +87,15 @@ export function movementClock(occurredAt: string): Clock {
   return stored.time ? splitDateTime(occurredAt) : stored;
 }
 
-/** O que a pessoa escolheu, no relógio do servidor. */
-export const toStoredClock = ({ date: day, time }: Clock): Clock =>
-  time ? storedClock(combineDateTime(day, time)) : { date: day, time: null };
+/**
+ * O que a pessoa escolheu, no relógio do servidor. Lá, 00:00 vale como "sem hora": a hora de outro fuso que cai ali
+ * perderia a hora e mudaria de dia, e por isso vai como 00:01, como no web.
+ */
+export function toStoredClock({ date: day, time }: Clock): Clock {
+  if (!time) return { date: day, time: null };
+  const stored = storedClock(combineDateTime(day, time));
+  return time === '00:00' ? stored : { ...stored, time: stored.time ?? '00:01' };
+}
 
 /** "10/12/2026 · 14:30", ou só o dia quando não há horário. */
 export function movementWhen(occurredAt: string): string {

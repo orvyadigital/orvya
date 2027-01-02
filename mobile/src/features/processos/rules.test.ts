@@ -176,6 +176,18 @@ describe('andamento do tribunal', () => {
     expect(dateOnly).toEqual({ date: '2026-12-17', time: null });
     expect(toStoredClock(dateOnly)).toEqual(dateOnly);
   });
+
+  test('a hora que cai na meia-noite de Brasília não se perde nem muda o dia para a pessoa', () => {
+    setTimeZone('America/Manaus');
+    expect(toStoredClock({ date: '2026-12-10', time: '23:00' })).toEqual({
+      date: '2026-12-11',
+      time: '00:01',
+    });
+    expect(movementWhen('2026-12-11T03:01:00.000Z')).toBe('10/12/2026 · 23:01');
+    // Meia-noite escolhida em Brasília continua valendo como dia sem hora.
+    setTimeZone('America/Sao_Paulo');
+    expect(toStoredClock({ date: '2026-12-10', time: '00:00' })).toEqual({ date: '2026-12-10', time: null });
+  });
 });
 
 test('falha no tribunal vira texto do app, sem o nome do sistema nem da conta', () => {
