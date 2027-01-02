@@ -622,21 +622,35 @@ describe('sair da conversa', () => {
     const failure = new TypeError('Network request failed');
     const stored = [ASKED, answer('Feito.')];
     const asked = ask('E amanhã?');
-    const leave = async (found: Message[]) => {
+    const leave = async (...newer: Message[]) => {
       const { live, server, disconnect, events, send } = open('c1', [failure]);
       live.receive(conversation(stored));
-      let check!: (found: Conversation) => void;
-      server.load.mockReturnValueOnce(new Promise((resolve) => (check = resolve)));
+      server.load.mockResolvedValue(conversation([...stored, ...newer]));
       send(asked);
-      await settle();
-      // A pessoa pode sair também durante a conferência.
       disconnect();
-      check(conversation(found));
       await settle();
       return events.refused.mock.calls;
     };
-    expect(await leave(stored)).toEqual([[failure, asked]]);
-    expect(await leave([...stored, question('E amanhã?', { id: 'p2' })])).toEqual([]);
+    expect(await leave()).toEqual([[failure, asked]]);
+    expect(await leave(question('E amanhã?', { id: 'p2' }))).toEqual([]);
+    // Na conversa reaberta, a pergunta mais nova pode ser outra.
+    expect(await leave(question('E depois?', { id: 'p2' }))).toEqual([[failure, asked]]);
+  });
+
+  test('quem sai durante a conferência também recebe a pergunta de volta', async () => {
+    const failure = new TypeError('Network request failed');
+    const stored = conversation([ASKED, answer('Feito.')]);
+    const { live, server, disconnect, events, send } = open('c1', [failure]);
+    live.receive(stored);
+    let check!: (found: Conversation) => void;
+    server.load.mockReturnValueOnce(new Promise((resolve) => (check = resolve)));
+    const asked = ask('E amanhã?');
+    send(asked);
+    await settle();
+    disconnect();
+    check(stored);
+    await settle();
+    expect(events.refused).toHaveBeenCalledWith(failure, asked);
   });
 
   test('os arquivos enviados nesta tela continuam com a miniatura', async () => {

@@ -390,7 +390,7 @@ export class LiveConversation {
     if (this.run !== run && (stream.started || stream.finished)) return;
     if (error instanceof ApiError) return this.refuse(run, error);
     if (stream.started || !asked) return this.lose(run);
-    const found = await this.find(run, asked).catch(() => undefined);
+    const found = await this.find(run, asked, this.run !== run).catch(() => undefined);
     if (found) return this.run === run ? this.adopt(run, found) : this.events?.changed();
     // Sem internet nem para conferir: se a pessoa mandar a mesma pergunta, a conferência vem antes.
     if (found === undefined) this.unsure = run;
@@ -405,12 +405,22 @@ export class LiveConversation {
     if (run.stopWanted) this.stop();
   }
 
-  /** A ligação caiu antes de o servidor confirmar: a pergunta foi guardada? Ela nunca é mandada de novo sozinha. */
-  private async find(run: Run, { question, at }: NonNullable<Run['asked']>): Promise<Conversation | null> {
+  /**
+   * A ligação caiu antes de o servidor confirmar: a pergunta foi guardada? Ela nunca é mandada de novo sozinha. `left`: a
+   * pessoa saiu e pode ter perguntado outra coisa na conversa reaberta; só vale a pergunta de mesmo texto.
+   */
+  private async find(
+    run: Run,
+    { question, at }: NonNullable<Run['asked']>,
+    left = false,
+  ): Promise<Conversation | null> {
     const { id } = this.state;
     if (id) {
       const conversation = await this.server.load(id);
-      return questionsIn(conversation.messages) > questionsIn(run.before) ? conversation : null;
+      const asked = conversation.messages.filter((message) => message.role === 'USER');
+      const newer = asked.slice(questionsIn(run.before));
+      const kept = newer.some(({ content }) => !left || content.trim() === question.content.trim());
+      return kept ? conversation : null;
     }
     const createdAt = (chat: Chat) => Date.parse(chat.createdAt ?? '') || 0;
     const [newest] = (await this.server.list()).sort((a, b) => createdAt(b) - createdAt(a));
