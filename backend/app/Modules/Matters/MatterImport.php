@@ -13,6 +13,7 @@ use App\Core\Support\Js;
 use App\Core\Support\SheetReader;
 use App\Models\Contact;
 use App\Models\Matter;
+use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
@@ -30,6 +31,9 @@ class MatterImport
         'document' => ['cpf_cnpj', 'cpf/cnpj', 'cpf', 'cnpj', 'documento do cliente', 'documento'],
         'title' => ['titulo', 'título', 'apelido', 'nome do processo'],
     ];
+
+    /** Segundos para cadastrar: o servidor encerra o pedido aos 310, e o relatório precisa sair antes. */
+    private const TIME_LIMIT = 240;
 
     public function __construct(private MatterWrites $writes, private MatterMonitoring $monitoring, private MatterAccess $access, private AuditService $audit) {}
 
@@ -51,6 +55,7 @@ class MatterImport
      */
     public function import(?UploadFile $file, ?array $mapping = null): array
     {
+        $deadline = Carbon::now()->addSeconds(self::TIME_LIMIT);
         $sheet = SheetReader::read($file, 'processos');
         $cols = SheetReader::columns($sheet['header'], self::FIELDS, $mapping);
         if (! isset($cols['cnj'])) {
@@ -62,6 +67,11 @@ class MatterImport
         $monitored = 0;
         $seen = [];
         foreach ($sheet['rows'] as ['cells' => $cells, 'line' => $line]) {
+            if (Carbon::now()->greaterThan($deadline)) {
+                $errors[] = ['line' => $line, 'message' => 'Não deu tempo de importar esta linha: use Reimportar para continuar.'];
+
+                continue;
+            }
             $get = static fn (string $field) => isset($cols[$field]) ? Js::trim((string) ($cells[$cols[$field]] ?? '')) : '';
             $cnj = Validators::onlyDigits($get('cnj'));
             if ($cnj === '') {
@@ -105,7 +115,7 @@ class MatterImport
                     'tribunalUrl' => null, 'subject' => null, 'notes' => null, 'distributedAt' => null,
                     'responsibleId' => Ctx::userId(), 'responsibleTeamId' => null, 'visibility' => 'PUBLIC', 'teamId' => null,
                     'parties' => $party ? [array_diff_key($party, ['label' => true]) + ['isClient' => true, 'isMainClient' => true, 'roleId' => null]] : [],
-                ]);
+                ], linkPublications: false);
             } catch (Throwable $e) {
                 $errors[] = ['line' => $line, 'message' => $e instanceof AppError ? $e->getMessage() : 'Não foi possível cadastrar o processo'];
 
@@ -119,6 +129,9 @@ class MatterImport
             } catch (AppError $e) {
                 $warnings[] = ['line' => $line, 'message' => 'Cadastrado sem vínculo com o tribunal: '.$e->getMessage()];
             }
+        }
+        if ($created > 0) {
+            $this->writes->linkPublications();
         }
         $this->audit->log(['action' => 'matter.import', 'entity' => 'Matter', 'after' => ['created' => $created, 'monitored' => $monitored, 'errors' => count($errors), 'file' => $file?->originalname, 'format' => $sheet['format']]]);
         $rejected = array_flip(array_column($errors, 'line'));

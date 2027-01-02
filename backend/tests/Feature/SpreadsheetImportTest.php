@@ -9,7 +9,9 @@ use App\Core\Support\SheetTemplate;
 use App\Models\Contact;
 use App\Models\Matter;
 use App\Models\MatterParty;
+use App\Models\Publication;
 use App\Models\Tenant;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /** Importação para quem migra: CSV e XLSX, mapeamento de colunas com prévia, planilha modelo e processos por CNJ. */
@@ -91,6 +93,7 @@ class SpreadsheetImportTest extends TestCase
         Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'LAWSUIT', 'title' => 'Já existe', 'cnjNumber' => $dup, 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id, 'visibility' => 'PUBLIC']);
         // O mesmo número em outro escritório não conta como repetido aqui.
         Matter::admin()->create(['tenantId' => $other['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'De outro', 'cnjNumber' => $a, 'responsibleId' => $other['user']->id, 'createdById' => $other['user']->id, 'visibility' => 'PUBLIC']);
+        $publications = array_map(static fn (string $cnj) => Publication::admin()->create(['tenantId' => $tenantId, 'source' => 'IMPORT', 'content' => 'Recebida antes do cadastro', 'publishedAt' => Carbon::now(), 'status' => 'RECEIVED', 'cnjNumber' => $cnj]), [$a, $b]);
         $csv = "Número do processo;Cliente;CPF\n"
             .Validators::formatCnj($a).";;529.982.247-25\n"
             ."$b;Nova Cliente;\n"
@@ -118,9 +121,20 @@ class SpreadsheetImportTest extends TestCase
         $second = Matter::admin()->where('tenantId', $tenantId)->where('cnjNumber', $b)->firstOrFail();
         $newClient = Contact::admin()->findOrFail(MatterParty::admin()->where('matterId', $second->id)->value('contactId'));
         $this->assertSame([true], [$newClient->isClient]);
+        $this->assertSame([$first->id, $second->id], array_map(static fn (Publication $p) => $p->fresh()->matterId, $publications));
         $this->assertSame(0, MatterParty::admin()->where('matterId', Matter::admin()->where('tenantId', $tenantId)->where('cnjNumber', $c)->value('id'))->count());
         $this->assertSame(1, Matter::admin()->where('tenantId', $other['tenant']->id)->where('cnjNumber', $a)->count());
         $this->assertStringContainsString("123;Fulano;\n", $res->json('rejectedCsv'));
+    }
+
+    public function test_processos_que_nao_cabem_no_tempo_do_pedido_voltam_para_continuar(): void
+    {
+        $t = $this->createTenantWithOwner();
+        [$a, $b] = [self::cnj(), self::cnj()];
+        Matter::created(fn () => $this->travel(5)->minutes());
+        $res = $t['client']->upload('/matters/import', 'file', "numero_cnj\n$a\n$b\n", 'processos.csv')->assertOk()->assertJsonPath('created', 1);
+        $this->assertSame([['line' => 3, 'message' => 'Não deu tempo de importar esta linha: use Reimportar para continuar.']], $res->json('errors'));
+        $this->assertSame("numero_cnj\n$b\n", $res->json('rejectedCsv'));
     }
 
     public function test_processo_restrito_ja_cadastrado_nao_e_revelado_a_quem_nao_o_ve(): void

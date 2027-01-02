@@ -130,7 +130,8 @@ class MatterWrites
         }
     }
 
-    public function create(array $b): array
+    /** Com `$linkPublications` falso, quem cadastra vários processos liga as publicações de todos uma vez, no fim. */
+    public function create(array $b, bool $linkPublications = true): array
     {
         $this->validateRefs($b);
         $tenantId = Ctx::tenantId();
@@ -168,7 +169,9 @@ class MatterWrites
         });
         $saved = $this->details->get($id);
         $this->audit->log(['action' => 'matter.create', 'entity' => 'Matter', 'entityId' => $id, 'after' => ['title' => $saved['title'], 'type' => $b['type']]]);
-        $this->linkPublications($saved['cnjNumber']);
+        if ($linkPublications && Js::truthy($saved['cnjNumber'])) {
+            $this->linkPublications();
+        }
 
         return $saved;
     }
@@ -197,19 +200,16 @@ class MatterWrites
         // Antes e depois de cada campo alterado, para o histórico da ficha.
         [$old, $new] = MatterHistory::changes($before, MatterHistory::snapshot($id));
         $this->audit->log(['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $id, 'before' => $old + ['version' => $current->version], 'after' => $new]);
-        if (array_key_exists('cnjNumber', $new)) {
-            $this->linkPublications($new['cnjNumber']);
+        if (Js::truthy($new['cnjNumber'] ?? null)) {
+            $this->linkPublications();
         }
 
         return $this->details->saved($id);
     }
 
     /** Publicações recebidas antes do cadastro do número. Melhor esforço: a tela segue sugerindo o processo pelo CNJ. */
-    private function linkPublications(?string $cnjNumber): void
+    public function linkPublications(): void
     {
-        if (! Js::truthy($cnjNumber)) {
-            return;
-        }
         try {
             PublicationLink::linkPublicationsToMatters(Ctx::tenantId());
         } catch (Throwable) {
