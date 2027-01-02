@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
+use App\Models\AuditLog;
 use App\Models\OutboundMessage;
 use App\Models\PlatformInvoice;
 use App\Models\ReconciliationRun;
@@ -14,6 +15,7 @@ use App\Modules\Plans\PlansService;
 use App\Modules\Subscription\BillingUtil as B;
 use App\Modules\Subscription\ReconcileService;
 use App\Modules\Subscription\SubscriptionService;
+use App\Modules\Superadmin\TenantsAdminService;
 use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -250,6 +252,35 @@ class SubscriptionIntegrityTest extends TestCase
         $t['client']->post('/subscription/cancel', ['reason' => 'Teste'])->assertOk();
         $this->assertCount(0, array_filter($this->gateway()->subscriptionPayments($this->sub($t)->asaasSubscriptionId), static fn ($p) => $p['status'] === 'PENDING'));
         $this->assertSame(0, PlatformInvoice::admin()->where('tenantId', $t['tenant']->id)->where('status', 'PENDING')->count());
+    }
+
+    public function test_escritorio_so_e_excluido_com_a_assinatura_cancelada_no_provedor(): void
+    {
+        $t = $this->ativo();
+        $excluir = fn () => $t['sa']['client']->del("/superadmin/tenants/{$t['tenant']->id}", ['confirmName' => $t['tenant']->name, 'reason' => 'Encerramento definitivo do contrato', 'skipExport' => true]);
+        FalhaSimulatedGateway::$falhas['subscriptionPayments'] = self::falhaTemporaria();
+        $r = $excluir()->assertStatus(502);
+        $this->assertSame('O escritório não foi excluído porque a assinatura não pôde ser cancelada. Falha temporária', $r->json('error.message'));
+        $this->assertSame([null, 'ACTIVE', 'ACTIVE'], [$this->tenantRow($t)->deletedAt, $this->tenantRow($t)->status, $this->sub($t)->status]);
+
+        $excluir()->assertOk();
+        $this->assertNotNull($this->tenantRow($t)->purgedAt);
+        $this->assertSame('CANCELED', $this->sub($t)->status);
+        $this->assertTrue($this->gateway()->getSubscription($this->sub($t)->asaasSubscriptionId)['deleted']);
+        $this->assertSame('ACTIVE', AuditLog::admin()->where('tenantId', $t['tenant']->id)->where('action', 'tenant.delete')->firstOrFail()->before['status']);
+    }
+
+    public function test_expurgo_vencido_espera_o_cancelamento_da_assinatura(): void
+    {
+        $t = $this->ativo();
+        $this->tenantRow($t)->update(['deletedAt' => Carbon::now()->subDay(), 'purgeScheduledAt' => Carbon::now()->subHour()]);
+        FalhaSimulatedGateway::$falhas['subscriptionPayments'] = self::falhaTemporaria();
+        app(TenantsAdminService::class)->purgeDue();
+        $this->assertSame([null, 'ACTIVE'], [$this->tenantRow($t)->purgedAt, $this->sub($t)->status]);
+
+        app(TenantsAdminService::class)->purgeDue();
+        $this->assertNotNull($this->tenantRow($t)->purgedAt);
+        $this->assertSame('CANCELED', $this->sub($t)->status);
     }
 
     public function test_cancelamento_mantem_dividas_e_nova_contratacao_exige_quitar_as_duas(): void

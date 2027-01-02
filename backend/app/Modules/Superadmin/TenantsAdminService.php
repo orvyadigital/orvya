@@ -893,39 +893,61 @@ class TenantsAdminService
             ->where('finishedAt', '>=', $now->copy()->subDays(7))->where('expiresAt', '>=', $now)->latest('finishedAt')->first();
     }
 
+    /** O que impede a exclusão: conferido antes de encerrar a assinatura e de novo ao gravar, com a linha travada. */
+    private function assertRemovable(Tenant $t, array $input): void
+    {
+        if ($t->purgedAt) {
+            throw Errors::conflict('ALREADY_DELETED', 'O escritório já foi excluído definitivamente.');
+        }
+        if ($input['confirmName'] !== $t->name) {
+            throw Errors::rule('CONFIRMATION_MISMATCH', 'O nome digitado não confere com o nome do escritório.');
+        }
+        if ($t->deletedAt && (! $t->purgeScheduledAt || $t->purgeScheduledAt->isFuture())) {
+            throw Errors::conflict('PURGE_NOT_DUE', 'Não há expurgo vencido para este escritório.');
+        }
+        $this->assertNoPendingExport($t->id);
+        if (! $t->deletedAt && ! $input['skipExport'] && ! $this->recentDownloadableExport($t->id)) {
+            throw new AppError(428, 'EXPORT_REQUIRED', 'Faça uma exportação completa, com os arquivos, antes de excluir ou marque "Excluir sem exportação prévia".');
+        }
+    }
+
+    /**
+     * Encerra a assinatura do escritório que vai ser excluído. Se não der, o erro sobe e nada é apagado: depois da exclusão
+     * ninguém voltaria a cancelá-la, e o provedor seguiria gerando cobranças.
+     */
+    private function cancelSubscription(string $tenantId): void
+    {
+        $status = Subscription::admin()->where('tenantId', $tenantId)->value('status');
+        if ($status === null || $status === 'CANCELED') {
+            return;
+        }
+        try {
+            $this->subs->cancel($tenantId, ['when' => 'NOW', 'reason' => 'Escritório excluído']);
+        } catch (AppError $e) {
+            // Cancelada por outra pessoa nesse meio-tempo, ou inexistente no provedor: não há o que encerrar.
+            if (! in_array($e->errorCode, ['ALREADY_CANCELED', 'ASAAS_NOT_FOUND'], true)) {
+                throw new AppError($e->status, $e->errorCode, "O escritório não foi excluído porque a assinatura não pôde ser cancelada. {$e->getMessage()}", $e->details);
+            }
+            Log::warning("Exclusão de $tenantId: {$e->getMessage()}");
+        }
+    }
+
     public function remove(string $id, array $input): array
     {
-        $t = Db::adminTx(function () use ($id, $input) {
+        $before = $this->find($id);
+        $this->assertRemovable($before, $input);
+        $this->cancelSubscription($id);
+        $t = Db::adminTx(function () use ($id, $input, $before) {
             $t = $this->find($id, lock: true);
-            if ($t->purgedAt) {
-                throw Errors::conflict('ALREADY_DELETED', 'O escritório já foi excluído definitivamente.');
-            }
-            if ($input['confirmName'] !== $t->name) {
-                throw Errors::rule('CONFIRMATION_MISMATCH', 'O nome digitado não confere com o nome do escritório.');
-            }
-            if ($t->deletedAt && (! $t->purgeScheduledAt || $t->purgeScheduledAt->isFuture())) {
-                throw Errors::conflict('PURGE_NOT_DUE', 'Não há expurgo vencido para este escritório.');
-            }
-            $this->assertNoPendingExport($id);
-            if (! $t->deletedAt && ! $input['skipExport'] && ! $this->recentDownloadableExport($id)) {
-                throw new AppError(428, 'EXPORT_REQUIRED', 'Faça uma exportação completa, com os arquivos, antes de excluir ou marque "Excluir sem exportação prévia".');
-            }
+            $this->assertRemovable($t, $input);
             $purgeScheduledAt = Carbon::now();
             SessionService::revokeSessions(Session::admin()->where('tenantId', $id)->whereNull('revokedAt'));
             $t->update(['deletedAt' => $t->deletedAt ?? $purgeScheduledAt, 'deletedById' => Ctx::get()->userId, 'deletionReason' => $input['reason'], 'purgeScheduledAt' => $purgeScheduledAt]);
             Membership::admin()->where('tenantId', $id)->where('status', 'INVITED')->update(['inviteTokenHash' => null, 'inviteExpiresAt' => null]);
-            $this->audit->log(['action' => 'tenant.delete', 'entity' => 'Tenant', 'entityId' => $id, 'tenantId' => $id, 'before' => ['status' => $t->status], 'after' => ['purgeScheduledAt' => $purgeScheduledAt, 'skipExport' => $input['skipExport']], 'reason' => $input['reason']]);
+            $this->audit->log(['action' => 'tenant.delete', 'entity' => 'Tenant', 'entityId' => $id, 'tenantId' => $id, 'before' => ['status' => $before->status], 'after' => ['purgeScheduledAt' => $purgeScheduledAt, 'skipExport' => $input['skipExport']], 'reason' => $input['reason']]);
 
             return $t;
         });
-        $sub = Subscription::admin()->where('tenantId', $id)->first();
-        if ($sub && $sub->status !== 'CANCELED') {
-            try {
-                $this->subs->cancel($id, ['when' => 'NOW', 'reason' => 'Escritório excluído']);
-            } catch (Throwable $e) {
-                Log::warning("cancel on delete: {$e->getMessage()}");
-            }
-        }
         foreach (FinancialAccount::admin()->where('tenantId', $id)->where('chargeEnabled', true)->whereNotNull('chargeWebhookId')->get() as $a) {
             try {
                 $this->charges->forAccount($a)->deleteWebhook($a->chargeWebhookId);
@@ -1050,6 +1072,7 @@ class TenantsAdminService
         $done = 0;
         foreach (Tenant::admin()->whereNotNull('deletedAt')->where('purgeScheduledAt', '<=', Carbon::now())->whereNull('purgedAt')->get(['id']) as $t) {
             try {
+                $this->cancelSubscription($t->id);
                 $this->purge($t->id);
                 $done++;
             } catch (Throwable $e) {
