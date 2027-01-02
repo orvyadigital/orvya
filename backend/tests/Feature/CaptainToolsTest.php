@@ -211,6 +211,19 @@ class CaptainToolsTest extends TestCase
         $t['client']->post("/captain/tools/custom/$id/test", [])->assertOk()->assertJsonPath('ok', false)->assertJsonPath('result.resposta', 'Situação inválida');
     }
 
+    public function test_valor_com_aspas_no_fim_continua_json_no_corpo(): void
+    {
+        [$t, $assistantId] = $this->office();
+        $id = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
+            'title' => 'Anotar', 'endpointUrl' => 'https://ferramenta.teste/notas', 'httpMethod' => 'POST',
+            'params' => [['name' => 'texto']], 'requestTemplate' => '{"obs":"{{ texto }}"}',
+        ])->json('id');
+
+        Http::fake(['ferramenta.teste/*' => Http::response(['ok' => true])]);
+        $t['client']->post("/captain/tools/custom/$id/test", ['input' => ['texto' => '"Talvez", e depois disse "não"']])->assertOk();
+        Http::assertSent(static fn ($request) => $request->body() === '{"obs":"\"Talvez\", e depois disse \"não\""}');
+    }
+
     // ---------- A confirmação explícita ----------
 
     public function test_ferramenta_que_altera_dados_para_a_execucao_e_espera_a_pessoa(): void

@@ -77,8 +77,8 @@ final class Template
 
         return match ($escape) {
             self::URL => rawurlencode($text),
-            // Sem as aspas: o template é que as põe em volta do lugar.
-            self::JSON => trim((string) json_encode($text, JSON_UNESCAPED_UNICODE), '"'),
+            // Sem as aspas de fora, e só elas: o template é que as põe em volta do lugar.
+            self::JSON => substr((string) json_encode($text, JSON_UNESCAPED_UNICODE), 1, -1),
             default => $text,
         };
     }
