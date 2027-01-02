@@ -11,6 +11,7 @@ use Cron\CronExpression;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
+use RedisException;
 use RuntimeException;
 use Throwable;
 
@@ -125,7 +126,40 @@ class JobsService
             throw new RuntimeException('Fila desconhecida: '.$options['queue']);
         }
 
+        if (isset($options['jobId'])) {
+            return $this->dispatchOnce((string) $options['jobId'], $name, $data, $options);
+        }
+
         return $this->dispatch($name, $data, $options);
+    }
+
+    /**
+     * Com `jobId`, registro e push entram no mesmo EXEC: separados, uma falha entre os dois deixava um registro sem tarefa na
+     * fila, e os pedidos seguintes o encontravam e não enfileiravam nada.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $options
+     * @return array{id: string, name: string, data: array<string, mixed>}
+     */
+    private function dispatchOnce(string $id, string $name, array $data, array $options): array
+    {
+        $key = self::key($id);
+        try {
+            $redis = Redis::connection();
+            $redis->watch($key);
+            try {
+                if (! $redis->exists($key)) {
+                    // EXEC recusado: outro processo acabou de criar o registro, e a tarefa é a dele.
+                    $this->publishWatched($redis->client(), fn () => $this->dispatch($name, $data, $options, $id));
+                }
+            } finally {
+                $redis->unwatch();
+            }
+        } catch (RedisException $e) {
+            throw new RuntimeException('Fila temporariamente indisponível', 0, $e);
+        }
+
+        return ['id' => $id, 'name' => $name, 'data' => $data];
     }
 
     /** Cursor, registro e push na fila Redis (conexão default de config/queue.php) são publicados no mesmo EXEC. */
@@ -259,6 +293,8 @@ class JobsService
     }
 
     /**
+     * Com `$allocatedId`, quem chama já abriu o MULTI em que o registro e o push entram.
+     *
      * @param  array<string, mixed>  $data
      * @param  array<string, mixed>  $options
      * @return array{id: string, name: string, data: array<string, mixed>}
@@ -267,23 +303,14 @@ class JobsService
     {
         try {
             $redis = Redis::connection();
-            $custom = isset($options['jobId']);
-            $id = $custom ? (string) $options['jobId'] : ($allocatedId ?? (string) $redis->incr('jobs:seq'));
+            $id = $allocatedId ?? (string) $redis->incr('jobs:seq');
             $delay = (int) ($options['delay'] ?? 0);
             $record = json_encode(['id' => $id, 'name' => $name, 'state' => $delay > 0 ? 'delayed' : 'waiting', 'progress' => 0, 'result' => null, 'failedReason' => null, 'tenantId' => $data['__tenantId'], 'userId' => $data['__userId'], 'data' => $data, 'opts' => $this->publicOpts($options), 'createdAt' => (int) (microtime(true) * 1000)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            $key = self::key($id);
             // A retenção começa ao terminar; até lá vale um prazo longo para não deixar chaves órfãs.
-            if ($custom && $allocatedId === null) {
-                $created = $redis->set($key, $record, 'EX', 14 * 86400, 'NX');
-                if (! $created) {
-                    return ['id' => $id, 'name' => $name, 'data' => $data];
-                }
-            } else {
-                $redis->setex($key, 14 * 86400, $record);
-            }
+            $redis->setex(self::key($id), 14 * 86400, $record);
             $job = new HandlerJob($id, $name, $data, $options);
             if ($allocatedId !== null) {
-                $job->onConnection('redis'); // mesmo Redis do cursor e do registro, inclusive se a fila padrão mudar
+                $job->onConnection('redis'); // mesmo Redis do MULTI, inclusive se a fila padrão mudar
             }
             if ($delay > 0) {
                 $job->delay((int) ceil($delay / 1000));

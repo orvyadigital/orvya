@@ -8,7 +8,9 @@ use App\Core\Services\StorageService;
 use App\Models\OutboundMessage;
 use App\Models\TenantExport;
 use App\Modules\Superadmin\TenantsAdminService;
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -30,6 +32,36 @@ class AsyncRecuperacaoTest extends TestCase
         ]);
 
         return OutboundMessage::admin()->findOrFail($id);
+    }
+
+    public function test_falha_ao_enfileirar_nao_prende_o_id_da_tarefa(): void
+    {
+        $jobs = app(JobsService::class);
+        $id = 'recuperacao-'.self::uid();
+        $redis = Redis::connection();
+        $queue = 'queues:'.JobsService::QUEUE;
+        $before = $redis->llen($queue);
+        $dispatcher = app(Dispatcher::class);
+        $this->mock(Dispatcher::class)->shouldReceive('dispatch')->once()->andReturnUsing(static function ($job) use ($dispatcher) {
+            $dispatcher->dispatch($job);
+            throw new \RuntimeException('Falha antes de confirmar o envio à fila.');
+        });
+        try {
+            $jobs->enqueue('test.recovery', [], ['jobId' => $id]);
+            $this->fail('O envio à fila deveria falhar.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Fila temporariamente indisponível', $e->getMessage());
+        } finally {
+            $this->app->instance(Dispatcher::class, $dispatcher);
+        }
+        $this->assertNull($jobs->find($id));
+        $this->assertSame($before, $redis->llen($queue));
+
+        // A tentativa seguinte entra na fila, e uma repetida não duplica.
+        $jobs->enqueue('test.recovery', [], ['jobId' => $id]);
+        $jobs->enqueue('test.recovery', [], ['jobId' => $id]);
+        $this->assertSame('waiting', $jobs->find($id)['state']);
+        $this->assertSame($before + 1, $redis->llen($queue));
     }
 
     public function test_varredura_reenfileira_o_email_preso_em_envio_so_depois_da_lease(): void
