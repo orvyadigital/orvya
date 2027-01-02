@@ -14,6 +14,7 @@ import {
   scheduleOf,
   signature,
   timeLabel,
+  toBrasilia,
   whenLabel,
 } from './rules';
 
@@ -82,10 +83,17 @@ describe('quando', () => {
     expect(whenLabel({ ...trip, endAt: trip.startAt })).toBe('22/12/2026');
   });
 
-  it('lê o registro no horário de Brasília em qualquer fuso', () => {
+  it('mostra a hora do registro no fuso da pessoa; só com a data, o dia é o mesmo em qualquer fuso', () => {
     setTimeZone('America/Rio_Branco');
-    expect(whenLabel(record())).toBe('21/12/2026 15:20');
+    expect(whenLabel(record())).toBe('21/12/2026 13:20');
     expect(whenLabel(record({ allDay: true, startAt: '2026-12-21T03:00:00.000Z' }))).toBe('21/12/2026');
+  });
+
+  it('leva a hora escolhida no registro para Brasília, e o dia quando ela passa da meia-noite', () => {
+    setTimeZone('America/Rio_Branco');
+    expect(toBrasilia('2026-12-21', '13:20')).toEqual({ date: '2026-12-21', time: '15:20' });
+    expect(toBrasilia('2026-12-21', '22:00')).toEqual({ date: '2026-12-22', time: '00:00' });
+    expect(toBrasilia('2026-12-21', null)).toEqual({ date: '2026-12-21', time: null });
   });
 
   it('chama hoje e amanhã pelo nome', () => {

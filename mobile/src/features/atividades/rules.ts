@@ -8,7 +8,7 @@ import {
 import type { IconName } from '@/components/Icon';
 import type { Perms } from '@/lib/auth';
 import { MONTHS, capitalize } from '@/lib/calendar';
-import { addDaysIso, date, dateTime, splitDateTime } from '@/lib/format';
+import { addDaysIso, combineDateTime, date, dateTime, splitDateTime } from '@/lib/format';
 import type { Activity, ActivityDetail, ActivityPermissions, AlertUnit } from './types';
 
 /** Regras e textos das atividades, iguais aos do web. Nada aqui busca dados nem lê o relógio. */
@@ -52,12 +52,15 @@ type Schedule = Pick<Activity, 'type' | 'allDay' | 'dueDate' | 'startAt' | 'endA
 export const isTimed = (activity: Pick<Schedule, 'type' | 'allDay' | 'startAt'>) =>
   (activity.type === 'EVENT' || activity.type === 'HEARING') && !!activity.startAt && !activity.allDay;
 
-/** O servidor grava os registros no horário de Brasília (UTC-3), seja qual for o fuso da pessoa. */
+/** O servidor lê a data e a hora dos registros no horário de Brasília (UTC-3), seja qual for o fuso da pessoa. */
 const BRASILIA = 3 * 3_600_000;
 export function brasiliaParts(iso: string) {
   const local = new Date(Date.parse(iso) - BRASILIA).toISOString();
   return { date: local.slice(0, 10), time: local.slice(11, 16) };
 }
+/** A data e a hora escolhidas no fuso da pessoa, em Brasília. Sem hora, vale o dia, o mesmo em qualquer fuso. */
+export const toBrasilia = (day: string | null, time: string | null) =>
+  day && time ? brasiliaParts(combineDateTime(day, time)) : { date: day, time };
 
 /**
  * Dia em que a atividade aparece e, quando há hora marcada, o horário ("14:30 – 15:00"). `endDay` só vem quando ela termina em
@@ -71,8 +74,10 @@ export function scheduleOf(activity: Schedule): {
 } {
   const { allDay, dueDate, startAt, endAt } = activity;
   if (activity.type === 'RECORD' && startAt) {
-    const { date: day, time } = brasiliaParts(startAt);
-    return { day, start: allDay ? '' : time, end: '' };
+    // Só com a data, vale o dia gravado: convertido para o fuso da pessoa, ele poderia mudar.
+    if (allDay) return { day: brasiliaParts(startAt).date, start: '', end: '' };
+    const { date: day, time } = splitDateTime(startAt);
+    return { day, start: time, end: '' };
   }
   const timed = isTimed(activity);
   const start = timed ? splitDateTime(startAt) : { date: dueDate, time: '' };

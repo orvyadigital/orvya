@@ -20,7 +20,7 @@ import { confirmConflict } from './ActivityNotes';
 import { PendingAttachments } from './FormFields';
 import { useActivityDraft } from './openActivityForm';
 import { activityKey } from './queries';
-import { brasiliaParts } from './rules';
+import { scheduleOf, toBrasilia } from './rules';
 import type { ActivityDetail } from './types';
 import { useNewActivity } from './useNewActivity';
 
@@ -40,16 +40,16 @@ interface RecordValues {
   time: string | null;
 }
 
-/** Valores de um registro que já existe, com a data e a hora de Brasília, como o servidor guarda. */
+/** Valores de um registro que já existe, com a data e a hora no fuso da pessoa. */
 function storedValues(existing: ActivityDetail, me: string): RecordValues {
-  const start = existing.startAt ? brasiliaParts(existing.startAt) : null;
+  const { day, start } = scheduleOf(existing);
   return {
     matter: existing.matter && { id: existing.matter.id, label: existing.matter.title },
     contentHtml: existing.description ?? '',
     // Sem responsável, o servidor põe quem salva.
     responsibleId: existing.responsibleId ?? me,
-    date: start?.date ?? todayIso(),
-    time: start && !existing.allDay ? start.time : null,
+    date: day ?? todayIso(),
+    time: start || null,
   };
 }
 
@@ -90,8 +90,7 @@ export function RecordForm({ existing }: { existing: ActivityDetail | null }) {
           contentHtml: values.contentHtml,
           matterId: values.matter?.id,
           responsibleId: values.responsibleId,
-          date: values.date,
-          time: values.time,
+          ...toBrasilia(values.date, values.time),
         };
         if (existing) {
           // Nos registros o servidor grava por cima sem conferir a versão: a conferência é feita aqui, logo antes.

@@ -2,14 +2,14 @@ import { Stack } from 'expo-router';
 import { Alert } from 'react-native';
 import { EditActivityScreen, NewActivityScreen } from '@/features/atividades/ActivityFormScreen';
 import { detail, freezeToday, LOOKUPS, MATTER, record } from '../dados/atividades';
-import { fireEvent, openScreen, screen, server, testRouter, waitFor, type ServerRequest } from '../telas';
+import { fireEvent, ME, openScreen, screen, server, testRouter, waitFor, type ServerRequest } from '../telas';
 
-const start = (answers: Record<string, unknown> = {}) =>
+const start = (answers: Record<string, unknown> = {}, me = ME) =>
   openScreen(
     '/agenda',
     { _layout: Stack, 'atividades/nova': NewActivityScreen, 'atividades/[id]/editar': EditActivityScreen },
     { ...LOOKUPS, ...answers },
-    { others: ['agenda', 'atividades/[id]'] },
+    { me, others: ['agenda', 'atividades/[id]'] },
   );
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
 const press = async (name: string | RegExp) => fireEvent.press(await button(name));
@@ -55,7 +55,7 @@ test('sem origem, pede o processo e o texto', async () => {
   expect(server.sent('POST /activities/records')).toHaveLength(0);
 });
 
-test('edita com a data e a hora de Brasília e o texto que já havia', async () => {
+test('edita com a data, a hora e o texto que já havia', async () => {
   const existing = detail(record({ id: 'a1', description: '<p>Cliente confirmou.</p>' }));
   await start({ 'GET /activities/a1': existing, 'PUT /activities/records/a1': existing });
   await testRouter.push('/atividades/a1/editar');
@@ -71,6 +71,20 @@ test('edita com a data e a hora de Brasília e o texto que já havia', async () 
     time: '15:20',
   });
   expect(await screen.findByText('O registro foi atualizado.')).toBeTruthy();
+});
+
+test('em outro fuso, a hora na tela é a da pessoa, e a enviada, a de Brasília', async () => {
+  const existing = detail(record({ id: 'a1' }));
+  await start(
+    { 'GET /activities/a1': existing, 'PUT /activities/records/a1': existing },
+    { ...ME, preferences: { ...ME.preferences!, timezone: 'America/Manaus' } },
+  );
+  await testRouter.push('/atividades/a1/editar');
+  expect(await button('Hora')).toHaveAccessibilityValue({ text: '14:20' });
+  await fireEvent.changeText(screen.getByLabelText('Registro'), 'Cliente confirmou por telefone.');
+  await press('Salvar');
+  await leftForm();
+  expect(sent('PUT /activities/records/a1').body).toMatchObject({ date: '2026-12-21', time: '15:20' });
 });
 
 test('não grava por cima do que outra pessoa mudou no registro sem perguntar', async () => {
