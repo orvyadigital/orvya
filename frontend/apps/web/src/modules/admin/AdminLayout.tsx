@@ -41,7 +41,7 @@ export function AdminLayout({
   }, [hash, key]);
   const current = items.find((item) => item.key === active);
   if (!perms.can('admin.access') && current?.group !== 'me') return <>{children}</>;
-  const title = <PageHeader title="Configurações" className={cn('mb-3', wide && 'px-3')} />;
+  const title = <PageHeader title="Configurações" className={cn('mb-3', wide && 'px-2.5')} />;
   // O conteúdo fica no mesmo lugar da árvore nas duas larguras: girar o tablet não apaga o que a pessoa preenchia.
   return (
     <SectionsInMenu value={wide}>
@@ -50,7 +50,7 @@ export function AdminLayout({
         {wide ? (
           <div
             key="menu"
-            className="app-block sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] flex h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-var(--shell-bottom-offset,0px))] w-64 shrink-0 flex-col px-3 pt-5 pb-3"
+            className="app-block sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] flex h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-var(--shell-bottom-offset,0px))] w-55 shrink-0 flex-col px-2 pt-5 pb-2"
           >
             {/* O título e a pesquisa ficam no lugar; só a lista rola. */}
             {title}
@@ -104,16 +104,14 @@ export function AdminLayout({
 
 const MENU_LABEL = 'Seções das configurações';
 
-/** Menu em grupos com título, com a altura, o fundo e o ícone dos itens do menu principal. */
+/** Menu em grupos com título, na largura e com os itens do menu principal (app-rhea.css). */
 function AdminMenu({ active, items }: { active: AdminTabKey; items: AdminTabItem[] }) {
   return (
     <nav aria-label={MENU_LABEL} className="flex flex-col gap-2 pb-2">
       {adminTabGroups(items).map((group) => (
         <div key={group.label}>
-          <h3 className="m-0 flex h-8 items-center px-3.5 text-sm font-normal text-(--identity-neutral-500)">
-            {group.label}
-          </h3>
-          <ul aria-label={group.label} className="m-0 flex list-none flex-col gap-px p-0.5">
+          <h3 className="sidebar-nav-label">{group.label}</h3>
+          <ul aria-label={group.label} className="m-0 flex list-none flex-col gap-0.5 p-0">
             {group.items.map((item) => (
               <AdminMenuItem key={item.key} item={item} open={item.key === active} />
             ))}

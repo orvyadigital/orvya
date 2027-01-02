@@ -795,19 +795,6 @@
     height: 1.75rem;
     padding-inline: 0.75rem;
   }
-  /* Menu secundário de uma página (Configurações e chat do Orvya IA), no painel branco: os itens do menu de seções do
-     console, com o fundo cinza no hover e no atual. */
-  .sidebar-nav-item {
-    color: var(--muted-foreground);
-
-    &:is(:hover, [aria-current='page'], [aria-current='true'], [aria-expanded='true']) {
-      background: var(--sa-alpha-2);
-      color: var(--foreground);
-    }
-    &:is([aria-current='page'], [aria-current='true']) {
-      font-weight: 500;
-    }
-  }
   [data-collapsible='icon'] [data-slot='sidebar-menu-button'] {
     width: 2rem !important;
     height: 2rem !important;

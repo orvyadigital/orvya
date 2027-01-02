@@ -100,7 +100,9 @@ export function HoverMenu({
         {/* Os itens que o "Mais" recolhe mantêm o desenho do menu lateral, e não o das demais listas suspensas. */}
         <IconSetProvider value={null}>
           {/* Um vão entre os itens: o fundo do atual não encosta no do que está sob o mouse. */}
-          <div className="flex flex-col gap-0.5">{children}</div>
+          <div data-nav-menu="" className="flex flex-col gap-0.5">
+            {children}
+          </div>
         </IconSetProvider>
       </DropdownMenuContent>
     </DropdownMenu>

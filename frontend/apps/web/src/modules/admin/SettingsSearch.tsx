@@ -87,22 +87,22 @@ export function SettingsSearch({
         {!term.trim() ? (
           children
         ) : found.length ? (
-          <ul aria-label="Configurações encontradas" className="m-0 flex list-none flex-col gap-px p-0.5">
+          <ul aria-label="Configurações encontradas" className="m-0 flex list-none flex-col gap-0.5 p-0">
             {found.map((entry) => (
               <li key={entry.key}>
                 <Link
                   to={entry.to}
                   onClick={() => setTerm('')}
-                  className="block rounded-lg px-3 py-1.5 text-sidebar-foreground no-underline outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                  className="block rounded-(--rhea-radius) px-2.5 py-1.5 text-sidebar-foreground no-underline outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                 >
-                  <span className="block text-sm">{entry.label}</span>
+                  <span className="block text-sm font-medium">{entry.label}</span>
                   <span className="block text-xs text-muted-foreground">{entry.place}</span>
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <p role="status" className="m-0 px-3 py-2 text-sm text-muted-foreground">
+          <p role="status" className="m-0 px-2.5 py-2 text-sm text-muted-foreground">
             Nenhuma configuração encontrada.
           </p>
         )}

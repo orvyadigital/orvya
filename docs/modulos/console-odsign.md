@@ -113,7 +113,9 @@ nele.
 
 - **Menu**: os itens fixados (também as partes das Configurações e as seções delas, pelo alfinete da lista), o "Mais" e a conta no pé, numa linha com o avatar e o nome, com
   o tema, o perfil, a troca de escritório e o "Sair". Fixo a partir de 768 px, recolhido aos ícones pelo botão do topo ou Ctrl+B, e numa gaveta abaixo disso.
-- **Cabeçalho**: o botão do menu, o Orvya IA, a pesquisa, o "Adicionar", o Monitor de buscas e as notificações. Sem a
+- **Menus secundários** (Configurações, Orvya IA e as caixas das Conversas): os mesmos itens do menu principal, pela
+  classe `sidebar-nav-item` (`app-rhea.css`), e o título dos grupos pela `sidebar-nav-label`.
+- **Cabeçalho**: o botão do menu, a pesquisa, o Orvya IA ao lado dela e, à direita, o "Adicionar", o Monitor de buscas e as notificações. Sem a
   trilha do console, por pedido do dono (01/01/2027).
 - **Ícones**: `layouts/appIcons.ts`, gerado junto com os do console, com o pacote dele mais os nomes que só o app usa. Quem o aplica é o
   `components/ShellIcons.tsx`, por fora do roteador, para valer também nos avisos e nas confirmações. O chat do WhatsApp mantém os dele.

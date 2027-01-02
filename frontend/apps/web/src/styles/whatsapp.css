@@ -42,7 +42,6 @@
 :is(.wa-chat, .wa-dialog, .wa-palette) {
   --wa-panel: var(--background);
   --wa-hover: color-mix(in srgb, var(--foreground) 6%, transparent);
-  --wa-current: color-mix(in srgb, var(--foreground) 8%, transparent);
   color: var(--foreground);
 }
 :root:not(.dark) :is(.wa-chat, .wa-dialog, .wa-palette) {
@@ -62,7 +61,6 @@
   --captain-button: var(--identity-inbox-fill);
   --wa-panel: var(--identity-inbox-panel);
   --wa-hover: var(--identity-inbox-hover);
-  --wa-current: var(--identity-inbox-line);
   --wa-button: var(--identity-inbox-hover);
   --wa-button-hover: var(--identity-inbox-line);
   --wa-button-dark-hover: var(--identity-inbox-fill-hover);

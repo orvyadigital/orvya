@@ -1699,8 +1699,8 @@ function FullNav({
       )}
       {list.length > 0 && (
         <>
-          <p className="m-0 px-3 pt-6 pb-2 text-xs tracking-wide text-muted-foreground uppercase">Recentes</p>
-          <ul className="m-0 flex list-none flex-col gap-px p-0">
+          <p className="sidebar-nav-label mt-3!">Recentes</p>
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
             {list.map((chat) => (
               <ChatRow key={chat.id} chat={chat} className="captain-breeze-recent-row" {...rowActions}>
                 {(titleRef) => (
@@ -1710,7 +1710,7 @@ function FullNav({
                     onClick={() => onOpen(chat.id)}
                     className="captain-breeze-recent"
                   >
-                    <Glyph name="message" className="shrink-0 text-muted-foreground" />
+                    <Glyph name="message" className="shrink-0" />
                     <span ref={titleRef} className="min-w-0 flex-1 truncate">
                       {chat.title}
                     </span>

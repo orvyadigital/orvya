@@ -1,13 +1,17 @@
 import type { ReactNode, Ref } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Dropdown, Icon, IconButton } from '@orvya/ui';
+import { Counter, Dropdown, Icon, IconButton } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
+import { sidebarNavigationItemClass } from '@orvya/ui/shadcn/sidebar';
 import { usePerms } from '@/lib/auth';
 import { useStoredFlag } from '@/lib/storedFlag';
 import { TagDot } from '@/modules/tags/TagChips';
 import type { Summary } from './api';
 import { NameAvatar } from './ContactAvatar';
 import { BOXES, view, type InboxBox, type ListState } from './inbox';
+
+/** O item do menu lateral do app (app-rhea.css). */
+const BOX = `${sidebarNavigationItemClass} min-w-0 shrink-0 cursor-pointer`;
 
 const ICON: Record<InboxBox, IconName | null> = {
   MINE: 'user',
@@ -71,10 +75,10 @@ export function InboxNav({
           </IconButton>
         )}
       </header>
-      <nav aria-label="Caixas" className="min-h-0 flex-1 overflow-y-auto p-2">
-        <button type="button" className="wa-box" onClick={onSearch}>
+      <nav aria-label="Caixas" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2">
+        <button type="button" className={BOX} onClick={onSearch}>
           <Icon name="search" aria-hidden />
-          <span>Pesquisar</span>
+          <span className="min-w-0 flex-1 truncate">Pesquisar</span>
         </button>
         {BOXES.filter((b) => b.value !== 'GROUPS' || summary.groups).map((b) => (
           <BoxItem
@@ -153,10 +157,10 @@ export function InboxNav({
                 else if (menuRef) menuRef.current = node;
               }}
               type="button"
-              className="wa-box"
+              className={BOX}
             >
               <Icon name="cog" aria-hidden />
-              <span>Gerenciar</span>
+              <span className="min-w-0 flex-1 truncate">Gerenciar</span>
             </button>
           )}
           items={[
@@ -195,10 +199,10 @@ function BoxItem({
   onClick: () => void;
 }) {
   return (
-    <button type="button" className="wa-box" aria-current={current || undefined} onClick={onClick}>
+    <button type="button" className={BOX} aria-current={current || undefined} onClick={onClick}>
       {icon}
-      <span>{label}</span>
-      {!!count && <span className="wa-box-count">{count > 999 ? '999+' : count}</span>}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {!!count && <Counter value={count} className="shrink-0" />}
     </button>
   );
 }
@@ -219,18 +223,18 @@ function Section({
   const listId = `wa-section-${id}`;
   if (hidden) return null;
   return (
-    <section aria-label={title} className="pt-3">
+    <section aria-label={title} className="shrink-0 pt-3">
       <button
         type="button"
-        className="wa-section"
+        className="sidebar-nav-label w-full cursor-pointer justify-between"
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen(!open)}
       >
         {title}
-        <Icon name={open ? 'angle-down' : 'angle-right'} aria-hidden />
+        <Icon name={open ? 'angle-down' : 'angle-right'} className="size-4" aria-hidden />
       </button>
-      <div id={listId} hidden={!open}>
+      <div id={listId} hidden={!open} className={open ? 'flex flex-col gap-0.5' : undefined}>
         {children}
       </div>
     </section>

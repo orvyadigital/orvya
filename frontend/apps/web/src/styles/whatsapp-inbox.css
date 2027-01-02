@@ -39,7 +39,7 @@
 }
 @media (min-width: 1024px) {
   .wa-nav {
-    flex: 0 0 236px;
+    flex: 0 0 220px;
   }
   /* Largura ajustável (ListResizer.tsx, de 260 a 480 px): a lista encolhe até 260 px antes de a conversa perder os 380. */
   .wa-list {
@@ -122,66 +122,21 @@
   display: none;
 }
 
-/* Caixas */
-.wa-box,
-.wa-section {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  height: 32px;
-  align-items: center;
-  gap: 10px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background-color: transparent;
-  color: var(--foreground);
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-  text-align: left;
-}
-.wa-box > span:not([class]) {
-  overflow: hidden;
-  min-width: 0;
-  flex: 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.wa-box > .app-icon {
-  --icon-size: 16px;
-  flex: none;
-}
+/* Caixas: os itens são os do menu lateral do app (app-rhea.css). */
 .wa-at {
   width: 16px;
   flex: none;
   font-size: 15px;
   text-align: center;
 }
-.wa-box-count {
-  flex: none;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-:is(.wa-box, .wa-section, .wa-block):hover {
+.wa-block:hover {
   background-color: var(--wa-hover);
 }
-:is(.wa-box, .wa-section, .wa-block):focus-visible {
+.wa-block:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-.wa-box[aria-current] {
-  background-color: var(--wa-current);
-}
-.wa-section {
-  justify-content: space-between;
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-:is(.wa-section, .wa-block) > .app-icon {
+.wa-block > .app-icon {
   --icon-size: 16px;
   flex: none;
 }
