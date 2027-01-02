@@ -4,6 +4,7 @@ import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import type { ChatSkill, MentionType } from './api';
+import { toComposerAttachment, type ComposerAttachment } from './attachments';
 import { Composer, type ComposerHandle } from './Composer';
 
 afterEach(() => {
@@ -243,6 +244,35 @@ it('vindo de outra tela, preenche o item e a habilidade sem abrir a busca', () =
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(get).not.toHaveBeenCalled();
   });
+});
+
+it('a pergunta devolvida entra antes do que a pessoa já escrevia, com os itens e os anexos das duas', () => {
+  const { box, type, ref, onSubmit } = setup();
+  const pdf = (name: string) => new File(['%PDF-1.4'], name, { type: 'application/pdf' });
+  type('E o prazo?');
+  fireEvent.paste(box, { clipboardData: { files: [pdf('contrato.pdf')], getData: () => '' } });
+  act(() => ref.current!.prefill({ mention: { type: 'contact', id: 'c1', label: 'João Silva' } }));
+  act(() =>
+    ref.current!.restore({
+      content: 'Resuma a petição',
+      mentions: [{ type: 'matter', id: 'm1', label: 'Silva x Banco' }],
+      skill: null,
+      attachments: [toComposerAttachment(pdf('peticao.pdf'), 'a1')],
+      deep: true,
+    }),
+  );
+  expect(box.value).toBe('Resuma a petição\n\nE o prazo?');
+  fireEvent.keyDown(box, { key: 'Enter' });
+  const sent = onSubmit.mock.calls[0][0];
+  expect(sent).toMatchObject({
+    content: 'Resuma a petição\n\nE o prazo?',
+    mentions: [{ id: 'm1' }, { id: 'c1' }],
+    deep: true,
+  });
+  expect(sent.attachments.map((a: ComposerAttachment) => a.name).sort()).toEqual([
+    'contrato.pdf',
+    'peticao.pdf',
+  ]);
 });
 
 it('colar um print ou arquivo vira anexo, texto colado continua texto e tipos não aceitos avisam', async () => {

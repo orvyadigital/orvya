@@ -121,7 +121,7 @@ export interface ComposerHandle {
   applySkill: (skill: ChatSkill) => void;
   /** Abre a lista de "@" como se a pessoa tivesse digitado. */
   openPicker: () => void;
-  /** Devolve o que foi enviado, quando o envio falhou antes de começar. */
+  /** Devolve o que foi enviado, quando o envio falhou antes de começar: entra antes do que já estiver na caixa. */
   restore: (value: ComposerSubmit) => void;
   /** Preenche a caixa vinda de outra tela (?q=, ?skill=, ?mention=); só abre a busca se a habilidade pedir um item que não veio. */
   prefill: (value: { text?: string; skill?: ChatSkill | null; mention?: ChatMention | null }) => void;
@@ -494,12 +494,14 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     applySkill: (s) => applySkill(s),
     openPicker: () => openMentionFor(null),
     restore: (value) => {
-      setText(value.content);
+      setText([value.content, text].filter((part) => part.trim()).join('\n\n'));
       setMentions(value.mentions);
-      setSkill(value.skill);
-      setDeep(!!value.deep);
-      attachments.clear();
+      mentions.forEach(addMention);
+      setSkill(value.skill ?? skill);
+      setDeep(!!value.deep || deep);
       if (value.attachments?.length) attachments.add(value.attachments.map((a) => a.file));
+      // A lista aberta guarda a posição do "@" ou do "/" no texto, que mudou.
+      setPicker(null);
     },
     prefill: ({ text: value, skill: s, mention }) => {
       const base = value ?? text;

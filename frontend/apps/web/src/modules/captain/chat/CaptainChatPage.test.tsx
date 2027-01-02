@@ -739,7 +739,7 @@ it('a pergunta com anexo não segue para a conversa aberta enquanto ele era lido
   fireEvent.click((await screen.findAllByText('Audiência de amanhã'))[0]);
   await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain/c2'));
   read();
-  await waitFor(() => expect(box.value).toContain('O que diz?'));
+  await waitFor(() => expect(box.value).toBe('O que diz?\n\nE o prazo?'));
   expect(screen.getByText('peticao.pdf')).toBeTruthy();
   expect(response).not.toHaveBeenCalled();
 });
