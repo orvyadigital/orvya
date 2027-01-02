@@ -639,7 +639,7 @@ final class AlertMail
             }
         }
         if (isset($want['alert']) && $a->alertAmount) {
-            $rows[] = ['Alerta', $e($a->alertAmount.' '.($a->alertUnit === 'HOURS' ? 'hora(s)' : 'dia(s)').' antes')];
+            $rows[] = ['Alerta', $e($a->alertAmount.' '.($a->alertUnit === 'HOURS' ? 'hora' : 'dia').($a->alertAmount === 1 ? '' : 's').' antes')];
         }
         if (isset($want['result']) && Js::truthy($a->completionResult) && $a->status !== 'OPEN') {
             $rows[] = [$a->status === 'CANCELED' ? 'Motivo' : 'Resultado', $e((string) $a->completionResult)];

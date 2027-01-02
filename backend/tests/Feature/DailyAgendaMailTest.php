@@ -63,7 +63,7 @@ class DailyAgendaMailTest extends TestCase
         ActivityParticipant::admin()->create(['tenantId' => $tenant->id, 'activityId' => $task->id, 'userId' => $owner->id]);
         // Sem atividades vinculadas e sem checklists desde 29/11/2026 (migration remove_checklists_comments_linked_activities).
         $this->activity($tenant->id, ['type' => 'TASK', 'title' => 'Revisar minuta', 'responsibleId' => $lawyer->id, 'createdById' => $lawyer->id]);
-        $this->activity($tenant->id, ['type' => 'EVENT', 'title' => 'Reunião com o cliente', 'responsibleId' => $lawyer->id, 'createdById' => $lawyer->id, 'startAt' => Carbon::parse('2026-11-10T17:00:00Z'), 'endAt' => Carbon::parse('2026-11-10T18:30:00Z'), 'modality' => 'VIRTUAL', 'meetingUrl' => 'https://meet.exemplo/abc']);
+        $this->activity($tenant->id, ['type' => 'EVENT', 'title' => 'Reunião com o cliente', 'responsibleId' => $lawyer->id, 'createdById' => $lawyer->id, 'startAt' => Carbon::parse('2026-11-10T17:00:00Z'), 'endAt' => Carbon::parse('2026-11-10T18:30:00Z'), 'modality' => 'VIRTUAL', 'meetingUrl' => 'https://meet.exemplo/abc', 'alertAmount' => 2, 'alertUnit' => 'HOURS']);
         $this->activity($tenant->id, ['type' => 'TASK', 'title' => 'Tarefa já concluída', 'responsibleId' => $lawyer->id, 'createdById' => $lawyer->id, 'status' => 'DONE', 'completedAt' => Carbon::parse('2026-11-10T09:00:00Z')]);
 
         $this->assertSame(['sent' => 2, 'failed' => 0], app(JobsService::class)->runNow('alerts.dailyDigest', ['tenantId' => $tenant->id, 'now' => self::MORNING]));
@@ -80,7 +80,7 @@ class DailyAgendaMailTest extends TestCase
         $this->assertStringContainsString('Envolvidos: '.$owner->name, $text);
         $this->assertStringContainsString('Prioridade: Alta', $text);
         $this->assertStringContainsString('Processo: Maria Souza x Banco Exemplo', $text);
-        $this->assertStringContainsString('Alerta: 1 dia(s) antes', $text);
+        $this->assertStringContainsString('Alerta: 1 dia antes', $text);
         $this->assertStringContainsString('Criado por: '.$owner->name, $text);
         $this->assertStringContainsString("Observações\n\nLevar RG e CPF.\nConferir as procurações.", $text);
         // Sem o vínculo com a atividade principal nem os checklists, que saíram do app.
@@ -95,6 +95,7 @@ class DailyAgendaMailTest extends TestCase
         // Evento com horário, modalidade e sala virtual; a tarefa já concluída fica para o relatório.
         $this->assertStringContainsString('Evento · 14:00 – 15:30 (horário de Brasília)', $text);
         $this->assertStringContainsString('Local: Virtual', $text);
+        $this->assertStringContainsString('Alerta: 2 horas antes', $text);
         $this->assertStringContainsString('href="https://meet.exemplo/abc"', $html);
         $this->assertStringNotContainsString('Tarefa já concluída', $html);
         // Ordem da Agenda: sem horário antes dos compromissos com hora.
