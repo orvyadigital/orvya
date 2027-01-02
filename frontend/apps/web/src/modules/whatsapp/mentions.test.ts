@@ -22,6 +22,15 @@ it('o nome mais comprido vale antes do mais curto', () => {
   expect(mentionsIn('@todos, bom dia', [ana, EVERYONE])).toEqual([EVERYONE]);
 });
 
+it('a @ de um e-mail e o nome que só começa igual não marcam ninguém', () => {
+  const people = [ana, EVERYONE];
+  expect(mentionsIn('Escreva para contato@todosjuntos.com.br ou contato@todos.com.br', people)).toEqual([]);
+  expect(mentionsIn('Fale com a @Anabela', people)).toEqual([]);
+  expect(splitMentions('nome@todos.com', ['@todos'])).toEqual([{ text: 'nome@todos.com', mention: false }]);
+  // Entre sinais de formatação e de pontuação, a marcação continua valendo.
+  expect(mentionsIn('*@Ana*, (@todos)', people)).toEqual([ana, EVERYONE]);
+});
+
 it('separa os trechos em destaque, com telefone e sinais no nome', () => {
   expect(splitMentions('Oi @(11) 91111-1111!', ['@(11) 91111-1111'])).toEqual([
     { text: 'Oi ', mention: false },

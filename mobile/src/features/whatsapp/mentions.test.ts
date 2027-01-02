@@ -35,6 +35,14 @@ it('separa os trechos que marcam alguém, com o nome mais comprido antes', () =>
   expect(splitMentions('Oi', [])).toEqual([{ text: 'Oi', mention: false }]);
 });
 
+it('a @ de um e-mail e o nome que só começa igual não marcam ninguém', () => {
+  const people = [EVERYONE, ANA];
+  expect(mentionsIn('Escreva para contato@todosjuntos.com.br ou contato@todos.com.br', people)).toEqual([]);
+  expect(mentionsIn('Fale com a @Anabela', people)).toEqual([]);
+  // Entre sinais de formatação e de pontuação, a marcação continua valendo.
+  expect(mentionsIn('*@Ana*, (@todos)', people)).toEqual([ANA, EVERYONE]);
+});
+
 it('diz quem o texto marca, uma vez cada', () => {
   const people = [EVERYONE, ANA, ANA_MARIA];
   expect(mentionsIn('@Ana Maria, avise @todos. @Ana Maria?', people)).toEqual([ANA_MARIA, EVERYONE]);

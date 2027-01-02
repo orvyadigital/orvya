@@ -355,6 +355,18 @@ class WhatsAppQrTest extends TestCase
         $this->assertSame(['100000000002@lid'], $sent->payload['mentions']);
     }
 
+    public function test_email_e_nome_parecido_nao_marcam_ninguem_no_grupo(): void
+    {
+        [$t, , $s, $id] = $this->group();
+        $this->receive($s, 'message.any', self::said('Oi'));
+        $body = 'contato@todosjuntos.com.br, x@allianz.com.br, @~Ana do WhatsAppinho e *@todos*';
+        $t['client']->post("/whatsapp/conversations/{$id}/messages", ['clientId' => self::uid(20), 'body' => $body, 'mentions' => [['id' => '100000000002@lid', 'name' => '~Ana do WhatsApp'], ['id' => 'all', 'name' => 'todos']]])
+            ->assertOk()->assertJsonPath('body', $body)->assertJsonPath('mentions', ['@todos']);
+        $sent = WhatsAppMessage::admin()->where('conversationId', $id)->where('direction', 'OUT')->firstOrFail();
+        $this->assertSame('contato@todosjuntos.com.br, x@allianz.com.br, @~Ana do WhatsAppinho e *@all*', $sent->body);
+        $this->assertSame(['mentionAll' => true], $sent->payload);
+    }
+
     public function test_mensagem_do_grupo_so_fica_lida_quando_todos_leem(): void
     {
         [$t, $c, $s, $id] = $this->group();

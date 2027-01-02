@@ -150,12 +150,16 @@ final class GroupPeople
                 $names['@'.$digits] = '@'.$who['name'];
             }
         }
-        if (! empty($payload['mentionAll']) && str_contains($body, '@all')) {
-            $names['@all'] = '@todos';
-            $me = true;
+        $body = strtr($body, $names);
+        if (! empty($payload['mentionAll'])) {
+            $body = preg_replace(self::whole(['@all']), '@todos', $body, -1, $everyone) ?? $body;
+            if ($everyone > 0) {
+                $names['@all'] = '@todos';
+                $me = true;
+            }
         }
 
-        return [strtr($body, $names), array_values(array_unique($names)), $me];
+        return [$body, array_values(array_unique($names)), $me];
     }
 
     /**
@@ -166,29 +170,42 @@ final class GroupPeople
      */
     public function encode(string $body, array $mentions): array
     {
-        $swap = [];
         $ids = [];
-        $all = false;
-        // Do nome mais comprido para o mais curto, e cada trecho uma vez: "@Ana Maria" não marca também a Ana.
-        usort($mentions, static fn ($a, $b) => strlen($b['name']) <=> strlen($a['name']));
-        $rest = $body;
+        $swap = [];
         foreach ($mentions as $m) {
             $token = '@'.trim($m['name']);
-            if ($token === '@' || ! str_contains($rest, $token)) {
+            if ($token === '@' || isset($swap[$token]) || ! str_contains($body, $token)) {
                 continue;
             }
-            $rest = str_replace($token, "\n", $rest);
-            if ($m['id'] === 'all') {
-                $swap[$token] = '@all';
-                $all = true;
-            } elseif ($member = $this->member($m['id'])) {
-                $swap[$token] = '@'.strstr((string) $member['id'], '@', true);
-                $ids[] = (string) $member['id'];
-            }
+            $ids[$token] = $m['id'] === 'all' ? 'all' : (string) ($this->member($m['id'])['id'] ?? '');
+            // Quem não está mais no grupo fica no texto como foi escrito.
+            $swap[$token] = $ids[$token] === '' ? $token : '@'.explode('@', $ids[$token])[0];
         }
+        if ($swap === []) {
+            return [$body, []];
+        }
+        $found = [];
+        $text = preg_replace_callback(self::whole(array_keys($swap)), static function (array $hit) use ($swap, &$found): string {
+            $found[$hit[0]] = true;
 
-        // `strtr` troca primeiro o nome mais comprido: "@Ana Maria" não vira "@Ana" com sobra.
-        return [strtr($body, $swap), array_filter(['mentions' => array_values(array_unique($ids)), 'mentionAll' => $all])];
+            return $swap[$hit[0]];
+        }, $body) ?? $body;
+        $marked = array_values(array_unique(array_filter(array_intersect_key($ids, $found))));
+
+        return [$text, array_filter(['mentions' => array_values(array_diff($marked, ['all'])), 'mentionAll' => in_array('all', $marked, true)])];
+    }
+
+    /**
+     * As marcações só como palavra inteira e a mais comprida antes, como nas telas: "@Ana Maria" não marca também a Ana, e a "@" de
+     * um e-mail ou o nome que apenas começa igual não marcam ninguém.
+     *
+     * @param  list<string>  $tokens
+     */
+    private static function whole(array $tokens): string
+    {
+        usort($tokens, static fn ($a, $b) => strlen($b) <=> strlen($a));
+
+        return '/(?<![\p{L}\p{N}])(?:'.implode('|', array_map(static fn ($t) => preg_quote($t, '/'), $tokens)).')(?![\p{L}\p{N}])/u';
     }
 
     // ---------------------------------------------------------------- cadastro
