@@ -27,11 +27,16 @@ newest() { # newest <final do nome>: a data do conjunto mais novo com esse final
     --query "sort_by(not_null(Contents, \`[]\`)[?ends_with(Key, '$1')], &LastModified)[-1].LastModified" 2>/dev/null | tr -d '"'
 }
 # Só conta a cópia conferida, que tem o .sha256 ao lado: a que subiu e não conferiu fica no destino sem ele. Destino ainda sem
-# nenhum .sha256 é de antes dessa marca, e ali vale a data do conjunto.
+# nenhum .sha256 é de antes dessa marca: ali vale a data do conjunto, se ele for anterior à instalação deste roteiro.
+installed=0
 latest=$(newest .sha256) || alert 'não foi possível listar o destino.'
-if [[ -z $latest || $latest == null ]]; then latest=$(newest '') || alert 'não foi possível listar o destino.'; fi
+if [[ -z $latest || $latest == null ]]; then
+  latest=$(newest '') || alert 'não foi possível listar o destino.'
+  installed=$(stat -c %Y "$0")
+fi
 [[ -n $latest && $latest != None && $latest != null ]] || alert 'nenhuma cópia no destino.'
 modified=$(date -u -d "$latest" +%s 2>/dev/null) || alert 'data inválida no destino.'
+(( installed == 0 || modified < installed )) || alert 'a cópia mais nova não foi conferida.'
 age=$(( ($(date -u +%s) - modified) / 3600 ))
 (( age <= MAX_HOURS )) || alert "última cópia conferida com ${age}h, limite de ${MAX_HOURS}h."
 echo "Backup no S3 em dia: ${age}h."
