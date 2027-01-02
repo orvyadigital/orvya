@@ -51,7 +51,7 @@ const InstallPage = lazy(() => import('@/pages/access/InstallPage'));
 const WelcomePage = lazy(() => import('@/pages/access/WelcomePage'));
 const AccessPreviewPage = lazy(() => import('@/pages/access/AccessPreviewPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
-// Console Admin fora do pacote principal (arquivos em assets/sa/, entregues só a superadministradores).
+// Console Admin fora do pacote principal (arquivos em assets/sa/, carregados só ao abrir o console).
 const SuperadminArea = lazy(() => import('@/modules/superadmin/Area'));
 const StyleguidePage = lazy(() => import('@/pages/StyleguidePage'));
 const Pw = {

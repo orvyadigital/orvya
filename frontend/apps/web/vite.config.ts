@@ -169,7 +169,8 @@ export default defineConfig({
       output: {
         // Mantém dependências compartilhadas fora de chunks de módulos opcionais (como gráficos).
         onlyExplicitManualChunks: true,
-        // Console Admin em assets/sa/: o nginx só entrega essa pasta a superadministradores (src/modules/superadmin/Area.tsx).
+        // Console Admin em assets/sa/, fora do que o app e o portal carregam. São arquivos estáticos como os demais, sem dado
+        // nem credencial: quem confere o acesso é a API (src/modules/superadmin/Area.tsx).
         // Vai para lá o pedaço carregado só pelo Console (a entrada `Area.tsx`, que leva junto o que só ela usa, e a tela de
         // índices, aberta só por ele) ou feito só de módulos dele. O esquema `search-api` do pacote compartilhado só é usado
         // em execução pelo Console (o app importa só os tipos).
