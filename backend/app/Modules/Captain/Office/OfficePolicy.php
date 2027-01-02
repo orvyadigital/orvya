@@ -23,6 +23,8 @@ use App\Models\Subscription;
  * - `plans`: por plano, se libera o Orvya IA, quantos créditos dá por mês e quantos documentos e assistentes a base de
  *   conhecimento aceita. Plano sem entrada usa os padrões (`defaultCredits`, `defaultDocuments`, `defaultAssistants`) e
  *   fica liberado. Acabados os créditos, o Orvya IA para até o mês seguinte.
+ *
+ * Nulo em `routes.publications`, num modelo de `prices` ou num número de `plans` segue o padrão, mesmo que ele mude.
  */
 class OfficePolicy
 {
@@ -87,6 +89,9 @@ class OfficePolicy
     ];
 
     public const PRICE_KINDS = ['input', 'output', 'cacheWrite', 'cacheRead'];
+
+    /** O que cada plano pode ter de próprio no lugar do número padrão. */
+    private const PLAN_NUMBERS = ['credits', 'documents', 'assistants'];
 
     /** @var array{valueCents: int, marginPct: int, usdBrl: float, minPerQuestion: float} */
     public const DEFAULT_CREDIT = ['valueCents' => 10, 'marginPct' => 30, 'usdBrl' => 5.5, 'minPerQuestion' => 1.0];
@@ -367,16 +372,25 @@ class OfficePolicy
     public function view(): array
     {
         $plans = Plan::admin()->orderBy('sortOrder')->orderBy('name')->get(['id', 'code', 'name', 'isActive']);
+        $raw = $this->raw();
         $routes = [];
         foreach (self::ROUTES as $name) {
             $routes[$name] = $this->route($name);
         }
         $models = $this->models();
-        $own = is_array($this->raw()['prices'] ?? null) ? $this->raw()['prices'] : [];
-        $prices = [];
+        $own = is_array($raw['prices'] ?? null) ? $raw['prices'] : [];
+        $prices = $tablePrices = $ownPrices = [];
         foreach ($models as $m) {
             $prices[$m] = $this->price($m);
+            $tablePrices[$m] = self::defaultPrice($m);
+            $ownPrices[$m] = isset($own[$m]) ? $prices[$m] : null;
         }
+        $planView = function (Plan $p) use ($raw): array {
+            $now = $this->forPlan($p->id);
+            $numbers = array_map(static fn (string $k) => isset($raw['plans'][$p->id][$k]) ? $now[$k] : null, self::PLAN_NUMBERS);
+
+            return ['id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'isActive' => (bool) $p->isActive, ...$now, 'own' => array_combine(self::PLAN_NUMBERS, $numbers)];
+        };
 
         return [
             'enabled' => $this->enabled(),
@@ -388,15 +402,20 @@ class OfficePolicy
             'efforts' => self::EFFORTS,
             'routes' => $routes,
             'prices' => $prices,
+            'tablePrices' => $tablePrices,
+            // O que foi escolhido, como em cada plano: nulo segue o padrão.
+            'own' => ['publications' => isset($raw['routes'][self::PUBLICATIONS]) ? $routes[self::PUBLICATIONS] : null, 'prices' => $ownPrices],
             'credit' => $this->credit(),
             'defaultCredits' => $this->defaultCredits(),
             'defaultDocuments' => $this->defaultDocuments(),
             'defaultAssistants' => $this->defaultAssistants(),
-            'plans' => $plans->map(fn (Plan $p) => ['id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'isActive' => (bool) $p->isActive, ...$this->forPlan($p->id)])->values()->all(),
+            'plans' => $plans->map($planView)->values()->all(),
         ];
     }
 
     /**
+     * O que não veio fica como estava, e o nulo volta a seguir o padrão.
+     *
      * @param  array<string, mixed>  $input
      * @return list<string> os campos alterados (para a auditoria)
      */
@@ -410,22 +429,23 @@ class OfficePolicy
                 $changed[] = $k;
             }
         }
-        if (isset($input['routes']) && is_array($input['routes'])) {
+        if (! empty($input['routes']) && is_array($input['routes'])) {
             $routes = is_array($raw['routes'] ?? null) ? $raw['routes'] : [];
             foreach (self::ROUTES as $name) {
                 if (! array_key_exists($name, $input['routes'])) {
                     continue;
                 }
+                // Nula, a Reserva fica desligada e a rota Publicações volta a seguir a Padrão.
                 $r = $input['routes'][$name];
-                $routes[$name] = $r === null && $name === self::FALLBACK ? null : ['model' => $r['model'], 'effort' => $r['effort'] ?? null];
+                $routes[$name] = $r === null ? null : ['model' => $r['model'], 'effort' => $r['effort'] ?? null];
             }
             $raw['routes'] = $routes;
             $changed[] = 'routes';
         }
-        if (isset($input['prices']) && is_array($input['prices'])) {
+        if (! empty($input['prices']) && is_array($input['prices'])) {
             $prices = is_array($raw['prices'] ?? null) ? $raw['prices'] : [];
             foreach ($input['prices'] as $model => $p) {
-                $prices[$model] = array_map('floatval', $p);
+                $prices[$model] = $p === null ? null : array_map('floatval', $p);
             }
             $raw['prices'] = $prices;
             $changed[] = 'prices';
@@ -434,14 +454,14 @@ class OfficePolicy
             $raw['credit'] = [...$this->credit(), ...$input['credit']];
             $changed[] = 'credit';
         }
-        if (isset($input['plans']) && is_array($input['plans'])) {
+        if (! empty($input['plans']) && is_array($input['plans'])) {
             $plans = is_array($raw['plans'] ?? null) ? $raw['plans'] : [];
             foreach ($input['plans'] as $p) {
+                $numbers = array_intersect_key($p, array_flip(self::PLAN_NUMBERS));
                 $plans[$p['id']] = [
+                    ...(is_array($plans[$p['id']] ?? null) ? $plans[$p['id']] : []),
                     'enabled' => (bool) $p['enabled'],
-                    'credits' => (int) $p['credits'],
-                    'documents' => (int) ($p['documents'] ?? $this->defaultDocuments()),
-                    'assistants' => (int) ($p['assistants'] ?? $this->defaultAssistants()),
+                    ...array_map(static fn ($n) => $n === null ? null : (int) $n, $numbers),
                 ];
             }
             $raw['plans'] = $plans;

@@ -55,5 +55,6 @@ No ar desde a versão 2.5.0, de 09/12/2026 — ver `captain-migracao.md` §6.11.
 - Na mesma tela: as rotas de modelo (modelo e inteligência de cada tipo de pedido), a conversão em
   créditos, a franquia padrão (créditos por mês, documentos e assistentes) e os preços dos modelos.
 - Por plano, em Super Admin › Assistente › App dos escritórios: liga/desliga, créditos por mês e os
-  tetos de **documentos** e **assistentes** da base de conhecimento.
+  tetos de **documentos** e **assistentes** da base de conhecimento. O campo em branco segue a
+  franquia padrão.
 - Não há cobrança acima da franquia: acabados os créditos, o Assistente para até o dia 1º.

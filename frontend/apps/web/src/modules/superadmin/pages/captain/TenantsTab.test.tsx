@@ -28,7 +28,8 @@ const POLICY = {
     light: { model: 'claude-haiku-5-5', effort: 'low' },
     fallback: null,
   },
-  prices: {},
+  tablePrices: {},
+  own: { publications: null, prices: {} },
   credit: { valueCents: 10, marginPct: 30, usdBrl: 5.5, minPerQuestion: 1 },
   defaultCredits: 500,
   defaultDocuments: 50,
@@ -40,9 +41,15 @@ const POLICY = {
       name: 'Essencial',
       isActive: true,
       enabled: true,
-      credits: 500,
-      documents: 50,
-      assistants: 3,
+      own: { credits: null, documents: null, assistants: null },
+    },
+    {
+      id: 'p2',
+      code: 'business',
+      name: 'Business',
+      isActive: true,
+      enabled: true,
+      own: { credits: 2000, documents: 50, assistants: null },
     },
   ],
 };
@@ -100,17 +107,26 @@ function open() {
   );
 }
 
-it('salva os créditos de cada plano, sem tocar nas demais opções', async () => {
+it.each([
+  ['Essencial', '800', { id: 'p1', enabled: true, credits: 800, documents: null, assistants: null }],
+  // Em branco, o plano volta a seguir o padrão.
+  ['Business', '', { id: 'p2', enabled: true, credits: null, documents: 50, assistants: null }],
+])('salva só o plano alterado (%s), e o que segue o padrão continua nele', async (plan, typed, saved) => {
   open();
-  const input = await screen.findByLabelText('Créditos por mês no plano Essencial');
+  const input = (await screen.findByLabelText(`Créditos por mês no plano ${plan}`)) as HTMLInputElement;
   const put = vi.spyOn(api, 'put').mockResolvedValue({ policy: POLICY } as never);
-  fireEvent.change(input, { target: { value: '800' } });
+  fireEvent.change(input, { target: { value: typed } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() =>
-    expect(put).toHaveBeenCalledWith('/superadmin/captain/offices/policy', {
-      plans: [{ id: 'p1', enabled: true, credits: 800, documents: 50, assistants: 3 }],
-    }),
+    expect(put).toHaveBeenCalledWith('/superadmin/captain/offices/policy', { plans: [saved] }),
   );
+});
+
+it('o plano sem número próprio mostra o padrão que vale nele', async () => {
+  open();
+  const inherited = (await screen.findByLabelText('Créditos por mês no plano Essencial')) as HTMLInputElement;
+  expect([inherited.value, inherited.placeholder]).toEqual(['', '500 (padrão)']);
+  expect((screen.getByLabelText('Créditos por mês no plano Business') as HTMLInputElement).value).toBe('2000');
 });
 
 it('mostra o gasto do mês por rota e os créditos de cada escritório', async () => {

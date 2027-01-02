@@ -152,12 +152,13 @@ final class Schemas
         ]);
     }
 
+    /** Nulo na rota Publicações, no preço de um modelo ou no número de um plano volta a seguir o padrão. */
     public static function policy(): Schema
     {
         $price = Z::coerceNumber()->min(0)->max(10_000);
         $prices = [];
         foreach (app(OfficePolicy::class)->models() as $model) {
-            $prices[$model] = Z::object(array_fill_keys(OfficePolicy::PRICE_KINDS, $price))->optional();
+            $prices[$model] = Z::object(array_fill_keys(OfficePolicy::PRICE_KINDS, $price))->optional()->nullable();
         }
 
         return Z::object([
@@ -166,7 +167,7 @@ final class Schemas
                 OfficePolicy::STANDARD => self::route()->optional(),
                 OfficePolicy::STRONG => self::route()->optional(),
                 OfficePolicy::LIGHT => self::route()->optional(),
-                OfficePolicy::PUBLICATIONS => self::route()->optional(),
+                OfficePolicy::PUBLICATIONS => self::route()->optional()->nullable(),
                 OfficePolicy::FALLBACK => self::route()->optional()->nullable(),
             ])->optional(),
             'prices' => Z::object($prices)->optional(),
@@ -182,9 +183,9 @@ final class Schemas
             'plans' => Z::array(Z::object([
                 'id' => Z::string()->min(1),
                 'enabled' => Z::boolean(),
-                'credits' => Z::coerceNumber()->int()->min(0)->max(10_000_000),
-                'documents' => Z::coerceNumber()->int()->min(1)->max(100_000)->optional(),
-                'assistants' => Z::coerceNumber()->int()->min(1)->max(1_000)->optional(),
+                'credits' => Z::coerceNumber()->int()->min(0)->max(10_000_000)->optional()->nullable(),
+                'documents' => Z::coerceNumber()->int()->min(1)->max(100_000)->optional()->nullable(),
+                'assistants' => Z::coerceNumber()->int()->min(1)->max(1_000)->optional()->nullable(),
             ]))->max(200)->optional(),
         ]);
     }

@@ -205,6 +205,30 @@ class CaptainOfficeTest extends TestCase
         $t['client']->get('/captain/account')->assertOk()->assertJsonMissingPath('model')->assertJsonMissingPath('effort');
     }
 
+    public function test_plano_preco_e_rota_publicacoes_seguem_o_padrao_ate_terem_valor_proprio(): void
+    {
+        $sa = $this->enable();
+        $plan = $this->setPlanFunctions($this->createTenantWithOwner()['tenant']->id, []);
+        $save = static fn (array $body) => $sa['client']->put('/superadmin/captain/offices/policy', $body)->assertOk()->json('policy');
+        $row = static fn (array $policy) => collect($policy['plans'])->firstWhere('id', $plan->id);
+
+        // Só os créditos ficam próprios: os demais números do plano acompanham o padrão quando ele muda.
+        $save(['plans' => [['id' => $plan->id, 'enabled' => true, 'credits' => 800, 'documents' => null]]]);
+        $p = $row($save(['defaultCredits' => 900, 'defaultDocuments' => 70]));
+        $this->assertSame([800, 70, ['credits' => 800, 'documents' => null, 'assistants' => null]], [$p['credits'], $p['documents'], $p['own']]);
+        // O que não veio fica como estava; o nulo volta ao padrão.
+        $this->assertSame(800, $row($save(['plans' => [['id' => $plan->id, 'enabled' => false]]]))['credits']);
+        $this->assertSame(900, $row($save(['plans' => [['id' => $plan->id, 'enabled' => true, 'credits' => null]]]))['credits']);
+
+        $own = ['input' => 3, 'output' => 15, 'cacheWrite' => 4, 'cacheRead' => 0.1];
+        $p = $save(['prices' => ['claude-opus-5-5' => $own], 'routes' => ['publications' => ['model' => 'claude-opus-5-5', 'effort' => 'low']]]);
+        $this->assertEquals([$own, null], [$p['own']['prices']['claude-opus-5-5'], $p['own']['prices']['claude-haiku-5-5']]);
+        $this->assertSame('claude-opus-5-5', $p['own']['publications']['model']);
+        $p = $save(['prices' => ['claude-opus-5-5' => null], 'routes' => ['publications' => null]]);
+        $this->assertSame([null, null], [$p['own']['prices']['claude-opus-5-5'], $p['own']['publications']]);
+        $this->assertSame([$p['tablePrices']['claude-opus-5-5'], $p['routes']['standard']], [$p['prices']['claude-opus-5-5'], $p['routes']['publications']]);
+    }
+
     public function test_forte_que_falha_antes_de_responder_passa_para_a_reserva(): void
     {
         $sa = $this->enable();

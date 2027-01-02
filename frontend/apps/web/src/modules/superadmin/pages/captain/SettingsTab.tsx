@@ -475,7 +475,7 @@ function MiniField({
 function AnswersCard() {
   const { canWrite } = useSaPerms();
   const toast = useToast();
-  const { q, draft, setDraft, saving, save } = usePolicyDraft();
+  const { q, draft, setDraft, receive, changes, saving, save } = usePolicyDraft();
   const [refreshing, setRefreshing] = useState(false);
 
   if (q.isLoading) return <Skeleton height={200} />;
@@ -487,24 +487,32 @@ function AnswersCard() {
         onRetry={() => void q.refetch()}
       />
     );
-  const set = (patch: Partial<OfficePolicyView>) => setDraft((d) => (d ? { ...d, ...patch } : d));
+  const set = (patch: Partial<OfficePolicyView>) => setDraft((d) => ({ ...d, ...patch }));
   const setRoute = (name: RouteName, route: RouteConfig | null) =>
-    setDraft((d) => (d ? { ...d, routes: { ...d.routes, [name]: route } } : d));
+    setDraft((d) =>
+      name === 'publications'
+        ? { ...d, own: { ...d.own, publications: route } }
+        : { ...d, routes: { ...d.routes, [name]: route } },
+    );
   const setCredit = (patch: Partial<CreditConfig>) =>
-    setDraft((d) => (d ? { ...d, credit: { ...d.credit, ...patch } } : d));
-  const setPrice = (model: string, patch: Partial<ModelPrice>) =>
-    setDraft((d) => (d ? { ...d, prices: { ...d.prices, [model]: { ...d.prices[model], ...patch } } } : d));
+    setDraft((d) => ({ ...d, credit: { ...d.credit, ...patch } }));
+  const priceOf = (model: string) => draft.own.prices[model] ?? draft.tablePrices[model];
+  /** Preço próprio do modelo; nulo volta ao de tabela. */
+  const setPrice = (model: string, price: ModelPrice | null) =>
+    setDraft((d) => ({ ...d, own: { ...d.own, prices: { ...d.own.prices, [model]: price } } }));
 
   const saveOptions = () =>
     save(
       {
-        enabled: draft.enabled,
-        routes: draft.routes,
-        prices: draft.prices,
-        credit: draft.credit,
-        defaultCredits: draft.defaultCredits,
-        defaultDocuments: draft.defaultDocuments,
-        defaultAssistants: draft.defaultAssistants,
+        ...changes((d) => ({
+          enabled: d.enabled,
+          credit: d.credit,
+          defaultCredits: d.defaultCredits,
+          defaultDocuments: d.defaultDocuments,
+          defaultAssistants: d.defaultAssistants,
+        })),
+        routes: changes((d) => ({ ...d.routes, publications: d.own.publications })),
+        prices: changes((d) => d.own.prices),
       },
       'Opções do Orvya IA salvas.',
     );
@@ -514,13 +522,14 @@ function AnswersCard() {
     setRefreshing(true);
     try {
       const { policy, refresh } = await api.post<ModelRefresh>('/superadmin/captain/offices/models/refresh');
-      setDraft((d) => ({
-        ...(d ?? policy),
+      receive((d) => ({
+        ...d,
         models: policy.models,
         modelNames: policy.modelNames,
         modelSources: policy.modelSources,
         estimatedPrices: policy.estimatedPrices,
-        prices: { ...policy.prices, ...d?.prices },
+        tablePrices: policy.tablePrices,
+        own: { ...d.own, prices: { ...policy.own.prices, ...d.own.prices } },
       }));
       if (!refresh.api.ok && !refresh.subscription.ok) {
         toast.error(refresh.api.message ?? 'Não foi possível buscar os modelos.');
@@ -587,10 +596,13 @@ function AnswersCard() {
             {routes
               .filter((name) => name === 'fallback' || draft.routes[name] !== undefined)
               .map((name) => {
-                const route = draft.routes[name];
+                // Sem modelo próprio, a rota Publicações segue a Padrão.
+                const own = name === 'publications' ? draft.own.publications : draft.routes[name];
+                const follows = name === 'publications' && !own;
+                const route = follows ? draft.routes.standard : own;
                 const example = route
                   ? creditsFor(
-                      typicalCost(draft.prices[route.model] ?? draft.prices[draft.models[0]]),
+                      typicalCost(priceOf(route.model) ?? priceOf(draft.models[0])),
                       draft.credit,
                       true,
                     )
@@ -630,9 +642,15 @@ function AnswersCard() {
                           <Select
                             id={`captain-${name}-model`}
                             disabled={!canWrite}
-                            value={route.model}
-                            onChange={(e) => setRoute(name, { ...route, model: e.target.value })}
-                            options={modelOptions}
+                            value={follows ? '' : route.model}
+                            onChange={(e) =>
+                              setRoute(name, e.target.value ? { ...route, model: e.target.value } : null)
+                            }
+                            options={
+                              name === 'publications'
+                                ? [{ value: '', label: 'O mesmo da Padrão' }, ...modelOptions]
+                                : modelOptions
+                            }
                           />
                         </label>
                         <label
@@ -642,7 +660,7 @@ function AnswersCard() {
                           Inteligência
                           <Select
                             id={`captain-${name}-effort`}
-                            disabled={!canWrite}
+                            disabled={!canWrite || follows}
                             value={route.effort ?? ''}
                             onChange={(e) => setRoute(name, { ...route, effort: e.target.value || null })}
                             options={effortOptions}
@@ -783,7 +801,37 @@ function AnswersCard() {
               render: (m) => (
                 <span className="whitespace-nowrap font-medium">
                   {modelName(m)}
-                  {draft.estimatedPrices?.includes(m) && <Sub>Modelo novo: confira o preço</Sub>}
+                  {draft.own.prices[m] ? (
+                    <Sub>
+                      Preço próprio.{' '}
+                      {canWrite && (
+                        <Button
+                          variant="link"
+                          size="inline"
+                          aria-label={`Usar o de tabela no ${modelName(m)}`}
+                          onClick={() => setPrice(m, null)}
+                        >
+                          Usar o de tabela
+                        </Button>
+                      )}
+                    </Sub>
+                  ) : (
+                    draft.estimatedPrices?.includes(m) && (
+                      <Sub>
+                        Modelo novo: confira o preço.{' '}
+                        {canWrite && (
+                          <Button
+                            variant="link"
+                            size="inline"
+                            aria-label={`Confirmar o preço do ${modelName(m)}`}
+                            onClick={() => setPrice(m, priceOf(m))}
+                          >
+                            Confirmar
+                          </Button>
+                        )}
+                      </Sub>
+                    )
+                  )}
                 </span>
               ),
             },
@@ -795,8 +843,8 @@ function AnswersCard() {
                   aria-label={`${PRICE_LABEL[kind]} do ${modelName(m)}`}
                   className="w-24"
                   disabled={!canWrite}
-                  value={draft.prices[m]?.[kind] ?? 0}
-                  onChange={(v) => setPrice(m, { [kind]: v })}
+                  value={priceOf(m)?.[kind] ?? 0}
+                  onChange={(v) => setPrice(m, { ...priceOf(m), [kind]: v })}
                 />
               ),
             })),
@@ -804,17 +852,17 @@ function AnswersCard() {
               key: 'typical',
               header: 'Pergunta típica',
               render: (m: string) =>
-                draft.prices[m] ? (
+                priceOf(m) ? (
                   <span className="whitespace-nowrap text-muted-foreground">
-                    ~{formatCredits(creditsFor(typicalCost(draft.prices[m]), draft.credit, true))} créditos
+                    ~{formatCredits(creditsFor(typicalCost(priceOf(m)), draft.credit, true))} créditos
                   </span>
                 ) : null,
             },
           ]}
         />
         <p className="m-0 px-4 py-2.5 text-xs text-muted-foreground">
-          Valores de fábrica da tabela da Anthropic de 23/12/2026. Pergunta típica: 20 mil tokens do cache, 3
-          mil de entrada e 1.500 de saída.
+          Sem preço próprio, vale a tabela da Anthropic de 23/12/2026. Pergunta típica: 20 mil tokens do
+          cache, 3 mil de entrada e 1.500 de saída.
         </p>
       </Card>
     </>

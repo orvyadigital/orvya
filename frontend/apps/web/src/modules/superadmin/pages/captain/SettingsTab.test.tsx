@@ -38,6 +38,13 @@ const SUBSCRIPTION: CaptainSubscriptionView = {
   lastErrorAt: null,
 };
 
+const PRICES = {
+  'claude-opus-5-5': { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
+  'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 },
+};
+const TABLE = { 'claude-opus-5-5': null, 'claude-sonnet-5-5': null, 'claude-haiku-5-5': null };
+
 const POLICY: OfficePolicyView = {
   enabled: true,
   models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
@@ -49,11 +56,8 @@ const POLICY: OfficePolicyView = {
     publications: { model: 'claude-sonnet-5-5', effort: 'medium' },
     fallback: { model: 'claude-sonnet-5-5', effort: 'high' },
   },
-  prices: {
-    'claude-opus-5-5': { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
-    'claude-sonnet-5-5': { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
-    'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 },
-  },
+  tablePrices: PRICES,
+  own: { publications: null, prices: TABLE },
   credit: { valueCents: 10, marginPct: 30, usdBrl: 5.5, minPerQuestion: 1 },
   defaultCredits: 500,
   defaultDocuments: 50,
@@ -65,17 +69,17 @@ const POLICY: OfficePolicyView = {
       name: 'Essencial',
       isActive: true,
       enabled: true,
-      credits: 500,
-      documents: 50,
-      assistants: 3,
+      own: { credits: null, documents: null, assistants: null },
     },
   ],
 };
 
-function open(settings: Partial<CaptainSettingsView> = {}) {
+function open(settings: Partial<CaptainSettingsView> = {}, policy: Partial<OfficePolicyView> = {}) {
   vi.spyOn(api, 'get').mockImplementation(
     async (path: string) =>
-      (path.endsWith('/policy') ? { policy: POLICY } : { settings: { ...SETTINGS, ...settings } }) as never,
+      (path.endsWith('/policy')
+        ? { policy: { ...POLICY, ...policy } }
+        : { settings: { ...SETTINGS, ...settings } }) as never,
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
@@ -160,7 +164,7 @@ it('oferece todos os escritórios para a assinatura do Claude', async () => {
   );
 });
 
-it('salva as rotas, os créditos e os preços sem mexer nos planos', async () => {
+it('salva só o que mudou nas rotas, nos créditos e nos preços', async () => {
   open();
   const strong = await screen.findByLabelText('Modelo', { selector: '#captain-strong-model' });
   const put = vi.spyOn(api, 'put').mockResolvedValue({ policy: POLICY } as never);
@@ -174,18 +178,44 @@ it('salva as rotas, os créditos e os preços sem mexer nos planos', async () =>
   fireEvent.click(screen.getAllByRole('button', { name: 'Salvar opções' })[0]);
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith('/superadmin/captain/offices/policy', {
-      enabled: true,
       routes: {
-        ...POLICY.routes,
         strong: { model: 'claude-sonnet-5-5', effort: 'high' },
         light: { model: 'claude-haiku-5-5', effort: null },
         fallback: null,
       },
-      prices: { ...POLICY.prices, 'claude-opus-5-5': { ...POLICY.prices['claude-opus-5-5'], output: 22 } },
+      prices: { 'claude-opus-5-5': { ...PRICES['claude-opus-5-5'], output: 22 } },
       credit: { ...POLICY.credit, usdBrl: 5.25 },
-      defaultCredits: 500,
-      defaultDocuments: 50,
-      defaultAssistants: 3,
+    }),
+  );
+});
+
+it('a rota Publicações e o preço de um modelo voltam ao padrão, e o preço novo se confirma', async () => {
+  const model = 'claude-opus-5-5';
+  open(
+    {},
+    {
+      own: {
+        publications: { model, effort: 'low' },
+        prices: { ...TABLE, [model]: { ...PRICES[model], input: 9 } },
+      },
+      estimatedPrices: ['claude-haiku-5-5'],
+    },
+  );
+  const publications = (await screen.findByLabelText('Modelo', {
+    selector: '#captain-publications-model',
+  })) as HTMLSelectElement;
+  const input = screen.getByLabelText('Entrada do Claude Opus 5.5') as HTMLInputElement;
+  expect([publications.value, input.value]).toEqual([model, '9']);
+  const put = vi.spyOn(api, 'put').mockResolvedValue({ policy: POLICY } as never);
+  fireEvent.change(publications, { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Usar o de tabela no Claude Opus 5.5' }));
+  expect(input.value).toBe('4');
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar o preço do Claude Haiku 5.5' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Salvar opções' })[0]);
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/superadmin/captain/offices/policy', {
+      routes: { publications: null },
+      prices: { [model]: null, 'claude-haiku-5-5': PRICES['claude-haiku-5-5'] },
     }),
   );
 });

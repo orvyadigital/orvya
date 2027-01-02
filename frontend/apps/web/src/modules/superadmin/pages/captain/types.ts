@@ -68,8 +68,10 @@ export interface OfficePolicyView {
   efforts: string[];
   /** A Reserva desligada vem nula. */
   routes: Record<Exclude<RouteName, 'fallback'>, RouteConfig> & { fallback: RouteConfig | null };
-  /** Dólares por milhão de tokens, por modelo. */
-  prices: Record<string, ModelPrice>;
+  /** Preço de tabela de cada modelo, em dólares por milhão de tokens: vale enquanto ele não tem preço próprio. */
+  tablePrices: Record<string, ModelPrice>;
+  /** O que foi escolhido; nulo segue o padrão: a rota Publicações, a Padrão; o modelo, o preço de tabela. */
+  own: { publications: RouteConfig | null; prices: Record<string, ModelPrice | null> };
   credit: CreditConfig;
   /** Créditos por mês nos planos sem número próprio. */
   defaultCredits: number;
@@ -82,9 +84,8 @@ export interface OfficePolicyView {
     name: string;
     isActive: boolean;
     enabled: boolean;
-    credits: number;
-    documents: number;
-    assistants: number;
+    /** Números próprios do plano; nulo segue o padrão. */
+    own: Record<'credits' | 'documents' | 'assistants', number | null>;
   }[];
 }
 
@@ -109,8 +110,7 @@ export const ROUTE_HINT: Record<RouteName, string> = {
   standard: 'As perguntas do dia a dia, quando a checagem do Leve diz que ele dá conta.',
   strong: 'Análise profunda, minutas, audiências, resumos de processo, peças e, na dúvida, o resto.',
   light: 'Tarefas curtas: o título da conversa e a checagem que escolhe entre Padrão e Forte.',
-  publications:
-    'Só a análise automática das publicações que chegam. Enquanto não for salva, segue o modelo da Padrão.',
+  publications: 'Só a análise automática das publicações que chegam. Sem modelo próprio, segue a Padrão.',
   fallback: 'Responde no lugar do Forte quando ele falha antes de mandar qualquer texto.',
 };
 

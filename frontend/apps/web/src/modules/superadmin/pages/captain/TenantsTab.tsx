@@ -175,7 +175,7 @@ function RoutesCard({ q, picker }: { q: OfficesQuery; picker: ReactNode }) {
 
 function PlansCard() {
   const { canWrite } = useSaPerms();
-  const { q, draft, setDraft, saving, save } = usePolicyDraft();
+  const { q, draft, setDraft, changes, saving, save } = usePolicyDraft();
 
   if (q.isLoading) return <Skeleton height={180} />;
   if (!draft)
@@ -187,27 +187,23 @@ function PlansCard() {
       />
     );
   const setPlan = (id: string, patch: Partial<PlanRow>) =>
-    setDraft((d) => (d ? { ...d, plans: d.plans.map((p) => (p.id === id ? { ...p, ...patch } : p)) } : d));
+    setDraft((d) => ({ ...d, plans: d.plans.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
 
-  const savePlans = () =>
-    save(
-      {
-        plans: draft.plans.map((p) => ({
-          id: p.id,
-          enabled: p.enabled,
-          credits: p.credits,
-          documents: p.documents,
-          assistants: p.assistants,
-        })),
-      },
+  const savePlans = () => {
+    const changed = changes((d) => Object.fromEntries(d.plans.map((p) => [p.id, p])));
+    const plans = draft.plans.filter((p) => changed[p.id]);
+    return save(
+      { plans: plans.map(({ id, enabled, own }) => ({ id, enabled, ...own })) },
       'Orvya IA nos planos salvo.',
     );
+  };
 
-  const numberColumn = (
-    key: 'credits' | 'documents' | 'assistants',
-    header: string,
-    label = header,
-  ): Column<PlanRow> => ({
+  const defaults = {
+    credits: draft.defaultCredits,
+    documents: draft.defaultDocuments,
+    assistants: draft.defaultAssistants,
+  };
+  const numberColumn = (key: keyof PlanRow['own'], header: string, label = header): Column<PlanRow> => ({
     key,
     header,
     render: (p) => (
@@ -216,8 +212,12 @@ function PlansCard() {
         inputMode="numeric"
         className="max-w-32"
         disabled={!canWrite || !p.enabled}
-        value={String(p[key])}
-        onChange={(e) => setPlan(p.id, { [key]: wholeNumber(e.target.value) })}
+        value={String(p.own[key] ?? '')}
+        placeholder={`${defaults[key]} (padrão)`}
+        onChange={(e) => {
+          const text = e.target.value;
+          setPlan(p.id, { own: { ...p.own, [key]: /\d/.test(text) ? wholeNumber(text) : null } });
+        }}
       />
     ),
   });
@@ -270,7 +270,7 @@ function PlansCard() {
         ]}
       />
       <p className="px-4 py-3 text-xs text-muted-foreground">
-        Planos sem número próprio usam os padrões de Configurações.
+        Em branco, o plano segue o padrão de Configurações.
       </p>
     </Card>
   );
