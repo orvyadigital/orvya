@@ -158,6 +158,22 @@ it('ao salvar, tira dos destinatários quem não está mais ativo no escritório
   await waitFor(() => expect(saved).toHaveBeenCalled());
 });
 
+it('o CPF pela metade não impede salvar a pesquisa de pessoa jurídica', async () => {
+  vi.spyOn(api, 'get').mockImplementation((async () => members) as typeof api.get);
+  const put = vi.spyOn(api, 'put').mockImplementation((async () => ({})) as typeof api.put);
+  renderWith(<SearchFormModal initial={search('s1')} onClose={() => {}} onSaved={() => {}} />);
+  await screen.findByText('Ana Ativa');
+  fireEvent.change(screen.getByLabelText('CPF'), { target: { value: '123' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Pessoa jurídica' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/publication-searches/s1',
+      expect.objectContaining({ personKind: 'PJ', cpf: null }),
+    ),
+  );
+});
+
 it('mostra a pesquisa que não avisa ninguém', async () => {
   vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
     path === '/publication-searches'

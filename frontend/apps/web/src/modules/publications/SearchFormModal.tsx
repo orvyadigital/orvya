@@ -39,7 +39,13 @@ export function SearchFormModal({
   const { members, isSuccess: membersLoaded } = useMembers();
   const active = members.filter((m) => m.status === 'ACTIVE');
   const { control, register, handleSubmit, watch, setError, formState } = useForm<Values>({
-    resolver: zodResolver(publicationSearchSchema) as unknown as Resolver<Values>,
+    // Em pessoa jurídica, o CPF que ficou de antes da troca está fora da tela e não conta.
+    resolver: (values, context, options) =>
+      (zodResolver(publicationSearchSchema) as unknown as Resolver<Values>)(
+        values.personKind === 'PJ' ? { ...values, cpf: '' } : values,
+        context,
+        options,
+      ),
     defaultValues: initial
       ? {
           personKind: initial.personKind,
