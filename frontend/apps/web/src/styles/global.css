@@ -1363,7 +1363,8 @@ html:has(
   pointer-events: auto;
 }
 
-/* O "+" dos botões num tamanho só em todo o app, o do topo (02/01/2027, pedido do dono): a caixa de 20 px e uns 16 px à vista. O
+/* O "+" dos botões num tamanho só em todo o app, proporcional aos ícones ao lado (02/01/2027, pedido do dono): 13 px à vista, para uns 14 px dos demais, porque
+   o traço dele é mais grosso. O
    desenho das Conversas vem de outra família, numa caixa mais folgada, e a escala compensa. Nas listas suspensas, ele segue os
    ícones vizinhos. Em @layer base, para o !important vencer o dos botões das Conversas (whatsapp-buttons.css). */
 @layer base {
@@ -1377,10 +1378,10 @@ html:has(
     & > svg {
       width: 100% !important;
       height: 100% !important;
-      scale: 1.08 !important;
+      scale: 0.87 !important;
     }
     & > svg[viewBox='0 0 24 24'] {
-      scale: 1.39 !important;
+      scale: 1.115 !important;
     }
   }
 }
