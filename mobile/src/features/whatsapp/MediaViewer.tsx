@@ -2,14 +2,13 @@ import { hour } from '@orvya/shared/whatsapp';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -53,6 +52,11 @@ const HANDY: [emoji: string, name: string][] = [
 ];
 /** A miniatura embaixo da foto; a do que está na tela é mais larga, com um respiro dos lados. */
 const THUMB = { width: 32, height: 44, current: 44 };
+/** De uma miniatura à seguinte, e o que a da foto na tela tem a mais. */
+const STEP = THUMB.width + space.xs;
+const WIDER = THUMB.current - THUMB.width;
+/** O que está à vista não sai do lugar quando entram fotos mais antigas. */
+const KEEP_PLACE = { minIndexForVisible: 0 };
 
 /**
  * Fotos e vídeos da conversa na tela inteira: a foto cresce do balão e volta para ele. Passa de um para outro com o dedo ou pelas
@@ -93,13 +97,18 @@ export function MediaViewer({
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const pages = useRef<FlatList<Message>>(null);
-  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [index, setIndex] = useState(() =>
-    Math.max(
-      0,
-      items.findIndex(({ id }) => id === start),
-    ),
-  );
+  const strip = useRef<FlatList<Message>>(null);
+  /**
+   * O que está na tela e a posição dele, que muda quando chegam fotos mais antigas ou uma delas é apagada. `moves` conta
+   * essas mudanças, em que a lista precisa ir até ele: com o dedo, ela já parou no lugar.
+   */
+  const [shown, setShown] = useState({ id: start, at: 0, moves: 0 });
+  const found = items.findIndex(({ id }) => id === shown.id);
+  // Apagada a que estava na tela, entra a seguinte, que ficou no lugar dela.
+  const index = found < 0 ? Math.min(shown.at, items.length - 1) : found;
+  const current = items[index];
+  if (current && (current.id !== shown.id || index !== shown.at))
+    setShown({ id: current.id, at: index, moves: shown.moves + 1 });
   const [bars, setBars] = useState(true);
   const [zoomed, setZoomed] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -143,11 +152,20 @@ export function MediaViewer({
   }));
   const lit = useAnimatedStyle(() => ({ opacity: light.get() }));
   const around = useAnimatedStyle(() => ({ opacity: grown.get() }));
-  const current = items[Math.min(index, items.length - 1)];
+  const turn = (at: number) => pages.current?.scrollToOffset({ offset: at * width, animated: false });
+  /** A miniatura do que está na tela fica no meio da faixa. */
+  const follow = (at: number, animated: boolean) =>
+    strip.current?.scrollToOffset({ offset: at * STEP, animated });
+  const place = useEffectEvent(() => {
+    turn(index);
+    follow(index, false);
+  });
+  useEffect(() => place(), [shown.moves, width]);
   if (!current) return null;
   const close = () => {
     if (closing.current) return;
     closing.current = true;
+    moved.set(current.id !== start);
     grown.set(
       withTiming(0, GROW, () => {
         'worklet';
@@ -156,16 +174,9 @@ export function MediaViewer({
     );
   };
   const land = (at: number) => {
-    setIndex(at);
-    moved.set(items[at]?.id !== start);
+    if (items[at]) setShown({ ...shown, id: items[at].id, at });
+    follow(at, true);
   };
-  const show = (at: number) => {
-    land(at);
-    pages.current?.scrollToOffset({ offset: at * width, animated: false });
-  };
-  /** A miniatura do que está na tela fica no meio da faixa. */
-  const follow = (at: number, animated = true) =>
-    strip.current?.scrollTo({ x: at * (THUMB.width + space.xs), animated });
   const share = async () => {
     setSharing(true);
     try {
@@ -217,11 +228,10 @@ export function MediaViewer({
             getItemLayout={(_data, at) => ({ length: width, offset: width * at, index: at })}
             initialNumToRender={1}
             windowSize={3}
-            onMomentumScrollEnd={({ nativeEvent }) => {
-              const at = Math.max(0, Math.round(nativeEvent.contentOffset.x / width));
-              land(at);
-              follow(at);
-            }}
+            maintainVisibleContentPosition={KEEP_PLACE}
+            onMomentumScrollEnd={({ nativeEvent }) =>
+              land(Math.max(0, Math.round(nativeEvent.contentOffset.x / width)))
+            }
             renderItem={({ item, index: at }) => (
               <View style={{ width, height }}>
                 {item.type === 'video' ? (
@@ -321,22 +331,29 @@ export function MediaViewer({
               </View>
             )}
             {items.length > 1 && (
-              <ScrollView
+              <FlatList
                 ref={strip}
+                data={items}
                 horizontal
+                keyExtractor={({ id }) => id}
                 showsHorizontalScrollIndicator={false}
-                onLayout={() => follow(index, false)}
+                initialScrollIndex={index}
+                getItemLayout={(_data, at) => ({
+                  length: STEP + (at === index ? WIDER : 0),
+                  offset: STEP * at + (at > index ? WIDER : 0),
+                  index: at,
+                })}
+                // Cada miniatura é a foto inteira, baixada: só entram as que estão perto.
+                windowSize={3}
                 contentContainerStyle={[styles.strip, { paddingHorizontal: (width - THUMB.current) / 2 }]}
-              >
-                {items.map((item, at) => (
+                renderItem={({ item, index: at }) => (
                   <Pressable
-                    key={item.id}
                     accessibilityRole="button"
                     accessibilityLabel={`${mediaLabel(item.type)} ${at + 1} de ${items.length}`}
                     accessibilityState={{ selected: at === index }}
                     onPress={() => {
-                      show(at);
-                      follow(at);
+                      land(at);
+                      turn(at);
                     }}
                     style={[styles.thumb, at === index && styles.chosen]}
                   >
@@ -352,8 +369,8 @@ export function MediaViewer({
                       />
                     )}
                   </Pressable>
-                ))}
-              </ScrollView>
+                )}
+              />
             )}
             {ANDROID ? (
               canReply(current) && (
@@ -619,10 +636,11 @@ const styles = StyleSheet.create({
   emoji: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
   given: { backgroundColor: alpha(colors.inverse, 0.28) },
   caption: { paddingHorizontal: space.lg },
-  strip: { alignItems: 'center', gap: space.xs },
+  strip: { alignItems: 'center' },
   thumb: {
     width: THUMB.width,
     height: THUMB.height,
+    marginRight: space.xs,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
