@@ -106,11 +106,19 @@ class CaptainContactInsightsTest extends TestCase
         $this->assertFalse($stored->json('stale'));
         $this->assertSame("/app/financial/bills?bill={$bill->id}", $stored->json('overdueCharges.0.link'));
 
-        // Registro que deixou de ser visível (aqui, a atividade excluída): o insight inteiro sai e a tela pede para gerar.
-        Activity::admin()->where('id', $deadline->id)->update(['deletedAt' => Carbon::now()]);
-        $after = $t['client']->get("/captain/contacts/{$client->id}/insights")->assertOk();
-        $this->assertNull($after->json('insight'));
-        $this->assertTrue($after->json('stale'));
+        // Concluir a atividade citada não tira nada da vista: o insight continua, com a fonte.
+        $read = static fn () => $t['client']->get("/captain/contacts/{$client->id}/insights")->assertOk();
+        Activity::admin()->where('id', $deadline->id)->update(['status' => 'DONE']);
+        $after = $read();
+        $this->assertSame([false, [], $deadline->id], [$after->json('stale'), $after->json('pending'), $after->json('insight.topics.0.sources.0.id')]);
+
+        // Registro que deixou de ser visível: o insight inteiro sai e a tela pede para gerar.
+        foreach ([[Matter::class, $matters['open']->id, ['judicialSecrecy' => true], ['judicialSecrecy' => false]], [Activity::class, $deadline->id, ['deletedAt' => Carbon::now()], ['deletedAt' => null]]] as [$model, $id, $hide, $show]) {
+            $model::admin()->where('id', $id)->update($hide);
+            $this->assertSame([null, true], [$read()->json('insight'), $read()->json('stale')]);
+            $model::admin()->where('id', $id)->update($show);
+            $this->assertFalse($read()->json('stale'));
+        }
     }
 
     public function test_atendimento_e_atividade_de_processo_em_segredo_nao_vao_para_o_modelo(): void
@@ -144,6 +152,10 @@ class CaptainContactInsightsTest extends TestCase
         $this->assertStringContainsString('<processos total="22" enviados="20">', end($this->llm->calls)['messages'][0]['content']);
         $this->assertContains('O cliente tem 22 processos: o Orvya IA considerou 20, os ativos e os atualizados mais recentemente primeiro.', $r->json('insight.notes'));
         $this->assertStringContainsString('<atividades_em_aberto total="21" enviadas="21">', end($this->llm->calls)['messages'][0]['content']);
+
+        // Mexer num dos que ficaram de fora troca a lista dos 20, e o insight já gerado continua valendo.
+        Matter::admin()->where('id', $matters['private']->id)->update(['updatedAt' => Carbon::now()->addMinutes(2)]);
+        $this->assertFalse($t['client']->get("/captain/contacts/{$client->id}/insights")->assertOk()->json('stale'));
     }
 
     public function test_evento_de_dia_inteiro_vai_ao_modelo_sem_hora(): void

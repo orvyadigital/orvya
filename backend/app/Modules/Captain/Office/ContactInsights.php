@@ -16,6 +16,7 @@ use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\Movement;
 use App\Modules\Activities\ActivityUtils;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -62,15 +63,11 @@ class ContactInsights
             $stored = (array) $row->result;
             // Os tópicos vieram de registros que a pessoa via ao gerar. Se algum deixou de ser visível (acesso revogado,
             // segredo de justiça, exclusão), o texto pode trazer o que ela não vê mais: o insight inteiro sai.
-            $visible = array_flip(array_map(static fn ($r) => $r['type'].':'.$r['id'], $data['refs']));
-            foreach ((array) ($stored['context'] ?? []) as $key) {
-                if (! is_string($key) || ! isset($visible[$key])) {
-                    $stale = true;
-                    break;
-                }
-            }
+            $context = array_filter((array) ($stored['context'] ?? []), is_string(...));
+            $refs = $this->visible($contact, $context);
+            $stale = array_diff($context, array_keys($refs)) !== [];
             if (! $stale) {
-                $insight = ['topics' => $this->resolveTopics((array) ($stored['topics'] ?? []), $data['refs']), 'notes' => (array) $row->notes, 'model' => $row->model, 'at' => $row->updatedAt?->toISOString()];
+                $insight = ['topics' => $this->resolveTopics((array) ($stored['topics'] ?? []), $refs), 'notes' => (array) $row->notes, 'model' => $row->model, 'at' => $row->updatedAt?->toISOString()];
             }
         }
 
@@ -162,6 +159,73 @@ class ContactInsights
     }
 
     /**
+     * Dos registros de um insight guardado, os que a pessoa ainda vê neste cliente, com o rótulo e o endereço de hoje. A
+     * situação e os limites da lista de {@see gather()} não contam: atividade concluída continua à vista.
+     *
+     * @param  array<int, string>  $keys  `tipo:id`
+     * @return array<string, array{type: string, id: string, label: string, link: string}>
+     */
+    private function visible(Contact $contact, array $keys): array
+    {
+        $ids = ['MATTER' => [], 'CONSULTATION' => [], 'ACTIVITY' => []];
+        foreach ($keys as $key) {
+            [$type, $id] = [...explode(':', $key, 2), ''];
+            $ids[$type][] = $id;
+        }
+        $matters = self::matters($contact)->where('judicialSecrecy', false);
+        $consultations = self::consultations($contact);
+        $rows = [
+            ...(clone $matters)->whereIn('id', $ids['MATTER'])->get(['id', 'title']),
+            ...(clone $consultations)->whereIn('id', $ids['CONSULTATION'])->get(['id', 'subject']),
+            ...self::activities($matters->select('id'), $consultations->select('id'))->whereIn('id', $ids['ACTIVITY'])->get(['id', 'type', 'title']),
+        ];
+        $refs = [];
+        foreach ($rows as $row) {
+            $ref = self::ref($row);
+            $refs[$ref['type'].':'.$ref['id']] = $ref;
+        }
+
+        return $refs;
+    }
+
+    /** @return array{type: string, id: string, label: string, link: string} */
+    private static function ref(Activity|Consultation|Matter $row): array
+    {
+        return match (true) {
+            $row instanceof Matter => ['type' => 'MATTER', 'id' => $row->id, 'label' => $row->title, 'link' => "/app/matters/{$row->id}"],
+            $row instanceof Consultation => ['type' => 'CONSULTATION', 'id' => $row->id, 'label' => $row->subject, 'link' => "/app/consultations/{$row->id}"],
+            default => ['type' => 'ACTIVITY', 'id' => $row->id, 'label' => $row->title, 'link' => ActivityUtils::activityLink($row->id, $row->type)],
+        };
+    }
+
+    /** Processos do cliente que a pessoa vê, com os de segredo de justiça. @return Builder<Matter> */
+    private static function matters(Contact $contact): Builder
+    {
+        return Matter::query()->whereIn('id', MatterParty::query()->where('contactId', $contact->id)->select('matterId'))->where(ActivityUtils::visibleMatterWhere(Ctx::member()));
+    }
+
+    /** Atendimentos do cliente que a pessoa vê, sem os de processo em segredo de justiça. @return Builder<Consultation> */
+    private static function consultations(Contact $contact): Builder
+    {
+        return Consultation::query()->whereNull('deletedAt')->whereRaw('"clientIds" @> ARRAY[?]::text[]', [$contact->id])
+            ->where(OfficeSecrecy::openConsultations())->where(ActivityUtils::visibleConsultationWhere(Ctx::member()));
+    }
+
+    /**
+     * Atividades desses processos e atendimentos que a pessoa vê, sem as de processo em segredo de justiça.
+     *
+     * @param  list<string>|Builder<Matter>  $matterIds
+     * @param  list<string>|Builder<Consultation>  $consultationIds
+     * @return Builder<Activity>
+     */
+    private static function activities(array|Builder $matterIds, array|Builder $consultationIds): Builder
+    {
+        return Activity::query()->where(ActivityUtils::visibleActivityWhere(Ctx::member()))->whereNull('deletedAt')
+            ->where(static fn ($q) => $q->whereIn('matterId', $matterIds)->orWhereIn('consultationId', $consultationIds))
+            ->where(OfficeSecrecy::openItems());
+    }
+
+    /**
      * O que a pessoa vê do cliente: linhas para o modelo (com referências), as referências clicáveis, as pendências e as
      * cobranças vencidas.
      *
@@ -174,8 +238,7 @@ class ContactInsights
         $refs = [];
         $lines = [OfficeContext::today(), '<cliente>', 'Nome: '.$contact->name, 'Pessoa '.($contact->kind === 'PERSON' ? 'física' : 'jurídica').'; '.($contact->isClient ? 'cliente' : 'contato').' desde '.OfficeContext::date($contact->createdAt), '</cliente>'];
 
-        $matterIds = MatterParty::query()->where('contactId', $contact->id)->pluck('matterId')->unique()->values()->all();
-        $visible = Matter::query()->whereIn('id', $matterIds)->where(ActivityUtils::visibleMatterWhere($member));
+        $visible = self::matters($contact);
         $secretCount = (clone $visible)->where('judicialSecrecy', true)->count();
         if ($secretCount > 0) {
             $notes[] = $secretCount === 1 ? '1 processo em segredo de justiça ficou de fora.' : "$secretCount processos em segredo de justiça ficaram de fora.";
@@ -191,7 +254,7 @@ class ContactInsights
             }
             foreach ($matters as $i => $m) {
                 $ref = 'P'.($i + 1);
-                $refs[$ref] = ['type' => 'MATTER', 'id' => $m->id, 'label' => $m->title, 'link' => "/app/matters/{$m->id}"];
+                $refs[$ref] = self::ref($m);
                 $last = Movement::query()->where('matterId', $m->id)->orderByDesc('occurredAt')->first(['occurredAt', 'contentHtml']);
                 $lines[] = "[$ref] ".$m->title.' ('.($m->status === 'CLOSED' ? 'encerrado' : 'ativo').($m->cnjNumber ? ', '.Validators::formatCnj((string) $m->cnjNumber) : '').')'
                     .($last ? '; último andamento em '.OfficeContext::date($last->occurredAt).': '.mb_substr(trim(strip_tags((string) $last->contentHtml)), 0, 300) : '; sem andamentos');
@@ -200,8 +263,7 @@ class ContactInsights
         }
 
         // Segredo de justiça: nem o processo, nem o atendimento ligado a ele, nem as atividades deles vão para o modelo.
-        $mine = Consultation::query()->whereNull('deletedAt')->whereRaw('"clientIds" @> ARRAY[?]::text[]', [$contact->id])
-            ->where(OfficeSecrecy::openConsultations())->where(ActivityUtils::visibleConsultationWhere($member));
+        $mine = self::consultations($contact);
         $consultationCount = (clone $mine)->count();
         $consultations = $mine->orderByRaw("status = 'ACTIVE' desc")->orderByDesc('updatedAt')->limit(self::MAX_CONSULTATIONS)->get();
         if ($consultations->isNotEmpty()) {
@@ -211,7 +273,7 @@ class ContactInsights
             }
             foreach ($consultations as $i => $c) {
                 $ref = 'A'.($i + 1);
-                $refs[$ref] = ['type' => 'CONSULTATION', 'id' => $c->id, 'label' => $c->subject, 'link' => "/app/consultations/{$c->id}"];
+                $refs[$ref] = self::ref($c);
                 $waiting = match ($c->waitingOn) {
                     'CLIENT' => '; aguardando o cliente desde '.OfficeContext::date($c->waitingSince),
                     'OFFICE' => '; aguardando o escritório desde '.OfficeContext::date($c->waitingSince),
@@ -226,9 +288,7 @@ class ContactInsights
         $matterIds = $matters->pluck('id')->all();
         $consultationIds = $consultations->pluck('id')->all();
         if ($matterIds !== [] || $consultationIds !== []) {
-            $open = Activity::query()->where(ActivityUtils::visibleActivityWhere($member))->whereNull('deletedAt')->where('status', 'OPEN')
-                ->where(static fn ($q) => $q->whereIn('matterId', $matterIds)->orWhereIn('consultationId', $consultationIds))
-                ->where(OfficeSecrecy::openItems());
+            $open = self::activities($matterIds, $consultationIds)->where('status', 'OPEN');
             $activityCount = (clone $open)->count();
             $activities = $open->orderByRaw('coalesce("dueDate", "startAt"::date) asc nulls last')->limit(self::MAX_ACTIVITIES)->get(['id', 'type', 'title', 'dueDate', 'startAt', 'endAt', 'allDay', 'matterId', 'consultationId']);
             $today = ActivityUtils::spToday();
@@ -240,13 +300,12 @@ class ContactInsights
             }
             foreach ($activities as $i => $a) {
                 $ref = 'T'.($i + 1);
-                $link = ActivityUtils::activityLink($a->id, $a->type);
-                $refs[$ref] = ['type' => 'ACTIVITY', 'id' => $a->id, 'label' => $a->title, 'link' => $link];
+                $refs[$ref] = self::ref($a);
                 $day = OfficeContext::activityDay($a);
                 $overdue = $day !== null && $day < $today;
                 $where = $a->matterId ? array_search($a->matterId, $matterIds, true) : false;
                 $lines[] = "[$ref] ".(Enums::ACTIVITY_TYPE_LABEL[$a->type] ?? $a->type).': '.$a->title.'; '.OfficeContext::activityWhen($a).($overdue ? ' (vencida)' : '').($where !== false ? '; processo [P'.($where + 1).']' : '');
-                $pending[] = ['id' => $a->id, 'type' => $a->type, 'title' => $a->title, 'date' => $day, 'overdue' => $overdue, 'link' => $link];
+                $pending[] = ['id' => $a->id, 'type' => $a->type, 'title' => $a->title, 'date' => $day, 'overdue' => $overdue, 'link' => $refs[$ref]['link']];
             }
             if ($activities->isNotEmpty()) {
                 $lines[] = '</atividades_em_aberto>';
