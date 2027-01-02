@@ -102,6 +102,53 @@ class EntriesService
         return Errors::conflict('ENTRY_HAS_PAID_CHARGE', 'Este lançamento foi baixado pelo pagamento da cobrança no provedor. Para desfazer a baixa ou mudar valor, vencimento, conta ou contato, estorne a cobrança no provedor: o lançamento volta a ficar em aberto.');
     }
 
+    /**
+     * O lançamento atual, com a linha presa até o fim da transação: a cobrança emitida por outra pessoa depois da primeira
+     * leitura também precisa passar pelas conferências.
+     */
+    private static function lock(FinancialEntry $e): FinancialEntry
+    {
+        return FinancialEntry::query()->with('account:id,chargeProvider,chargeEnabled')->where('id', $e->id)->whereNull('deletedAt')->lockForUpdate()->first() ?? throw Errors::notFound('Lançamento não encontrado.');
+    }
+
+    /** @param array<string, mixed> $moves valor, vencimento, conta, contato e situação alterados */
+    private static function assertEditable(FinancialEntry $e, array $moves): void
+    {
+        if ($moves === [] || ! self::chargeLocks($e)) {
+            return;
+        }
+        if (! self::paidCharge($e)) {
+            throw Errors::conflict('ENTRY_HAS_CHARGE', 'Este lançamento possui uma cobrança ativa no provedor de cobrança. Cancele a cobrança antes de alterar valor, vencimento, conta, contato ou situação.');
+        }
+        // Paga e em aberto (baixa desfeita à mão no passado): só falta baixar de novo.
+        if ($moves !== ['settled' => true]) {
+            throw self::paidByProvider();
+        }
+    }
+
+    private static function assertSettleable(FinancialEntry $e, ?string $accountId): void
+    {
+        if (! self::chargeLocks($e)) {
+            return;
+        }
+        if (! self::paidCharge($e)) {
+            throw Errors::conflict('ENTRY_HAS_CHARGE', 'Este lançamento possui uma cobrança ativa no provedor de cobrança. Marque a cobrança como paga ou cancele-a antes de dar baixa.');
+        }
+        if (Js::truthy($accountId) && $accountId !== $e->accountId) {
+            throw self::paidByProvider();
+        }
+    }
+
+    private static function assertRemovable(FinancialEntry $e): void
+    {
+        if (self::paidCharge($e)) {
+            throw Errors::conflict('ENTRY_HAS_PAID_CHARGE', 'Lançamento com cobrança paga não pode ser excluído.');
+        }
+        if (self::chargeLocks($e)) {
+            throw Errors::conflict('ENTRY_HAS_CHARGE', 'Cancele a cobrança antes de excluir o lançamento.');
+        }
+    }
+
     /** Situação exibida: settled | pending | overdue. */
     public static function entryStatus(FinancialEntry $e, ?string $today = null): string
     {
@@ -365,14 +412,7 @@ class EntriesService
         $changed = self::changedFields($e, $input);
         $has = static fn (string $k) => array_key_exists($k, $changed);
         $moves = array_intersect_key($changed, array_flip(['value', 'dueDate', 'accountId', 'counterpartId', 'settled']));
-        if (self::chargeLocks($e) && self::paidCharge($e)) {
-            // Paga e em aberto (baixa desfeita à mão no passado): só falta baixar de novo.
-            if ($moves !== [] && $moves !== ['settled' => true]) {
-                throw self::paidByProvider();
-            }
-        } elseif (self::chargeLocks($e) && $moves !== []) {
-            throw Errors::conflict('ENTRY_HAS_CHARGE', 'Este lançamento possui uma cobrança ativa no provedor de cobrança. Cancele a cobrança antes de alterar valor, vencimento, conta, contato ou situação.');
-        }
+        self::assertEditable($e, $moves);
         if (Js::truthy($e->billId) && ($has('value') || $has('counterpartId'))) {
             throw Errors::rule('ENTRY_FROM_BILL', 'Valor e contato de lançamento gerado por fatura não podem ser alterados.');
         }
@@ -399,12 +439,13 @@ class EntriesService
             $own['settledAt'] = BillingUtil::dateOf($changed['settledAt']);
         }
 
-        Db::tx(function () use ($id, $input, $e, $changed, $common, $own, $settledAt) {
+        Db::tx(function () use ($id, $input, $e, $changed, $moves, $common, $own, $settledAt) {
             $tenantId = Ctx::tenantId();
             $series = Js::truthy($e->recurrenceGroupId);
             if ($series) {
                 self::lockSeries($e->recurrenceGroupId);
             }
+            self::assertEditable(self::lock($e), $moves);
             if ($series && $input['scope'] === 'following') {
                 $this->updateFollowing($e, $common, $changed['dueDate'] ?? null);
             } elseif ($series && ($common !== [] || isset($changed['dueDate']))) {
@@ -502,12 +543,7 @@ class EntriesService
         if (Js::truthy($e->billId)) {
             throw Errors::rule('ENTRY_FROM_BILL', 'Este lançamento foi gerado por uma fatura. Cancele a fatura para excluí-lo.');
         }
-        if (Js::truthy($e->chargeExternalId) && Js::truthy($e->chargeStatus) && in_array($e->chargeStatus, self::PAID_CHARGE, true)) {
-            throw Errors::conflict('ENTRY_HAS_PAID_CHARGE', 'Lançamento com cobrança paga não pode ser excluído.');
-        }
-        if (self::chargeLocks($e)) {
-            throw Errors::conflict('ENTRY_HAS_CHARGE', 'Cancele a cobrança antes de excluir o lançamento.');
-        }
+        self::assertRemovable($e);
         $now = Carbon::now();
         Db::tx(function () use ($id, $e, $scope, $now) {
             $tenantId = Ctx::tenantId();
@@ -515,10 +551,10 @@ class EntriesService
             if ($series) {
                 self::lockSeries($e->recurrenceGroupId);
             }
+            self::assertRemovable(self::lock($e));
             $future = static fn () => FinancialEntry::query()->where('tenantId', $tenantId)->where('recurrenceGroupId', $e->recurrenceGroupId)->whereNull('deletedAt')->where('settled', false)->where('dueDate', '>', $e->dueDate);
             if ($series) {
-                $charged = $future()->with('account')->whereNotNull('chargeExternalId')->get();
-                if ($charged->contains(self::chargeLocks(...))) {
+                if ($future()->with('account')->lockForUpdate()->get()->contains(self::chargeLocks(...))) {
                     throw Errors::conflict('ENTRY_HAS_CHARGE', 'Há lançamentos futuros com cobrança ativa no provedor de cobrança. Cancele as cobranças antes de excluir a série.');
                 }
             }
@@ -549,14 +585,7 @@ class EntriesService
         if ($e->settled) {
             return $settled($e);
         }
-        if (self::chargeLocks($e)) {
-            if (! self::paidCharge($e)) {
-                throw Errors::conflict('ENTRY_HAS_CHARGE', 'Este lançamento possui uma cobrança ativa no provedor de cobrança. Marque a cobrança como paga ou cancele-a antes de dar baixa.');
-            }
-            if (Js::truthy($accountId) && $accountId !== $e->accountId) {
-                throw self::paidByProvider();
-            }
-        }
+        self::assertSettleable($e, $accountId);
         if (Js::truthy($accountId) && $accountId !== $e->accountId) {
             $this->assertRefs(['accountId' => $accountId]);
         }
@@ -570,6 +599,7 @@ class EntriesService
                 self::lockSeries($e->recurrenceGroupId);
                 $this->keepSeriesModel($e);
             }
+            self::assertSettleable(self::lock($e), $accountId);
 
             return FinancialEntry::query()->where('id', $id)->where('settled', false)->update(['settled' => true, 'settledAt' => BillingUtil::dateOf($date)] + (Js::truthy($accountId) ? ['accountId' => $accountId] : []));
         });
@@ -962,7 +992,7 @@ class EntriesService
     private function updateFollowing(FinancialEntry $e, array $common, ?string $dueDate): void
     {
         $following = FinancialEntry::query()->where('recurrenceGroupId', $e->recurrenceGroupId)->where('settled', false)
-            ->where('dueDate', '>', $e->dueDate)->where('id', '<>', $e->id)->with('account')->orderBy('dueDate')->get();
+            ->where('dueDate', '>', $e->dueDate)->where('id', '<>', $e->id)->with('account')->orderBy('dueDate')->lockForUpdate()->get();
         $from = BillingUtil::isoOf($e->dueDate);
         $days = [];
         if ($dueDate !== null) {

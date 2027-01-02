@@ -88,6 +88,31 @@ class LancamentosCobrancaTest extends TestCase
         $c->del($t['path'])->assertStatus(204);
     }
 
+    public function test_cobranca_emitida_logo_depois_da_leitura_tambem_trava_o_lancamento(): void
+    {
+        $actions = [
+            'baixa' => static fn (array $t) => $t['client']->post("{$t['path']}/settle", ['date' => self::todaySP()]),
+            'edição' => static fn (array $t) => $t['client']->put($t['path'], ['value' => '900.00']),
+            'exclusão' => static fn (array $t) => $t['client']->del($t['path']),
+        ];
+        foreach ($actions as $name => $act) {
+            $t = $this->emitida();
+            $charge = static fn (string $status) => FinancialEntry::admin()->where('id', $t['entry']->id)->update(['chargeStatus' => $status]);
+            $charge('CANCELED');
+            $waiting = true;
+            FinancialEntry::retrieved(static function (FinancialEntry $e) use ($t, $charge, &$waiting) {
+                if ($waiting && $e->id === $t['entry']->id) {
+                    $waiting = false;
+                    $charge('PENDING');
+                }
+            });
+            $r = $act($t);
+            $this->assertSame([409, 'ENTRY_HAS_CHARGE'], [$r->getStatusCode(), $r->json('error.code')], $name);
+            $entry = FinancialEntry::admin()->findOrFail($t['entry']->id);
+            $this->assertSame([false, '1500', null], [$entry->settled, $entry->value, $entry->deletedAt], $name);
+        }
+    }
+
     public function test_baixa_refeita_a_mao_sem_o_provedor_soma_o_valor_do_lancamento(): void
     {
         foreach (['unsettle', 'edicao'] as $via) {
