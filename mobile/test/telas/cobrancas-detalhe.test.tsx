@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Share } from 'react-native';
 import { charge, CHARGE_ACCOUNTS, chargesPage, detail, DISPUTED, PAID } from '../dados/cobrancas';
-import { answerAlert, day, entry, freezeToday, page } from '../dados/financeiro';
+import { answerAlert, bill, day, entry, freezeToday, page } from '../dados/financeiro';
 import { conversation, list, summary } from '../dados/whatsapp';
 import {
   fireEvent,
@@ -112,17 +112,15 @@ describe('conta com consulta por cobrança', () => {
 
   test('gerada por lançamento: copia o PIX e a linha digitável e leva ao lançamento', async () => {
     await open(PATH, {
-      'GET /financial/charges/501/detail': detail({ origin: 'entry' }),
-      'GET /financial/entries': page([
-        entry({ id: 'l-2', chargeExternalId: '999', pixPayload: 'outro' }),
-        entry({
-          id: 'l-1',
-          dueDate: day('2026-12-27'),
-          chargeExternalId: '501',
-          pixPayload: '000201pix',
-          identificationField: '23793.38128',
-        }),
-      ]),
+      'GET /financial/charges/501/detail': detail({ origin: 'entry', originId: 'l-1' }),
+      // O contato mudou de nome depois da emissão.
+      'GET /financial/entries/l-1': entry({
+        dueDate: day('2026-12-27'),
+        counterpart: { id: 'p-marina', name: 'Marina Duarte Lemos' },
+        chargeExternalId: '501',
+        pixPayload: '000201pix',
+        identificationField: '23793.38128',
+      }),
     });
     await press('Copiar código PIX');
     expect(await screen.findByText('Código PIX copiado.')).toBeTruthy();
@@ -130,6 +128,65 @@ describe('conta com consulta por cobrança', () => {
     expect(await screen.findByText('Linha digitável copiada.')).toBeTruthy();
     expect(copied()).toEqual(['000201pix', '23793.38128']);
     expect(screen.getByText('Gerada por lançamento')).toBeTruthy();
+    await press('Abrir o lançamento');
+    expect(screen).toHavePathname('/financeiro/lancamentos/l-1');
+  });
+
+  test('o lançamento que já tem outra cobrança não empresta os códigos dela', async () => {
+    await open(PATH, {
+      'GET /financial/charges/501/detail': detail({ origin: 'entry', originId: 'l-1' }),
+      'GET /financial/entries/l-1': entry({
+        dueDate: day('2026-12-27'),
+        chargeExternalId: '999',
+        pixPayload: 'outro',
+      }),
+    });
+    await press('Copiar link de pagamento');
+    expect(await screen.findByText('Link copiado.')).toBeTruthy();
+    expect(server.sent('GET /financial/entries/l-1')).toHaveLength(1);
+    expect(screen.queryByLabelText('Copiar código PIX')).toBeNull();
+  });
+
+  test('gerada por fatura leva à fatura; com o vencimento alterado, os códigos antigos não aparecem', async () => {
+    await open(PATH, {
+      'GET /financial/charges/501/detail': detail({ origin: 'bill', originId: 'f-9' }),
+      'GET /financial/bills/f-9': bill({ id: 'f-9' }),
+      'GET /financial/entries/l-9': entry({
+        id: 'l-9',
+        dueDate: day('2026-12-22'),
+        billId: 'f-9',
+        chargeExternalId: '501',
+        pixPayload: 'antigo',
+        identificationField: 'antiga',
+      }),
+    });
+    await screen.findByLabelText('Abrir a fatura');
+    expect(screen.queryByLabelText('Copiar código PIX')).toBeNull();
+    expect(screen.queryByLabelText('Copiar linha digitável')).toBeNull();
+    await press('Abrir a fatura');
+    expect(screen).toHavePathname('/financeiro/faturas/f-9');
+  });
+
+  test('sem as faturas no plano, acha o lançamento da fatura pelo nome do pagador', async () => {
+    await open(
+      PATH,
+      {
+        'GET /financial/charges/501/detail': detail({ origin: 'bill', originId: 'f-9' }),
+        'GET /financial/entries': page([
+          entry({ id: 'l-2', chargeExternalId: '999', pixPayload: 'outro' }),
+          entry({
+            id: 'l-9',
+            dueDate: day('2026-12-27'),
+            billId: 'f-9',
+            chargeExternalId: '501',
+            pixPayload: '000201pix',
+          }),
+        ]),
+      },
+      { me: person({ features: { financial: false } }) },
+    );
+    await press('Copiar código PIX');
+    await waitFor(() => expect(copied()).toEqual(['000201pix']));
     expect(Object.fromEntries(server.sent('GET /financial/entries')[0].query)).toEqual({
       accountId: 'a-2',
       direction: 'IN',
@@ -137,27 +194,7 @@ describe('conta com consulta por cobrança', () => {
       limit: '200',
     });
     await press('Abrir o lançamento');
-    expect(screen).toHavePathname('/financeiro/lancamentos/l-1');
-  });
-
-  test('gerada por fatura leva à fatura; com o vencimento alterado, os códigos antigos não aparecem', async () => {
-    await open(PATH, {
-      'GET /financial/charges/501/detail': detail({ origin: 'bill' }),
-      'GET /financial/entries': page([
-        entry({
-          dueDate: day('2026-12-22'),
-          billId: 'f-9',
-          chargeExternalId: '501',
-          pixPayload: 'antigo',
-          identificationField: 'antiga',
-        }),
-      ]),
-    });
-    await screen.findByLabelText('Abrir a fatura');
-    expect(screen.queryByLabelText('Copiar código PIX')).toBeNull();
-    expect(screen.queryByLabelText('Copiar linha digitável')).toBeNull();
-    await press('Abrir a fatura');
-    expect(screen).toHavePathname('/financeiro/faturas/f-9');
+    expect(screen).toHavePathname('/financeiro/lancamentos/l-9');
   });
 
   test('altera o vencimento para um dia depois de hoje', async () => {

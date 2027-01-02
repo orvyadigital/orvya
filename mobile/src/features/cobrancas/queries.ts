@@ -2,6 +2,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import type { Href } from 'expo-router';
 import { useToday } from '@/components/Calendar';
 import { useAccounts } from '@/features/financeiro/accounts';
+import type { BillDetail } from '@/features/financeiro/bills';
 import type { Entry } from '@/features/financeiro/entries';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -174,26 +175,44 @@ export interface ChargeSource {
   line: string | null;
 }
 
+/** Lançamento que gerou a cobrança, ou o da fatura que a gerou. Sem as faturas no plano, procura pelo nome do pagador. */
+async function sourceEntry(
+  accountId: string,
+  { id, origin, originId, customerName }: Charge,
+  bills: boolean,
+  signal: AbortSignal,
+): Promise<Entry | null | undefined> {
+  const entry = (entryId: string) => api.get<Entry>(`/financial/entries/${entryId}`, undefined, { signal });
+  if (originId && origin === 'entry') return entry(originId);
+  if (originId && bills) {
+    const bill = await api.get<BillDetail>(`/financial/bills/${originId}`, undefined, { signal });
+    return bill.entry && entry(bill.entry.id);
+  }
+  const { items } = await api.get<{ items: Entry[] }>(
+    '/financial/entries',
+    { accountId, direction: 'IN', q: customerName, limit: 200 },
+    { signal },
+  );
+  return items.find((item) => item.chargeExternalId === id);
+}
+
 /**
- * Lançamento que gerou a cobrança. Os códigos de pagamento ficam nele: as rotas de cobranças não os trazem, e por isso uma
- * cobrança avulsa só tem o link e o boleto em PDF.
+ * Registro que gerou a cobrança. Os códigos de pagamento ficam no lançamento: as rotas de cobranças não os trazem, e por isso
+ * uma cobrança avulsa só tem o link e o boleto em PDF.
  */
-export const useChargeSource = (accountId: string, charge: Charge | undefined) =>
-  useQuery({
-    queryKey: ['financial', 'entries', 'by-charge', accountId, charge?.id, charge?.dueDate],
+export function useChargeSource(accountId: string, charge: Charge) {
+  const bills = usePerms().feature('financial');
+  return useQuery({
+    queryKey: ['financial', 'entries', 'by-charge', accountId, charge.id, charge.dueDate],
     queryFn: async ({ signal }): Promise<ChargeSource | null> => {
-      const { items } = await api.get<{ items: Entry[] }>(
-        '/financial/entries',
-        { accountId, direction: 'IN', q: charge?.customerName, limit: 200 },
-        { signal },
-      );
-      const entry = items.find((item) => item.chargeExternalId === charge?.id);
-      if (!entry) return null;
-      const codes = codesOf(entry, charge as Charge, Date.now());
-      return { entryId: entry.id, billId: entry.billId, ...codes };
+      const entry = await sourceEntry(accountId, charge, bills, signal);
+      // O lançamento pode já ter outra cobrança no lugar desta.
+      if (entry?.chargeExternalId !== charge.id) return null;
+      return { entryId: entry.id, billId: entry.billId, ...codesOf(entry, charge, Date.now()) };
     },
-    enabled: !!charge?.origin,
+    enabled: !!charge.origin,
   });
+}
 
 export const useContactCharges = (contactId: string) =>
   useQuery({

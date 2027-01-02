@@ -43,6 +43,7 @@ export interface Charge {
   discount: (Adjustment & { dueDateLimitDays: number }) | null;
   /** Registro do Orvya que gerou a cobrança. */
   origin: 'entry' | 'bill' | null;
+  originId?: string | null;
   source: 'ORVYA' | 'PROVIDER';
   editable: boolean;
   removable: boolean;

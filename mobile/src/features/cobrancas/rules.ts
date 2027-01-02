@@ -106,12 +106,14 @@ export const billingTypeOptions = (info: ChargeAccountInfo | undefined) =>
   }));
 
 /**
- * Códigos guardados no lançamento de origem. Eles são os da emissão: depois de um vencimento alterado, a linha digitável já é
- * outra, e copiar a antiga levaria o cliente a pagar errado.
+ * Códigos guardados no lançamento de origem. Se a data dele não é a da cobrança, podem ser ainda os da emissão, e copiar a
+ * linha digitável antiga levaria o cliente a pagar errado. Na série mensal a data não acompanha o vencimento alterado, porque
+ * é a âncora dos meses seguintes, mas os códigos acompanham.
  */
 export function codesOf(
   entry: {
     dueDate: string;
+    recurrenceGroupId?: string | null;
     pixPayload: string | null;
     pixExpiresAt?: string | null;
     identificationField: string | null;
@@ -122,7 +124,7 @@ export function codesOf(
   const due = entry.dueDate.slice(0, 10);
   // Lançamento já vencido: a cobrança sai com o vencimento no dia da emissão.
   const issued = charge.dateCreated && due < charge.dateCreated ? charge.dateCreated : due;
-  if (issued !== charge.dueDate) return { pix: null, line: null };
+  if (issued !== charge.dueDate && !entry.recurrenceGroupId) return { pix: null, line: null };
   return { pix: isPixExpired(entry, now) ? null : entry.pixPayload, line: entry.identificationField };
 }
 

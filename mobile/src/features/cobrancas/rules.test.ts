@@ -87,6 +87,10 @@ describe('códigos do lançamento de origem', () => {
   test('não são oferecidos depois de um vencimento alterado', () => {
     expect(codesOf(entry('2026-12-22'), charge(), NOW)).toEqual({ pix: null, line: null });
   });
+  test('valem na série mensal, em que a data do lançamento não acompanha o vencimento alterado', () => {
+    const monthly = { ...entry('2026-12-22'), recurrenceGroupId: 'serie-1' };
+    expect(codesOf(monthly, charge(), NOW)).toEqual({ pix: 'pix', line: 'linha' });
+  });
   test('o código PIX que já expirou não é oferecido', () => {
     expect(codesOf(entry('2026-12-27', '2026-12-21T02:59:59Z'), charge(), NOW)).toEqual({
       pix: null,
