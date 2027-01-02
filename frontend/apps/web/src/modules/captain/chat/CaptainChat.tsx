@@ -1,5 +1,7 @@
 import {
   Fragment,
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -37,7 +39,11 @@ import {
   ConversationScrollButton,
   type ConversationContext,
 } from '@/components/ai-elements/conversation';
-import { CAPTAIN_CONFIG_SECTIONS, captainConfigHref } from '@/modules/captain/configLinks';
+import {
+  CAPTAIN_CONFIG_SECTIONS,
+  KNOWLEDGE_SECTIONS,
+  captainConfigHref,
+} from '@/modules/captain/configLinks';
 import { STATUS_KEY, formatCredits, useCaptainFeature, useCaptainStatus } from '../api';
 import type { CaptainMode, CaptainRequest, CaptainRequestEnvelope } from '../assistant/CaptainAssistant';
 import { usePageSuggestions } from '../assistant/suggestions';
@@ -47,6 +53,7 @@ import { AssistantLogo, useAssistantBrand } from '../brand';
 import { CHATGPT_PATH } from '../chatgpt/api';
 import { ChatgptIcon } from '../chatgpt/ChatgptIcon';
 import { EdgeResizer, storedWidth } from '../EdgeResizer';
+import type { KnowledgePlace } from '../knowledge/KnowledgePage';
 import { ConversationItem, PinnedMark, TitleTip } from './ConversationRow';
 import {
   CHAT_KEYS,
@@ -81,6 +88,8 @@ import {
 } from './progress';
 import { useIaName } from '@/modules/captain/brand';
 
+const KnowledgeHub = lazy(() => import('../knowledge/KnowledgeHub'));
+
 /** Mensagens do Orvya IA montadas na tela (ainda chegando, ou interrompidas antes de o servidor mandar a versão gravada). */
 const LOCAL_ASSISTANT = 'captain-local-';
 const NO_CONNECTION = 'Sem conexão com o Orvya. Confira a internet e tente de novo.';
@@ -94,8 +103,8 @@ const FULL_BOX = 'mx-auto w-full max-w-[754px] px-6 max-md:px-4';
 /** Largura do menu da tela cheia do Orvya IA, ajustável arrastando a linha da direita (17/12/2026, pedido do dono). */
 const navWidthStore = storedWidth('orvya.captain.nav.width', { min: 220, max: 440, standard: 240 });
 
-/** O que ocupa o corpo do painel: a conversa, o histórico (como a lista "Chats" do Breeze) ou as habilidades. */
-type Pane = 'chat' | 'history' | 'skills';
+/** O que ocupa o corpo do painel: a conversa, o histórico, as habilidades ou, para administradores, a base de conhecimento. */
+type Pane = 'chat' | 'history' | 'skills' | 'knowledge';
 /** Conversa sendo renomeada e onde (na lista ou no cabeçalho): um campo só, para o foco não pular entre dois. */
 type Renaming = { id: string; at: 'list' | 'header' } | null;
 
@@ -262,6 +271,8 @@ export default function CaptainChat({
   );
 
   const [pane, setPane] = useState<Pane>('chat');
+  /** Parte aberta da base de conhecimento; nula nas Fontes. */
+  const [place, setPlace] = useState<KnowledgePlace | null>(null);
   /** Menu de conversas da tela cheia, aberto ou recolhido pelo botão do topo. */
   const [navOpen, setNavOpen] = useState(true);
   const [navWidth, setNavWidth] = useState(navWidthStore.read);
@@ -1121,9 +1132,24 @@ export default function CaptainChat({
     return question?.skill ? (skills.find((s) => s.id === question.skill)?.label ?? null) : null;
   };
 
+  /** Volta: da parte da base para as Fontes e, do resto, para a conversa. */
+  const leavePane = () => (pane === 'knowledge' && place ? setPlace(null) : setPane('chat'));
+  const openKnowledge = () => {
+    setPlace(null);
+    setPane('knowledge');
+    // A base precisa da largura da tela cheia.
+    if (!isFull) onMode('full');
+  };
+  const paneTitle =
+    pane === 'knowledge' && place
+      ? (KNOWLEDGE_SECTIONS.find((s) => s.key === place.section)?.label ?? PANE_TITLE.knowledge)
+      : pane === 'chat'
+        ? ''
+        : PANE_TITLE[pane];
+
   const onPageKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
-    if (pane !== 'chat') setPane('chat');
+    if (pane !== 'chat') leavePane();
     else if (answering) stop();
   };
   const pick = (skill: ChatSkill) => {
@@ -1145,10 +1171,10 @@ export default function CaptainChat({
       onClick: () => navigate(CHATGPT_PATH),
     },
     {
-      label: 'Base de conhecimento',
+      label: 'Conhecimento',
       icon: <Glyph name="knowledge" />,
       hidden: !admin,
-      onClick: () => navigate(captainConfigHref('assistant')),
+      onClick: openKnowledge,
     },
     {
       label: `Configurações do ${ia}`,
@@ -1175,7 +1201,7 @@ export default function CaptainChat({
       className="captain-head-title h-8 min-w-24 flex-1 rounded-none border-0 border-b border-primary bg-transparent px-0 outline-none"
     />
   ) : isFull && pane !== 'chat' ? (
-    <PaneTitle title={PANE_TITLE[pane]} className="flex-1" onBack={() => setPane('chat')} />
+    <PaneTitle title={paneTitle} className="flex-1" onBack={leavePane} />
   ) : title && pane === 'chat' ? (
     <p className="captain-head-title m-0 min-w-0 flex-1 truncate" title={title}>
       {title}
@@ -1223,6 +1249,23 @@ export default function CaptainChat({
             </li>
           ))}
         </ul>
+      </div>
+    ) : pane === 'knowledge' ? (
+      <div className="flex min-h-0 flex-1 flex-col">
+        {!isFull && <PaneTitle title={paneTitle} className="px-4 pb-2" onBack={leavePane} />}
+        <Suspense
+          fallback={
+            <div className="p-6">
+              <Skeleton height={240} />
+            </div>
+          }
+        >
+          <KnowledgeHub
+            enabled={status.data?.features.knowledge !== false}
+            place={place}
+            onPlace={setPlace}
+          />
+        </Suspense>
       </div>
     ) : empty ? (
       // Conversa nova, como a do Operador: a saudação no meio, a caixa logo abaixo e, depois dela, os cartões de sugestão. Sem
@@ -1347,6 +1390,7 @@ export default function CaptainChat({
                 search={search}
                 onNewChat={newChat}
                 onPane={setPane}
+                onKnowledge={openKnowledge}
                 onSearch={setSearch}
                 onOpen={openChat}
                 onConfig={(href) => navigate(href)}
@@ -1557,7 +1601,7 @@ export default function CaptainChat({
 }
 
 /** Títulos do que entra no lugar da conversa. */
-const PANE_TITLE = { history: 'Conversas', skills: 'Habilidades' } as const;
+const PANE_TITLE = { history: 'Conversas', skills: 'Habilidades', knowledge: 'Conhecimento' } as const;
 const docsLabel = (n: number) => (n === 1 ? 'Documento desta conversa' : `${n} documentos desta conversa`);
 
 interface Suggestion {
@@ -1708,6 +1752,7 @@ function FullNav({
   search,
   onNewChat,
   onPane,
+  onKnowledge,
   onSearch,
   onOpen,
   onConfig,
@@ -1721,6 +1766,7 @@ function FullNav({
   search: string;
   onNewChat: () => void;
   onPane: (pane: Pane) => void;
+  onKnowledge: () => void;
   onSearch: (value: string) => void;
   onOpen: (id: string) => void;
   onConfig: (href: string) => void;
@@ -1766,9 +1812,7 @@ function FullNav({
         {item(pane === 'skills', glyph('skills'), 'Habilidades', () => onPane('skills'))}
         {admin && (
           <>
-            {item(false, glyph('knowledge'), 'Base de conhecimento', () =>
-              onConfig(captainConfigHref('assistant')),
-            )}
+            {item(pane === 'knowledge', glyph('knowledge'), 'Conhecimento', onKnowledge)}
             {item(false, glyph('settings'), 'Configurações', () =>
               onConfig(captainConfigHref(CAPTAIN_CONFIG_SECTIONS[0].key)),
             )}

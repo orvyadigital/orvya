@@ -54,10 +54,18 @@ const draftOf = (a: Assistant): Draft => ({
  * Assistentes do escritório: quem o Orvya IA é, como ele responde e o que ele não faz. No chat, só o assistente padrão
  * responde (OfficeCopilot::officeAssistant).
  */
-export default function AssistantsPanel({ items, limit }: { items: Assistant[]; limit: number }) {
+export default function AssistantsPanel({
+  items,
+  limit,
+  create,
+}: {
+  items: Assistant[];
+  limit: number;
+  create?: boolean;
+}) {
   const ia = useIaName();
   const { save, saving } = useSave();
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(create ? { ...EMPTY } : null);
   const [removing, setRemoving] = useState<Assistant | null>(null);
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 

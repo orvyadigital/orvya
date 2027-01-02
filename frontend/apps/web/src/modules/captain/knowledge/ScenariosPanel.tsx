@@ -38,10 +38,10 @@ const draftOf = (s: Scenario): Draft => ({
  * Cenários: situações que se repetem e o que o Orvya IA deve fazer em cada uma. Diferente de uma pergunta da base, que
  * é uma resposta pronta, um cenário é uma orientação — o Orvya IA reconhece a situação e segue o passo a passo.
  */
-export default function ScenariosPanel({ assistantId }: { assistantId: string }) {
+export default function ScenariosPanel({ assistantId, create }: { assistantId: string; create?: boolean }) {
   const ia = useIaName();
   const { save, saving } = useSave();
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(create ? { ...EMPTY } : null);
   const [removing, setRemoving] = useState<Scenario | null>(null);
   const q = useQuery({
     queryKey: scenariosKey(assistantId),

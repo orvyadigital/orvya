@@ -31,11 +31,20 @@ interface Draft {
  * entra como «esperando revisão» e só vai ao ar depois que alguém da equipe aprova — a base é da equipe, não da
  * máquina.
  */
-export default function ResponsesPanel({ assistantId }: { assistantId: string }) {
+export default function ResponsesPanel({
+  assistantId,
+  create,
+  filter: initial = 'PENDING',
+}: {
+  assistantId: string;
+  /** Já abre o formulário da pergunta nova. */
+  create?: boolean;
+  filter?: ResponseStatus;
+}) {
   const { save, saving } = useSave();
-  const [filter, setFilter] = useState<Filter>('PENDING');
+  const [filter, setFilter] = useState<Filter>(initial);
   const [page, setPage] = useState(1);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(create ? { id: null, question: '', answer: '' } : null);
   const [removing, setRemoving] = useState<KnowledgeResponse | null>(null);
   const q = useQuery({
     queryKey: responsesKey(assistantId, filter, page),

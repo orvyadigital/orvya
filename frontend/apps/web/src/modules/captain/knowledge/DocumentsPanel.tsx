@@ -44,7 +44,14 @@ const size = (bytes: number) => {
  * Documentos da base: o escritório manda um arquivo, um endereço ou um texto, e o Orvya IA tira dali as perguntas e
  * respostas que a equipe revisa. É de propósito que nada entra na base sem passar por essa revisão.
  */
-export default function DocumentsPanel({ assistantId }: { assistantId: string }) {
+export default function DocumentsPanel({
+  assistantId,
+  create,
+}: {
+  assistantId: string;
+  /** Já abre o formulário, com a origem escolhida. */
+  create?: DocumentKind;
+}) {
   const ia = useIaName();
   const { save, saving } = useSave();
   const q = useQuery({
@@ -54,8 +61,8 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
     refetchInterval: (query) =>
       query.state.data?.items.some((d) => d.status === 'PENDING' || d.status === 'PROCESSING') ? 4000 : false,
   });
-  const [adding, setAdding] = useState(false);
-  const [kind, setKind] = useState<DocumentKind>('UPLOAD');
+  const [adding, setAdding] = useState(!!create);
+  const [kind, setKind] = useState<DocumentKind>(create ?? 'UPLOAD');
   const [title, setTitle] = useState('');
   const [sourceUrl, setSourceUrl] = useState('');
   const [content, setContent] = useState('');

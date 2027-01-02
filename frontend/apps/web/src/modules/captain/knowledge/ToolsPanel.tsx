@@ -114,11 +114,17 @@ const EMPTY_SERVER: ServerDraft = {
  * Ferramentas de fora do Orvya: um endereço do próprio escritório, ou um servidor que oferece várias ferramentas de uma
  * vez. O chat ainda não as usa (OfficeChat::tools): esta tela cadastra, testa e aprova, e diz isso.
  */
-export default function ToolsPanel({ assistantId }: { assistantId: string }) {
+export default function ToolsPanel({
+  assistantId,
+  create,
+}: {
+  assistantId: string;
+  create?: 'tool' | 'server';
+}) {
   const ia = useIaName();
   const { save, saving } = useSave();
-  const [tool, setTool] = useState<ToolDraft | null>(null);
-  const [server, setServer] = useState<ServerDraft | null>(null);
+  const [tool, setTool] = useState<ToolDraft | null>(create === 'tool' ? { ...EMPTY_TOOL } : null);
+  const [server, setServer] = useState<ServerDraft | null>(create === 'server' ? { ...EMPTY_SERVER } : null);
   const [testing, setTesting] = useState<CustomTool | null>(null);
   const [openServer, setOpenServer] = useState<McpServer | null>(null);
   const [removing, setRemoving] = useState<{ kind: 'tool' | 'server'; id: string; name: string } | null>(

@@ -115,6 +115,21 @@ export interface McpTool {
   enabled: boolean;
 }
 
+/** Ação de fora do Orvya que a prévia só faz com a confirmação de quem testa. */
+export interface PreviewCall {
+  callId: string;
+  title: string;
+  summary: string;
+}
+
+/** Resposta da prévia: o texto ou, com `AWAITING_APPROVAL`, as ações que esperam confirmação. */
+export interface PreviewRun {
+  runId: string;
+  status: string;
+  text: string | null;
+  pending: PreviewCall[];
+}
+
 const BASE = '/captain/knowledge';
 
 const TOOLS = '/captain/tools';
@@ -180,6 +195,11 @@ export const knowledgeApi = {
   approveResponse: (id: string) => api.post<KnowledgeResponse>(`${BASE}/responses/${id}/approve`, {}),
   rejectResponse: (id: string) => api.post<KnowledgeResponse>(`${BASE}/responses/${id}/reject`, {}),
   removeResponse: (id: string) => api.del<void>(`${BASE}/responses/${id}`),
+
+  preview: (message: string, history: { role: 'user' | 'assistant'; content: string }[]) =>
+    api.post<PreviewRun>('/captain/playground', { message, history }),
+  decidePreview: (runId: string, decisions: { callId: string; approved: boolean }[]) =>
+    api.post<PreviewRun>(`/captain/runs/${runId}/resume`, { decisions }),
 
   customTools: (assistantId: string, signal?: AbortSignal) =>
     api.get<{ items: CustomTool[] }>(`${TOOLS}/assistants/${assistantId}/custom`, undefined, { signal }),

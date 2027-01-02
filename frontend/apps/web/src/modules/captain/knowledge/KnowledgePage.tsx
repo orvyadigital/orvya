@@ -5,7 +5,7 @@ import { Banner, Dropdown, IconButton, Icon, Skeleton } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { captainConfigHref, type KnowledgeSection } from '@/modules/captain/configLinks';
 import { CaptainMark } from '@/modules/captain/icons';
-import { ASSISTANTS_KEY, knowledgeApi } from './api';
+import { ASSISTANTS_KEY, knowledgeApi, type DocumentKind, type ResponseStatus } from './api';
 
 const AssistantsPanel = lazy(() => import('./AssistantsPanel'));
 const DocumentsPanel = lazy(() => import('./DocumentsPanel'));
@@ -13,11 +13,19 @@ const ResponsesPanel = lazy(() => import('./ResponsesPanel'));
 const ScenariosPanel = lazy(() => import('./ScenariosPanel'));
 const ToolsPanel = lazy(() => import('./ToolsPanel'));
 
+/** Uma parte da base: a seção e, quando se chega por um botão de adicionar ou por um filtro, o que já vem aberto. */
+export interface KnowledgePlace {
+  section: KnowledgeSection;
+  create?: DocumentKind | 'response' | 'scenario' | 'assistant' | 'tool' | 'server';
+  filter?: ResponseStatus;
+}
+
 /**
  * Configurações › Orvya IA › Assistente do escritório: os assistentes e tudo o que eles sabem — documentos, perguntas
- * revisadas, cenários e ferramentas. Cada parte é um subitem do menu lateral (`section` vem da rota).
+ * revisadas, cenários e ferramentas. Cada parte é um subitem do menu lateral (`section` vem da rota). O chat do Orvya IA mostra
+ * as mesmas partes em Conhecimento (KnowledgeHub).
  */
-export default function KnowledgePage({ section }: { section: KnowledgeSection }) {
+export default function KnowledgePage({ section, create, filter }: KnowledgePlace) {
   const [assistantId, setAssistantId] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ASSISTANTS_KEY,
@@ -79,13 +87,29 @@ export default function KnowledgePage({ section }: { section: KnowledgeSection }
       )}
 
       <Suspense fallback={<Skeleton height={200} />}>
-        {section === 'assistants' && <AssistantsPanel items={items} limit={limit} />}
+        {section === 'assistants' && (
+          <AssistantsPanel items={items} limit={limit} create={create === 'assistant'} />
+        )}
         {section !== 'assistants' && assistant !== null && (
           <>
-            {section === 'documents' && <DocumentsPanel assistantId={assistant.id} />}
-            {section === 'responses' && <ResponsesPanel assistantId={assistant.id} />}
-            {section === 'scenarios' && <ScenariosPanel assistantId={assistant.id} />}
-            {section === 'tools' && <ToolsPanel assistantId={assistant.id} />}
+            {section === 'documents' && (
+              <DocumentsPanel
+                assistantId={assistant.id}
+                create={create === 'UPLOAD' || create === 'URL' || create === 'TEXT' ? create : undefined}
+              />
+            )}
+            {section === 'responses' && (
+              <ResponsesPanel assistantId={assistant.id} create={create === 'response'} filter={filter} />
+            )}
+            {section === 'scenarios' && (
+              <ScenariosPanel assistantId={assistant.id} create={create === 'scenario'} />
+            )}
+            {section === 'tools' && (
+              <ToolsPanel
+                assistantId={assistant.id}
+                create={create === 'tool' || create === 'server' ? create : undefined}
+              />
+            )}
           </>
         )}
       </Suspense>
