@@ -5,6 +5,12 @@ import { htmlToBlocks, htmlToDocx } from './html-export';
 /** Um bloco por linha, com o marcador e sem a formatação, para comparar o documento de uma vez. */
 const lines = (html: string) => htmlToBlocks(html).map((b) => `${b.tag}: ${b.prefix ?? ''}${b.runs.map((r) => (r.br ? '/' : r.text)).join('')}`);
 
+it('caractere invisível no texto não impede o Word de abrir o documento', async () => {
+  const docx = new PizZip(await htmlToDocx('<p>Linha\u0002 um</p>', 'Título\u0002'));
+  expect(docx.file('word/document.xml')!.asText()).toContain('Linha um');
+  for (const part of ['word/document.xml', 'docProps/core.xml']) expect(docx.file(part)!.asText()).not.toContain('\u0002');
+});
+
 it('o texto do item fica na linha do marcador, com ou sem parágrafo dentro', () => {
   expect(lines('<ol><li><p>Um</p></li><li><p>Dois <strong>fortes</strong></p></li></ol><p>Fim</p>')).toEqual(['li: 1. Um', 'li: 2. Dois fortes', 'p: Fim']);
   expect(lines('<ul>\n<li>\n<p>Um</p>\n</li>\n<li>Dois</li>\n</ul>')).toEqual(['li: • Um', 'li: • Dois']);

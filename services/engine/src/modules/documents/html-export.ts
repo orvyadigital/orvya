@@ -2,6 +2,7 @@ import { AlignmentType, Document as DocxDocument, HeadingLevel, Packer, Paragrap
 import PDFDocument from 'pdfkit';
 import { brandFonts, FONT_NAME, fontPath, type BrandFaces } from '../../core/fonts';
 import { tokenValues } from '../../core/tokens';
+import { xmlText } from './docx';
 
 // Conversão do HTML (já sanitizado por cleanHtml) dos documentos padrão para PDF (pdfkit) e DOCX (docx), em Inter.
 // Suporta o subconjunto produzido pelo RichTextEditor: parágrafos, títulos, negrito/itálico/sublinhado/tachado, listas,
@@ -188,13 +189,13 @@ export async function htmlToDocx(html: string, title: string): Promise<Buffer> {
       children: runs.map((r) =>
         r.br
           ? new TextRun({ text: '', break: 1 })
-          : new TextRun({ text: r.text, bold: r.bold || defaultBold, italics: r.italic || undefined, underline: r.underline ? {} : undefined, strike: r.strike || undefined, size: 22 }),
+          : new TextRun({ text: xmlText(r.text), bold: r.bold || defaultBold, italics: r.italic || undefined, underline: r.underline ? {} : undefined, strike: r.strike || undefined, size: 22 }),
       ),
     });
   });
   const doc = new DocxDocument({
     creator: 'Orvya',
-    title,
+    title: xmlText(title),
     styles: { default: { document: { run: { font: FONT_NAME } } } },
     sections: [{ children: paragraphs.length ? paragraphs : [new Paragraph({ children: [] })] }],
   });

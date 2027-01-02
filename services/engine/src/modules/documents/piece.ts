@@ -408,12 +408,13 @@ function logoPixels(logo: DocxImage): { width: number; height: number } | null {
 /** Timbrado montado com o cadastro, para o escritório que não tem modelo Word de timbrado. */
 async function officeLetterhead(office: PieceOffice, logo: DocxImage | null): Promise<Buffer> {
   const pixels = logo ? logoPixels(logo) : null;
+  const name = xmlText(office.name);
   const headerChildren =
     logo && pixels
       ? [new ImageRun({ type: logo.extension === 'jpeg' ? 'jpg' : logo.extension, data: logo.data, transformation: pixels })]
-      : [new TextRun({ text: office.name, bold: true, size: 26 })];
+      : [new TextRun({ text: name, bold: true, size: 26 })];
   const doc = new DocxDocument({
-    creator: office.name,
+    creator: name,
     styles: {
       default: {
         document: { run: { font: 'Arial', size: 24 }, paragraph: { spacing: { line: LINE, after: 0 }, alignment: AlignmentType.JUSTIFIED } },
@@ -429,7 +430,7 @@ async function officeLetterhead(office: PieceOffice, logo: DocxImage | null): Pr
           default: new Footer({
             children: office.footer
               .filter(Boolean)
-              .map((text) => new Paragraph({ alignment: AlignmentType.CENTER, spacing: { line: 240 }, children: [new TextRun({ text, size: 16, color: '595959' })] })),
+              .map((text) => new Paragraph({ alignment: AlignmentType.CENTER, spacing: { line: 240 }, children: [new TextRun({ text: xmlText(text), size: 16, color: '595959' })] })),
           }),
         },
         children: [new Paragraph({ children: [] })],
