@@ -636,6 +636,49 @@ it('sem internet, a pergunta volta para a caixa e a resposta anterior continua, 
   expect(response).toHaveBeenCalledTimes(1);
 });
 
+it('pedido recusado: o cartão continua à espera da autorização e a resposta que seria refeita, na tela', async () => {
+  const messages = [
+    msg({ id: 'u1', role: 'USER', content: 'Crie o prazo da contestação' }),
+    msg({
+      id: 'a1',
+      parts: [
+        {
+          type: 'tool',
+          name: 'criar_atividade',
+          label: 'Preparando a alteração',
+          summary: null,
+          approval: { state: 'requested', runId: 'r1', callId: 't1', title: 'Criar prazo', changes: [] },
+        },
+      ],
+    }),
+  ];
+  open('/app/captain/c1', (p) =>
+    p === '/captain/chats/c1' ? { chat: chat(), messages } : p === '/captain/chats' ? [chat()] : [],
+  );
+  const reason = 'O Orvya IA está respondendo a muitas conversas agora. Tente de novo em instantes.';
+  const response = vi.spyOn(api, 'response').mockRejectedValue(new ApiError(429, 'RATE_LIMITED', reason));
+  const canAllow = () =>
+    waitFor(() =>
+      expect((screen.getByRole('button', { name: 'Pode fazer' }) as HTMLButtonElement).disabled).toBe(false),
+    );
+  await canAllow();
+
+  const box = screen.getByLabelText('Mensagem para o Orvya IA');
+  fireEvent.change(box, { target: { value: 'E a audiência?' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(await screen.findByText(reason)).toBeTruthy();
+  await canAllow();
+  await waitFor(() =>
+    expect((screen.getByLabelText('Mensagem para o Orvya IA') as HTMLTextAreaElement).value).toBe(
+      'E a audiência?',
+    ),
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Refazer a resposta' }));
+  await waitFor(() => expect(response).toHaveBeenCalledTimes(2));
+  await canAllow();
+});
+
 it('os anexos seguem como arquivos, ao lado dos campos da pergunta', async () => {
   const question = msg({ id: 'u1', role: 'USER', content: 'O que diz?' });
   const answer = msg({ id: 'a1', content: 'Pronto', parts: [{ type: 'text', text: 'Pronto' }] });

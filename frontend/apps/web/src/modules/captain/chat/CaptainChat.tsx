@@ -249,8 +249,8 @@ export default function CaptainChat({
   const begun = useRef<AbortController | null>(null);
   /** Parar pedido antes de o servidor começar: vale assim que ele começar. */
   const stopWanted = useRef<AbortController | null>(null);
-  /** Pergunta que o servidor ainda não confirmou: se o envio falhar, ela volta para a caixa. */
-  const unsent = useRef<{ id: string; value: ComposerSubmit } | null>(null);
+  /** Pedido que o servidor ainda não confirmou: se falhar, a tela volta às mensagens de antes, e a pergunta, à caixa. */
+  const unsent = useRef<{ before: ChatMessage[]; question?: ComposerSubmit } | null>(null);
   const streamingId = useRef('');
   const pendingText = useRef('');
   const frame = useRef(0);
@@ -396,18 +396,16 @@ export default function CaptainChat({
   }, [setProgress]);
 
   /**
-   * Tira da tela a pergunta que não chegou ao servidor e a devolve à caixa. Se ela ficasse, "Tentar de novo" refaria a
-   * pergunta anterior, a última que o servidor conhece, e apagaria a resposta dela.
+   * O pedido não chegou ao servidor: a tela volta a como estava, com os cartões à espera da pessoa e a resposta que seria
+   * refeita, e a pergunta volta à caixa. Se ela ficasse, "Tentar de novo" refaria a pergunta anterior, a última que o
+   * servidor conhece, e apagaria a resposta dela.
    */
   const giveBack = useCallback(() => {
-    const question = unsent.current;
-    if (!question) return false;
+    const request = unsent.current;
+    if (!request) return false;
     unsent.current = null;
-    setThread((t) => ({
-      ...t,
-      messages: t.messages.filter((m) => m.id !== streamingId.current && m.id !== question.id),
-    }));
-    setRestoreValue(question.value);
+    setThread((t) => ({ ...t, messages: request.before }));
+    if (request.question) setRestoreValue(request.question);
     return true;
   }, [setThread]);
 
@@ -542,7 +540,8 @@ export default function CaptainChat({
     };
     /** Conversa da resposta, para reler ao terminar mesmo que a tela já esteja em outra. */
     let answered = threadRef.current.id;
-    unsent.current = optimistic && restore ? { id: optimistic.id, value: restore } : null;
+    const before = threadRef.current.messages;
+    unsent.current = request.kind === 'send' ? { before, question: restore } : null;
     toolIndex.current = new Map();
     pendingText.current = '';
     void conversation.current?.scrollToBottom();
@@ -586,10 +585,11 @@ export default function CaptainChat({
         error: null,
         createdAt: new Date().toISOString(),
       };
+      const kept = body?.regenerate && before.at(-1)?.role === 'ASSISTANT' ? before.slice(0, -1) : before;
       // Seguir a conversa descarta as confirmações sem resposta (o servidor faz o mesmo): nada delas é gravado.
       setThread((t) => ({
         ...t,
-        messages: [...t.messages.map(skipApprovals), ...(optimistic ? [optimistic] : []), assistant],
+        messages: [...kept.map(skipApprovals), ...(optimistic ? [optimistic] : []), assistant],
       }));
     }
     let started = false;
@@ -724,14 +724,12 @@ export default function CaptainChat({
         patchAssistant(() => previous);
         toast.error(e instanceof ApiError ? reasonMessage(e) : NO_CONNECTION);
         scheduleSync(0);
-      } else if (!started && (e instanceof ApiError || unsent.current)) {
-        // Nada começou (Orvya IA indisponível, teto do mês, muitas perguntas seguidas, sem internet): a pergunta volta para
-        // a caixa.
-        if (!giveBack())
-          setThread((t) => ({ ...t, messages: t.messages.filter((m) => m.id !== streamingId.current) }));
+      } else if (giveBack()) {
+        // Nada começou (Orvya IA indisponível, teto do mês, muitas perguntas seguidas, sem internet).
         toast.error(e instanceof ApiError ? reasonMessage(e) : NO_CONNECTION);
-        // Sem internet, a pergunta pode ter chegado e só a resposta se perdido: a conversa relida mostra.
-        if (!(e instanceof ApiError) || body?.regenerate) scheduleSync(0);
+        // Sem internet, o pedido pode ter chegado e só a resposta se perdido; recusado, os cartões podem ter mudado em outra
+        // tela: a conversa relida mostra.
+        scheduleSync(0);
       } else {
         patchAssistant((m) => ({
           ...m,
@@ -855,10 +853,6 @@ export default function CaptainChat({
   const regenerate = () => {
     const id = threadRef.current.id;
     if (answering || !id) return;
-    setThread((t) => ({
-      ...t,
-      messages: t.messages.at(-1)?.role === 'ASSISTANT' ? t.messages.slice(0, -1) : t.messages,
-    }));
     // O servidor usa a página em que a pergunta foi feita; esta só vale para as mensagens antigas, que não a guardaram.
     const page = getPage();
     void run({ kind: 'send', body: { chatId: id, regenerate: true, ...(page ? { page } : {}) } }, null);
