@@ -557,11 +557,22 @@ export default function MatterFormPage({
             version !== null ? { 'If-Match': String(version) } : undefined,
           )
         : await api.post<MatterDetail>('/matters', body);
+      // Passado a outra pessoa ou restrito, o processo já não abre para quem salvou: volta para a lista.
+      const lost = saved.canView === false;
+      if (lost) qc.removeQueries({ queryKey: ['matters', id] });
       qc.invalidateQueries({ queryKey: ['matters'] });
       if (fromConsultation) qc.invalidateQueries({ queryKey: ['consultations'] });
-      toast.success(editing ? 'As alterações foram salvas.' : 'O processo foi adicionado.', { id: toastId });
+      toast.success(
+        lost
+          ? 'As alterações foram salvas. Você não tem mais acesso a este processo.'
+          : editing
+            ? 'As alterações foram salvas.'
+            : 'O processo foi adicionado.',
+        { id: toastId },
+      );
       editor.commit();
-      if (onSaved) onSaved(saved);
+      if (lost) navigate('/app/matters', { replace: true });
+      else if (onSaved) onSaved(saved);
       else if (returnTo) {
         qc.invalidateQueries({ queryKey: ['publications'] });
         navigate(returnTo, { replace: true });

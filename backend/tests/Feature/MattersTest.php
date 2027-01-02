@@ -28,6 +28,7 @@ use App\Models\MatterRecordCounter;
 use App\Models\Membership;
 use App\Models\MonitoringTarget;
 use App\Models\Movement;
+use App\Models\Publication;
 use App\Models\Session;
 use App\Models\StakeholderRole;
 use App\Models\Team;
@@ -674,6 +675,35 @@ class MattersTest extends TestCase
         $colleague['client']->post("/matters/{$m->id}/movements", $mv)->assertStatus(201);
         $colleague['client']->post("/matters/{$m->id}/movements", $mv + ['shareWithClient' => true])->assertStatus(403);
         $creator['client']->post("/matters/{$m->id}/movements", $mv + ['shareWithClient' => true])->assertStatus(201);
+    }
+
+    public function test_quem_deixa_de_ver_o_processo_ao_salvar_recebe_a_confirmacao(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        $tenantId = $owner['tenant']->id;
+        $lawyer = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $coordinator = $this->addMember($tenantId, 'COORDINATOR');
+        $publication = Publication::admin()->create(['tenantId' => $tenantId, 'source' => 'IMPORT', 'content' => 'Intimação', 'publishedAt' => Carbon::now(), 'status' => 'RECEIVED', 'cnjNumber' => Validators::onlyDigits(self::VALID_CNJ)]);
+        $parties = [['contactId' => $this->contact($owner)->id, 'roleId' => $this->roles($owner)['autor']->id, 'isClient' => true]];
+        $matter = static fn (array $data) => Matter::admin()->create($data + ['tenantId' => $tenantId, 'type' => 'LAWSUIT', 'instance' => 'FIRST', 'title' => 'Cobrança', 'responsibleId' => $owner['user']->id, 'createdById' => $owner['user']->id]);
+        $body = static fn (array $data) => $data + ['type' => 'LAWSUIT', 'instance' => 'FIRST', 'title' => 'Cobrança', 'responsibleId' => $owner['user']->id, 'visibility' => 'PRIVATE', 'parties' => $parties];
+
+        $m = $matter(['visibility' => 'PRIVATE', 'responsibleId' => $lawyer['user']->id]);
+        $this->assertTrue($lawyer['client']->put("/matters/{$m->id}", $body(['responsibleId' => $lawyer['user']->id, 'subject' => 'Aluguel']))->assertOk()->json('canView'));
+        // O processo privado passa a outra pessoa, com o número novo: a resposta vem inteira, e a ficha já não abre.
+        $saved = $lawyer['client']->put("/matters/{$m->id}", $body(['subject' => 'Aluguel', 'cnjNumber' => self::VALID_CNJ]))->assertOk();
+        $this->assertSame([$m->id, $owner['user']->id, false], [$saved->json('id'), $saved->json('responsibleId'), $saved->json('canView')]);
+        $lawyer['client']->get("/matters/{$m->id}")->assertStatus(404);
+        // A troca está no histórico, e a publicação que esperava o número entrou no processo.
+        $change = $owner['client']->get("/history/MATTER/{$m->id}?field=responsibleId")->assertOk();
+        $this->assertSame([$lawyer['user']->name, $owner['user']->name], [$change->json('0.beforeText'), $change->json('0.afterText')]);
+        $this->assertSame($m->id, Publication::admin()->findOrFail($publication->id)->matterId);
+
+        // Coordenador sem acesso a tudo torna privado o processo de outra pessoa.
+        $public = $matter(['visibility' => 'PUBLIC']);
+        $this->assertFalse($coordinator['client']->put("/matters/{$public->id}", $body([]))->assertOk()->json('canView'));
+        $this->assertSame('PRIVATE', Matter::admin()->findOrFail($public->id)->visibility);
+        $coordinator['client']->get("/matters/{$public->id}")->assertStatus(404);
     }
 
     public function test_visibilidade_por_equipe_e_apensos_privados_nao_vazam(): void

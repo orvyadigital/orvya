@@ -101,8 +101,19 @@ class HistoryService
     public function list(string $entity, string $id, ?string $field = null): array
     {
         $model = FieldHistory::ENTITIES[$entity];
-        $record = $this->record($model, $id, false);
-        $canEdit = $this->canEdit($model, $id);
+
+        return $this->items($model, $this->record($model, $id, false), $field);
+    }
+
+    /**
+     * As alterações de uma ficha cujo acesso já foi conferido. Restaurar o responsável pode tirar o processo da vista de
+     * quem restaurou, e a resposta sai do mesmo jeito.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function items(string $model, Model $record, ?string $field): array
+    {
+        $canEdit = $this->canEdit($model, (string) $record->getKey());
         $prefix = self::PREFIX[$model];
         $actions = [$prefix.'.create', ...array_map(static fn ($a) => "$prefix.$a", self::CHANGES)];
         if ($model === 'Matter') {
@@ -370,7 +381,7 @@ class HistoryService
                 'before' => $restoredBefore, 'after' => $pair, 'reason' => 'Restaurado do histórico',
             ]);
 
-            return $this->list($entity, $id, $field);
+            return $this->items($model, $record, $field);
         }
         // Categoria, centro de custo, conta, contato e processo do lançamento: só voltam se ainda existem e estão ativos
         // (contato fora da lixeira, processo visível), como na edição.
@@ -395,7 +406,7 @@ class HistoryService
             'before' => [$field => $current], 'after' => [$field => $value], 'reason' => 'Restaurado do histórico',
         ]);
 
-        return $this->list($entity, $id, $field);
+        return $this->items($model, $record, $field);
     }
 
     private static function redacted(mixed $value): bool

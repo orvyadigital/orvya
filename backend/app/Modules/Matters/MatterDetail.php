@@ -27,6 +27,23 @@ class MatterDetail
     public function get(string $id): array
     {
         $this->access->getVisible($id);
+
+        return $this->toDetail($this->load($id));
+    }
+
+    /**
+     * O processo que a pessoa acabou de editar. A troca do responsável ou da visibilidade pode tirá-lo da vista dela: a
+     * alteração vale, e a resposta diz isso em `canView`.
+     */
+    public function saved(string $id): array
+    {
+        $m = $this->load($id);
+
+        return $this->toDetail($m) + ['canView' => Permissions::canViewMatter(Ctx::member(), $m)];
+    }
+
+    private function load(string $id): Matter
+    {
         $m = Matter::query()->where('id', $id)->with([
             'folder',
             'parties.contact:id,name,kind,isClient',
@@ -38,7 +55,7 @@ class MatterDetail
             throw Errors::notFound('Processo não encontrado.');
         }
 
-        return $this->toDetail($m);
+        return $m;
     }
 
     /** Monta o detalhe a partir do processo com folder, parties.contact, instances, parentMatter e attached carregados. */

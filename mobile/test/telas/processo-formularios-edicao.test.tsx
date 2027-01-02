@@ -40,7 +40,7 @@ describe('edição do processo', () => {
       `/processos/m1/editar?grupo=${group}`,
       { 'processos/[id]/editar': EditMatterScreen },
       { 'GET /matters/m1': saved, 'PUT /matters/m1': saved, 'GET /suggest': [], ...answers },
-      { others: ['agenda'], ...options },
+      { others: ['agenda', 'processos'], ...options },
     );
   const put = () => server.sent('PUT /matters/m1')[0];
 
@@ -65,6 +65,17 @@ describe('edição do processo', () => {
       parties: [{ contactId: 'c1', isMainClient: true }, { contactId: 'c2' }],
     });
     expect(server.missing).toEqual([]);
+  });
+
+  test('quem deixa de ver o processo ao salvar é avisado e vai para a lista', async () => {
+    await open('notes', matter(), { 'PUT /matters/m1': { ...matter(), canView: false } });
+    await screen.findByLabelText('Observações');
+    await type('Observações', 'Passado à equipe.');
+    await press('Salvar alterações');
+    await waitFor(() => expect(screen).toHavePathname('/processos'));
+    expect(
+      screen.getByText('As alterações foram salvas. Você não tem mais acesso a este processo.'),
+    ).toBeTruthy();
   });
 
   test('assunto e observações: no extrajudicial, o assunto se chama descrição', async () => {

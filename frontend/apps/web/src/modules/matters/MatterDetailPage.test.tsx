@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import MatterDetailPage from './MatterDetailPage';
 
 const perms = vi.hoisted(() => ({
@@ -93,6 +93,15 @@ it('mostra assunto e observações na visão geral, com o botão de editar', asy
   fireEvent.click(screen.getByRole('button', { name: 'Editar assunto e observações' }));
   const dialog = await screen.findByRole('dialog', { name: 'Editar assunto e observações' });
   expect(within(dialog).getByText('Ana x Banco')).toBeTruthy();
+});
+
+it('o processo que deixou de ser visível sai da tela em vez de ficar com os dados antigos', async () => {
+  open();
+  await screen.findByText('Cobrança de aluguel');
+  vi.mocked(api.get).mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'Processo não encontrado.'));
+  await act(async () => clients.at(-1)!.invalidateQueries({ queryKey: ['matters'] }));
+  await screen.findByText('Processo não encontrado');
+  expect(screen.queryByText('Cobrança de aluguel')).toBeNull();
 });
 
 it('sem poder editar, mostra o texto e não o botão; no extrajudicial, o assunto é a descrição', async () => {

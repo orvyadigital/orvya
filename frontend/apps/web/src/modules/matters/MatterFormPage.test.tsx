@@ -67,6 +67,7 @@ function open(path = '/app/matters/new') {
             <Route path="/app/matters/new" element={<MatterFormPage />} />
             <Route path="/app/matters/:id/edit" element={<MatterFormPage />} />
             <Route path="/app/matters/:id" element={<p>Processo salvo</p>} />
+            <Route path="/app/matters" element={<p>Lista de processos</p>} />
           </Routes>
         </FeedbackProvider>
       </MemoryRouter>
@@ -339,6 +340,24 @@ it('edita um campo no detalhe e preserva os demais valores, incluindo o juízo l
     ),
   );
   expect(onSaved).toHaveBeenCalledWith({ id: 'matter' });
+});
+
+it('avisa quem deixa de ver o processo ao salvar e volta para a lista em vez de abrir a ficha', async () => {
+  vi.mocked(api.put).mockResolvedValue({ id: 'matter', canView: false });
+  const notice = 'As alterações foram salvas. Você não tem mais acesso a este processo.';
+  open('/app/matters/matter/edit');
+  await screen.findByLabelText('Juízo');
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await screen.findByText('Lista de processos');
+  expect(screen.getByText(notice)).toBeTruthy();
+  cleanup();
+
+  // Na gaveta da ficha, a ficha também não recebe os dados de volta.
+  const { onSaved } = openInline('notes');
+  fireEvent.change(await screen.findByLabelText('Observações'), { target: { value: 'Nova' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await screen.findByText(notice);
+  expect(onSaved).not.toHaveBeenCalled();
 });
 
 it('mantém a validação e o rascunho durante a edição de um campo', async () => {

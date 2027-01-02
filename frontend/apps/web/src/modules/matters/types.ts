@@ -122,6 +122,8 @@ export interface MatterDetail {
   version: number;
   createdAt: string;
   permissions: { canEdit: boolean; canDelete: boolean };
+  /** Só na resposta da edição: `false` quando a alteração tirou de quem salvou o acesso ao processo. */
+  canView?: boolean;
 }
 
 export interface Movement {

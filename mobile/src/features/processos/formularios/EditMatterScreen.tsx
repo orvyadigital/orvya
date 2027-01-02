@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FormScreen, FormSection, useForm } from '@/components/FormScreen';
 import { Banner } from '@/components/States';
@@ -135,8 +135,9 @@ function EditMatterForm({
   };
 
   const save = async () => {
+    let saved: MatterDetail;
     try {
-      const saved = await api.put<MatterDetail>(`/matters/${matter.id}`, check().body, {
+      saved = await api.put<MatterDetail>(`/matters/${matter.id}`, check().body, {
         headers: { 'If-Match': String(matter.version) },
       });
       patchMatter(client, matter.id, saved);
@@ -149,6 +150,11 @@ function EditMatterForm({
       throw withFormFields(error, values.parties);
     }
     void refresh('matters');
+    if (saved.canView === false) {
+      // Passado a outra pessoa ou restrito, o processo já não abre para quem salvou.
+      toast.success('As alterações foram salvas. Você não tem mais acesso a este processo.');
+      return () => router.dismissTo('/processos');
+    }
     toast.success('As alterações foram salvas.');
   };
 

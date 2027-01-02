@@ -194,15 +194,14 @@ class MatterWrites
             MatterParty::query()->where('matterId', $id)->delete();
             $this->parties->writeParties($id, $b['parties']);
         });
-        $saved = $this->details->get($id);
         // Antes e depois de cada campo alterado, para o histórico da ficha.
         [$old, $new] = MatterHistory::changes($before, MatterHistory::snapshot($id));
         $this->audit->log(['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $id, 'before' => $old + ['version' => $current->version], 'after' => $new]);
-        if ($saved['cnjNumber'] !== $current->cnjNumber) {
-            $this->linkPublications($saved['cnjNumber']);
+        if (array_key_exists('cnjNumber', $new)) {
+            $this->linkPublications($new['cnjNumber']);
         }
 
-        return $saved;
+        return $this->details->saved($id);
     }
 
     /** Publicações recebidas antes do cadastro do número. Melhor esforço: a tela segue sugerindo o processo pelo CNJ. */

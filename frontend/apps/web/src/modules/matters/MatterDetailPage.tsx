@@ -182,18 +182,18 @@ export default function MatterDetailPage() {
         <Skeleton height={240} count={2} />
       </div>
     );
-  if (!ov.data) {
-    if (ov.error instanceof ApiError && [403, 404].includes(ov.error.status))
-      return (
-        <EmptyState
-          illustration="not-found"
-          title="Processo não encontrado"
-          description="Ele pode ter sido excluído ou você não tem acesso a ele."
-          action={<Button onClick={() => navigate('/app/matters')}>Voltar para processos</Button>}
-        />
-      );
-    return <ErrorCard error={ov.error} onRetry={() => ov.refetch()} />;
-  }
+  // Quem perde o acesso com a página aberta não fica com os dados antigos; a edição em andamento não é interrompida.
+  const gone = ov.error instanceof ApiError && [403, 404].includes(ov.error.status);
+  if (gone && (!ov.data || !editSession))
+    return (
+      <EmptyState
+        illustration="not-found"
+        title="Processo não encontrado"
+        description="Ele pode ter sido excluído ou você não tem acesso a ele."
+        action={<Button onClick={() => navigate('/app/matters')}>Voltar para processos</Button>}
+      />
+    );
+  if (!ov.data) return <ErrorCard error={ov.error} onRetry={() => ov.refetch()} />;
 
   const data = ov.data;
   const m = data.matter;

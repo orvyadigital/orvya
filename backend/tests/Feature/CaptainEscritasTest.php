@@ -118,6 +118,13 @@ class CaptainEscritasTest extends TestCase
         $this->assertSame('done', $this->answer($lawyer['client'], $p)[0]['state']);
         $m = Matter::admin()->findOrFail($m->id);
         $this->assertSame([$bruno['user']->id, 'CLOSED'], [$m->responsibleId, $m->status]);
+
+        // O processo privado sai da vista de quem o passou: tudo foi gravado, e o cartão avisa em vez de levar a ele.
+        $m = self::matter($t, ['responsibleId' => $lawyer['user']->id, 'visibility' => 'PRIVATE']);
+        $end = $this->answer($lawyer['client'], $this->card($lawyer['client'], 'editar_processo', ['id' => $m->id, 'responsavel' => $bruno['user']->name, 'situacao' => 'encerrado']))[0];
+        $this->assertSame(['done', null, 'Você não tem mais acesso a este processo.'], [$end['state'], $end['result']['href'], $end['result']['notice'] ?? null]);
+        $m = Matter::admin()->findOrFail($m->id);
+        $this->assertSame([$bruno['user']->id, 'CLOSED'], [$m->responsibleId, $m->status]);
     }
 
     public function test_dois_cartoes_do_mesmo_registro_na_mesma_resposta(): void

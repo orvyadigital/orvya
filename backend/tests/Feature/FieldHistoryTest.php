@@ -190,6 +190,15 @@ class FieldHistoryTest extends TestCase
         $t['client']->post("/history/MATTER/{$m->id}/restore", ['auditId' => $change['auditId'], 'field' => 'responsibleId'])->assertOk();
         $this->assertSame([$u, null], [Matter::admin()->find($m->id)->responsibleId, Matter::admin()->find($m->id)->responsibleTeamId]);
 
+        // Quem devolve o processo privado a outra pessoa deixa de vê-lo, e a resposta ainda traz a restauração.
+        $lawyer = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $private = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'CASE', 'title' => 'Partilha', 'responsibleId' => $lawyer['user']->id, 'createdById' => $u, 'visibility' => 'PRIVATE']);
+        $moved = Ctx::runAsTenant($tenantId, static fn () => app(AuditService::class)->log(['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $private->id, 'before' => ['responsibleId' => $u], 'after' => ['responsibleId' => $lawyer['user']->id]]), ['userId' => $u]);
+        $restored = $lawyer['client']->post("/history/MATTER/{$private->id}/restore", ['auditId' => $moved->id, 'field' => 'responsibleId'])->assertOk();
+        $this->assertSame([true, $t['user']->name, false], [$restored->json('0.restored'), $restored->json('0.afterText'), $restored->json('0.restorable')]);
+        $this->assertSame($u, Matter::admin()->find($private->id)->responsibleId);
+        $lawyer['client']->get("/history/MATTER/{$private->id}")->assertStatus(404);
+
         // Encerrar pela ficha também muda a situação no histórico.
         $t['client']->post("/matters/{$m->id}/close")->assertSuccessful();
         $status = collect($this->history($t, 'MATTER', $m->id))->firstWhere('field', 'status');

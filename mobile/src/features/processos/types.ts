@@ -128,6 +128,8 @@ export interface MatterDetail {
   version: number;
   createdAt: string;
   permissions: RecordPermissions;
+  /** Só na resposta da edição: `false` quando a alteração tirou de quem salvou o acesso ao processo. */
+  canView?: boolean;
 }
 
 export interface NextActivity {

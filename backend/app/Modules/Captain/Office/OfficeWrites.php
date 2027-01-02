@@ -921,11 +921,15 @@ class OfficeWrites
             $m = $this->matterFor($m->id);
         }
         $notice = null;
+        $link = ['link' => '/app/matters/'.$m->id];
         if ($patch !== []) {
             try {
                 // A edição do processo substitui o cadastro inteiro: vai o atual com o que mudou.
                 $current = $this->matterPayload($m);
-                $this->matters->update($m->id, MattersUtil::zb(MatterSchemas::matter($current['parties'], $m->visibility === 'TEAM' && ! $m->teamId), array_merge($current, $patch)), (int) $m->version);
+                $saved = $this->matters->update($m->id, MattersUtil::zb(MatterSchemas::matter($current['parties'], $m->visibility === 'TEAM' && ! $m->teamId), array_merge($current, $patch)), (int) $m->version);
+                if (! $saved['canView']) {
+                    $link = ['aviso' => 'Você não tem mais acesso a este processo.'];
+                }
             } catch (Throwable $e) {
                 if ($status === null) {
                     throw $e;
@@ -935,7 +939,7 @@ class OfficeWrites
         }
         $this->wrote("matter:$m->id", $seen, $before, (int) Matter::query()->where('id', $m->id)->value('version'), $fields);
 
-        return ['ok' => $notice === null ? 'Alteração gravada.' : 'Situação gravada.', 'id' => $m->id, 'titulo' => $this->matterTitle($m->id) ?? $m->title, 'link' => '/app/matters/'.$m->id, ...($notice !== null ? ['aviso' => $notice] : [])];
+        return ['ok' => $notice === null ? 'Alteração gravada.' : 'Situação gravada.', 'id' => $m->id, 'titulo' => $this->matterTitle($m->id) ?? $m->title, ...$link, ...($notice !== null ? ['aviso' => $notice] : [])];
     }
 
     /**
