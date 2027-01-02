@@ -103,6 +103,18 @@ class PortalTest extends TestCase
         $this->assertIsArray($portal->get('/portal/news')->json());
     }
 
+    public function test_fatura_que_vence_hoje_so_fica_vencida_no_dia_seguinte_de_brasilia(): void
+    {
+        $today = Carbon::now('America/Sao_Paulo')->format('Y-m-d');
+        $night = Carbon::parse("{$today}T21:30:00-03:00");
+        Carbon::setTestNow($night);
+        ['portal' => $portal, 'clientA' => $a] = $this->setUpPortal();
+        Bill::admin()->where('clientId', $a->id)->update(['dueDate' => Carbon::parse($today, 'UTC')]);
+        $this->assertFalse($portal->get('/portal/invoices')->assertOk()->json('0.overdue'));
+        Carbon::setTestNow($night->copy()->addHours(3));
+        $this->assertTrue($portal->get('/portal/invoices')->assertOk()->json('0.overdue'));
+    }
+
     public function test_documentos_fora_dos_processos_do_cliente_aparecem_na_lista_do_portal(): void
     {
         ['portal' => $portal, 'owner' => $owner, 'm1' => $m1, 'm2' => $m2, 'clientA' => $a] = $this->setUpPortal();

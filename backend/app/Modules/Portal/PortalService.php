@@ -158,7 +158,7 @@ class PortalService
         // Fatura paga ou cobrança cancelada: sem boleto, link nem Pix, para o cliente não pagar o que não vale mais.
         $rows->reject(static fn (Bill $b) => $b->status !== 'PAID' && BillsService::chargeAwaitsPayment($b->chargeStatus))
             ->each(static fn (Bill $b) => $b->forceFill(['boletoUrl' => null, 'chargeUrl' => null, 'pixPayload' => null, 'identificationField' => null]));
-        $today = Carbon::now('UTC')->startOfDay();
+        $today = ActivityUtils::pureDate(ActivityUtils::spToday());
 
         return $rows->map(static fn (Bill $b) => [...$b->toArray(), 'overdue' => $b->status !== 'PAID' && ! $b->paidAt && $b->dueDate->lt($today)])->all();
     }
