@@ -17,6 +17,7 @@ import {
   TRANSFER,
 } from '../dados/financeiro';
 import { FinancialScreen } from '@/features/financeiro/FinancialScreen';
+import { openAppLink } from '@/lib/links';
 
 const ITEMS = [SETTLED, RENT, entry(), TRANSFER];
 
@@ -107,6 +108,27 @@ describe('lista do mês', () => {
     expect(await screen.findByText('Dezembro de 2026')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Mês anterior'));
     await waitFor(() => expect(lastQuery()).toMatchObject({ from: '2026-11-01', to: '2026-11-30' }));
+  });
+
+  test('o aviso de uma cobrança abre no mês do vencimento e na pesquisa dele, mesmo com a tela aberta', async () => {
+    await open({}, {}, '/financeiro?aba=lancamentos&mes=2027-01&q=Aluguel');
+    expect(await screen.findByText('Janeiro de 2027')).toBeTruthy();
+    expect(screen.getByLabelText('Pesquisar lançamentos').props.value).toBe('Aluguel');
+    await waitFor(() =>
+      expect(lastQuery()).toEqual({ from: '2027-01-01', to: '2027-01-31', limit: '30', q: 'Aluguel' }),
+    );
+    await act(async () => {
+      openAppLink('/app/financial/entries?month=2026-11&q=Honor%C3%A1rios%20de%20novembro');
+    });
+    expect(await screen.findByText('Novembro de 2026')).toBeTruthy();
+    await waitFor(() =>
+      expect(lastQuery()).toMatchObject({ from: '2026-11-01', q: 'Honorários de novembro' }),
+    );
+  });
+
+  test('um mês que não existe no endereço abre o atual', async () => {
+    await open({}, {}, '/financeiro?mes=2027-13');
+    expect(await screen.findByText('Dezembro de 2026')).toBeTruthy();
   });
 
   test('pesquisa e filtra no servidor, e cada filtro sai pela etiqueta', async () => {

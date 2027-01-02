@@ -111,11 +111,13 @@ function financialHref([, page, section]: string[], query: URLSearchParams): Hre
   // O servidor escreve a fatura das duas formas: `/bills/<id>` e `/bills?bill=<id>`.
   const bill = page === 'bills' ? (section ?? query.get('bill')) : null;
   if (isId(bill)) return `/financeiro/faturas/${bill}`;
-  if (page === 'charges') return '/cobrancas';
+  // O aviso de uma cobrança traz a pesquisa por ela e, no lançamento, o mês do vencimento.
+  if (page === 'charges') return withParams('/cobrancas', { q: query.get('q') });
   // Contas de cobrança e configurações do financeiro ficam só no computador.
   if (page === 'accounts' || page === 'settings') return null;
   return withParams('/financeiro', {
     aba: FINANCIAL_TABS[page === 'honoraries' && section === 'expenses' ? section : (page ?? '')],
+    ...(page === 'entries' && { mes: query.get('month'), q: query.get('q') }),
   });
 }
 
@@ -168,7 +170,7 @@ export function hrefFor(link: string | null | undefined): Href | null {
     case 'billing':
       return financialHref(['financial', 'honoraries', id], query);
     case 'charges':
-      return '/cobrancas';
+      return financialHref(['financial', 'charges'], query);
     case 'documents':
       return isId(id) && section === 'edit' ? `/documentos/${id}/editar` : '/documentos';
     case 'odsign':

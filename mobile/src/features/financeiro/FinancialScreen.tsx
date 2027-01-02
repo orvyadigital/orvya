@@ -16,14 +16,22 @@ import { NO_FILTERS } from './filters';
 
 type Tab = 'lancamentos' | 'faturas' | 'honorarios' | 'despesas' | 'contas';
 
+const MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/;
+
 /** Financeiro: lançamentos, faturas, honorários, despesas e contas, conforme o acesso da pessoa e os recursos do escritório. */
 export function FinancialScreen() {
+  const { mes, q } = useLocalSearchParams<{ mes?: string; q?: string }>();
+  // O aviso de uma cobrança abre os lançamentos no mês e na pesquisa dele, mesmo com esta tela já aberta.
+  return <Financial key={`${mes} ${q}`} month={mes} term={q} />;
+}
+
+function Financial({ month = '', term = '' }: { month?: string; term?: string }) {
   const perms = usePerms();
   const { aba } = useLocalSearchParams<{ aba?: string }>();
   const currentMonth = monthOf(useToday());
   // Mês e filtros ficam aqui para continuarem como estavam na volta de outra aba.
-  const [entriesMonth, setEntriesMonth] = useState(currentMonth);
-  const [entryFilters, setEntryFilters] = useState(NO_FILTERS);
+  const [entriesMonth, setEntriesMonth] = useState(MONTH.test(month) ? month : currentMonth);
+  const [entryFilters, setEntryFilters] = useState({ ...NO_FILTERS, q: term });
   const [billsMonth, setBillsMonth] = useState(currentMonth);
   const [billFilters, setBillFilters] = useState(NO_BILL_FILTERS);
 

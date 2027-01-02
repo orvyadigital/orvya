@@ -55,6 +55,10 @@ test.each([
   // Financeiro e cobranças.
   ['/app/financial', '/financeiro'],
   ['/app/financial/entries', '/financeiro?aba=lancamentos'],
+  [
+    '/app/financial/entries?month=2027-01&q=Honor%C3%A1rios%20de%20janeiro',
+    '/financeiro?aba=lancamentos&mes=2027-01&q=Honor%C3%A1rios+de+janeiro',
+  ],
   ['/app/financial/cash-flow', '/financeiro'],
   ['/app/financial/honoraries', '/financeiro?aba=honorarios'],
   ['/app/financial/honoraries/expenses', '/financeiro?aba=despesas'],
@@ -64,6 +68,8 @@ test.each([
   ['/app/financial/bills?bill=f1', '/financeiro/faturas/f1'],
   ['/app/financial?entry=l1', '/financeiro/lancamentos/l1'],
   ['/app/charges', '/cobrancas'],
+  ['/app/charges?q=Marina%20Duarte', '/cobrancas?q=Marina+Duarte'],
+  ['/app/charges?q=', '/cobrancas'],
   ['/app/financial/charges', '/cobrancas'],
   // Documentos, assinaturas e o resto do menu.
   ['/app/documents', '/documentos'],

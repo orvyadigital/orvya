@@ -23,9 +23,9 @@ const LISTS = {
   'GET /financial/charges/summary': {},
 };
 const others = ['cobrancas/nova', 'cobrancas/[id]', 'agenda'];
-const open = (answers: Record<string, unknown> = ONE_ACCOUNT, options = {}) =>
+const open = (answers: Record<string, unknown> = ONE_ACCOUNT, options = {}, url = '/cobrancas') =>
   openScreen(
-    '/cobrancas',
+    url,
     // "Adicionar cobrança" fica na barra de navegação da pilha.
     { _layout: Stack, 'cobrancas/index': ChargesScreen },
     { ...LISTS, ...answers },
@@ -126,6 +126,15 @@ describe('lista', () => {
     await waitFor(() => expect(queries().at(-1)).toEqual({ ...ALL, accountId: 'a-2' }));
     await fireEvent.press(screen.getByLabelText('Filtrar'));
     expect(await screen.findByLabelText('Origem')).toBeTruthy();
+  });
+
+  test('o aviso de uma cobrança abre na pesquisa pelo cliente, que vale também na outra conta', async () => {
+    await open(CHARGE_ACCOUNTS, {}, '/cobrancas?q=Marina%20Duarte');
+    expect((await screen.findByLabelText('Pesquisar cobranças')).props.value).toBe('Marina Duarte');
+    await waitFor(() => expect(queries()).toEqual([{ ...ALL, q: 'Marina Duarte' }]));
+    chooseFromMenus('Conta de carnês');
+    await fireEvent.press(screen.getByLabelText('Conta: Conta principal'));
+    await waitFor(() => expect(queries().at(-1)).toEqual({ ...ALL, accountId: 'a-2', q: 'Marina Duarte' }));
   });
 
   test('filtra pela situação e pelo mês do vencimento, e puxar renova a leitura desse período', async () => {

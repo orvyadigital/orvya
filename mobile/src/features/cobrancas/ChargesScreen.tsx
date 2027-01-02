@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { CHARGE_GROUP_LABEL, CHARGE_GROUPS, CHARGE_SOURCE_LABEL, CHARGE_SOURCES } from '@orvya/shared';
@@ -38,9 +38,10 @@ import {
 } from './rules';
 import { useChargeActions } from './useChargeActions';
 
-/** `/cobrancas`: as cobranças da conta, com pesquisa e filtros. */
+/** `/cobrancas`: as cobranças da conta, com pesquisa e filtros. O aviso de uma cobrança já traz a pesquisa. */
 export function ChargesScreen() {
   const perms = usePerms();
+  const { q = '' } = useLocalSearchParams<{ q?: string }>();
   const { query, accounts, main } = useChargeAccounts();
   const [chosen, setChosen] = useState<string | null>(null);
   const account = accounts.find((item) => item.id === chosen) ?? main;
@@ -64,7 +65,13 @@ export function ChargesScreen() {
       {!perms.can('financial.access') ? (
         <RestrictedCharges />
       ) : account ? (
-        <AccountCharges key={account.id} account={account} accounts={accounts} onAccount={setChosen} />
+        <AccountCharges
+          key={`${account.id} ${q}`}
+          account={account}
+          accounts={accounts}
+          onAccount={setChosen}
+          term={q}
+        />
       ) : query.isPending ? (
         <Waiting />
       ) : query.error ? (
@@ -101,15 +108,18 @@ function AccountCharges({
   account,
   accounts,
   onAccount,
+  term,
 }: {
   account: Account;
   accounts: Account[];
   onAccount: (id: string | null) => void;
+  /** Pesquisa com que a lista abre. */
+  term: string;
 }) {
   const client = useQueryClient();
   const perms = usePerms();
   const today = useToday();
-  const [filters, setFilters] = useState(CLEARED);
+  const [filters, setFilters] = useState({ ...CLEARED, q: term });
   const [filtering, setFiltering] = useState(false);
   const info = useChargeAccountInfo(account.id).data;
   const panel = !!info && hasPanel(info);
