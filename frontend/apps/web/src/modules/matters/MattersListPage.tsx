@@ -975,13 +975,18 @@ export default function MattersListPage() {
       >
         <p className="muted">{plural(bulkIds.length, 'processo selecionado', 'processos selecionados')}.</p>
         {bulkModal === 'CHANGE_CLIENT' && (
-          <Autocomplete
-            aria-label="Novo cliente"
-            placeholder="Digite o nome do cliente"
-            value={bulkClient}
-            onChange={setBulkClient}
-            load={suggest('contact')}
-          />
+          <>
+            <Autocomplete
+              aria-label="Novo cliente principal"
+              placeholder="Digite o nome do cliente"
+              value={bulkClient}
+              onChange={setBulkClient}
+              load={suggest('contact')}
+            />
+            <p className="muted">
+              Ele entra no lugar do cliente principal. Os outros clientes do processo não mudam.
+            </p>
+          </>
         )}
         {bulkModal === 'CHANGE_RESPONSIBLE' && (
           <Select

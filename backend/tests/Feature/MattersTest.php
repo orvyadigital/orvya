@@ -515,6 +515,16 @@ class MattersTest extends TestCase
         $this->assertTrue($client['isMainClient']);
         $this->assertSame('Autor', $client['roleName']);
         $this->assertTrue(Contact::admin()->find($novo->id)->isClient);
+        // Com mais de um cliente, só o principal é trocado; os demais continuam clientes do processo.
+        $socio = $this->contact($t, null, false);
+        $c->post("/matters/$id/parties", ['contactId' => $socio->id, 'roleName' => 'Autor', 'isClient' => true])->assertSuccessful();
+        $outro = $this->contact($t, null, false);
+        $clientes = static fn () => collect($c->get("/matters/$id")->json('parties'))->where('isClient', true)->pluck('isMainClient', 'contactId')->all();
+        $this->assertSame(1, $run(['action' => 'CHANGE_CLIENT', 'ids' => [$id], 'params' => ['clientId' => $outro->id]])['done']);
+        $this->assertEquals([$outro->id => true, $socio->id => false], $clientes());
+        // Escolher quem já é cliente só o torna principal, no lugar do anterior.
+        $this->assertSame(1, $run(['action' => 'CHANGE_CLIENT', 'ids' => [$id], 'params' => ['clientId' => $socio->id]])['done']);
+        $this->assertEquals([$socio->id => true], $clientes());
         // Quem não pode editar falha item a item, sem derrubar o lote.
         $col = $this->addMember($t['tenant']->id, 'COLLABORATOR');
         $res = $col['client']->post('/matters/bulk', ['action' => 'CLOSE', 'ids' => [$id]]);

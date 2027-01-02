@@ -203,8 +203,12 @@ class MatterBulk
                     if (! $pole && $roleId) {
                         $pole = Matters::matterPartyPole(StakeholderRole::query()->where('id', $roleId)->value('name'));
                     }
-                    MatterParty::query()->where('matterId', $id)->where('isClient', true)->when($own, static fn ($q) => $q->where('id', '!=', $own->id))->delete();
+                    // Só o cliente principal dá lugar ao novo: os demais continuam clientes, com o portal e os avisos deles.
+                    if ($main && $main->id !== $own?->id) {
+                        MatterParty::query()->where('id', $main->id)->delete();
+                    }
                     MatterParty::query()->where('matterId', $id)->where('contactId', $p['clientId'])->when($own, static fn ($q) => $q->where('id', '!=', $own->id))->delete();
+                    MatterParty::query()->where('matterId', $id)->where('isMainClient', true)->update(['isMainClient' => false]);
                     $fields = ['roleId' => $roleId, 'pole' => $pole, 'isClient' => true, 'isMainClient' => true];
                     if ($own) {
                         MatterParty::query()->where('id', $own->id)->update($fields);
