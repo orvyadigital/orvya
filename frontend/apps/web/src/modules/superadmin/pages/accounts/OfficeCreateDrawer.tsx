@@ -105,9 +105,11 @@ export function OfficeCreateDrawer({ open, onClose }: { open: boolean; onClose: 
     }, 400);
     return () => clearTimeout(timer);
   }, [ownerEmail, setValue, toast]);
+  // A cada abertura, depois do `reset` acima, e só com a lista de planos pronta: antes dela, o campo não mostraria o plano.
   useEffect(() => {
-    if (policy.data && !watch('planCode')) setValue('planCode', policy.data.trialPlanCode);
-  }, [policy.data, setValue, watch]);
+    if (open && plans.data && policy.data && !watch('planCode'))
+      setValue('planCode', policy.data.trialPlanCode);
+  }, [open, plans.data, policy.data, setValue, watch]);
   useEffect(() => {
     if (plan && !plan.prices.some((p) => p.cycle === watch('cycle')))
       setValue('cycle', plan.prices[0]?.cycle ?? 'MONTHLY');
