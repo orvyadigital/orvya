@@ -243,6 +243,23 @@ describe('dados do escritório', () => {
     expect(server.missing).toEqual([]);
   });
 
+  test('salvar mantém o que outro administrador mudou com o formulário aberto', async () => {
+    await open('/configuracoes/escritorio/editar', { 'PUT /office': OFFICE });
+    await screen.findByLabelText('CCM');
+    await type('CCM', '1.234.567-8');
+    const address = { ...OFFICE.address, number: '200' };
+    server.on({ 'GET /office': { ...OFFICE, phone: '(11) 4000-2027', practiceAreas: [], address } });
+    await press('Salvar');
+    await waitFor(() => expect(server.sent('PUT /office')).toHaveLength(1));
+    expect(server.sent('PUT /office')[0].body).toMatchObject({
+      name: OFFICE.name,
+      ccm: '1.234.567-8',
+      phone: '(11) 4000-2027',
+      practiceAreas: [],
+      address: { type: 'BUSINESS', number: '200' },
+    });
+  });
+
   test('confere os campos antes de enviar e aponta cada parte que falta no endereço', async () => {
     await open('/configuracoes/escritorio/editar', { 'GET /office': { ...OFFICE, address: null } });
     await screen.findByLabelText('Nome');

@@ -16,6 +16,7 @@ import { invalidLabels } from '../records';
 import {
   OFFICE_LABELS,
   officeQuery,
+  officeToSave,
   officeValues,
   parseOffice,
   type AddressField,
@@ -64,7 +65,9 @@ function OfficeForm({ office }: { office: Office }) {
     return form.submit(
       () => problemsOf(parsed),
       async () => {
-        client.setQueryData(officeQuery.queryKey, await api.put<Office>('/office', parsed.data));
+        const now = await api.get<Office>('/office');
+        const body = officeToSave(parsed.data, values, office, now);
+        client.setQueryData(officeQuery.queryKey, await api.put<Office>('/office', body));
         toast.success('Dados do escritório atualizados.');
         // O nome do escritório aparece fora daqui (aba Mais, troca de escritório).
         void refresh();

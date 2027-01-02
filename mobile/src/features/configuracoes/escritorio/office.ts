@@ -131,6 +131,20 @@ const schema = officeSchema.extend({
 });
 
 /**
+ * O PUT troca todos os dados: o campo que a pessoa não mudou, e outro administrador gravou com o formulário aberto, vai
+ * como está agora. Com o valor da abertura, salvar desfaria a alteração dele.
+ */
+export function officeToSave(body: object | undefined, values: OfficeValues, opened: Office, now: Office) {
+  const [before, current] = [officeValues(opened), officeValues(now)];
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const newer = (Object.keys(before) as (keyof OfficeValues)[]).filter(
+    (key) => same(values[key], before[key]) && !same(current[key], before[key]),
+  );
+  const address = now.address && { type: 'BUSINESS', country: 'Brasil', ...now.address };
+  return { ...body, ...Object.fromEntries(newer.map((key) => [key, { ...now, address }[key]])) };
+}
+
+/**
  * Confere e monta o corpo do PUT /office, que troca tudo: um campo que faltasse seria apagado. O endereço vai vazio só
  * quando nada foi preenchido além do país; do contrário, o servidor exige todas as partes, menos o complemento.
  */
