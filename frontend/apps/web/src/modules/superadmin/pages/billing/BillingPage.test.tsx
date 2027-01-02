@@ -7,12 +7,13 @@ import { api } from '@/lib/api';
 import fixtures from '@/test/fixtures/superadmin.json';
 import BillingPage, { type BillingSummary } from './BillingPage';
 
+const auth = vi.hoisted(() => ({ areas: ['BILLING'] }));
 vi.mock('@/lib/auth', () => ({
   useMe: () => ({
     user: {
       id: 'operator',
       platformRole: 'SUPER_ADMIN',
-      platformAreas: ['BILLING'],
+      platformAreas: auth.areas,
       isPrimarySuperAdmin: false,
     },
     memberships: [],
@@ -23,6 +24,7 @@ afterEach(() => {
   cleanup();
   clients.splice(0).forEach((client) => client.clear());
   vi.restoreAllMocks();
+  auth.areas = ['BILLING'];
 });
 
 const SUMMARY: BillingSummary = {
@@ -59,9 +61,9 @@ function Location() {
   );
 }
 
-function renderPage(path: string) {
+function renderPage(path: string, summary: BillingSummary = SUMMARY) {
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
-    if (url === '/superadmin/billing/summary') return SUMMARY as never;
+    if (url === '/superadmin/billing/summary') return summary as never;
     if (url === '/superadmin/dunning/policy') return POLICY as never;
     if (url === '/superadmin/settings') return fixtures.settings as never;
     return { data: [], page: 1, pageSize: 30, total: 0 } as never;
@@ -104,6 +106,19 @@ describe('cobranças da plataforma', () => {
       'Regras',
       'Resultados',
     ]);
+  });
+
+  it('sem o provedor, o atalho das integrações aparece só para quem as abre', async () => {
+    const shortcut = () => screen.queryByRole('link', { name: 'Configure o Asaas da plataforma' });
+    renderPage('/superadmin/billing', { ...SUMMARY, mode: 'DISCONNECTED' });
+    expect(await screen.findByText('Cobrança desconectada')).toBeTruthy();
+    expect(shortcut()).toBeNull();
+    cleanup();
+
+    auth.areas = ['BILLING', 'PLATFORM'];
+    renderPage('/superadmin/billing', { ...SUMMARY, mode: 'DISCONNECTED' });
+    expect(await screen.findByText('Cobrança desconectada')).toBeTruthy();
+    expect(shortcut()?.getAttribute('href')).toBe('/superadmin/integrations/asaas');
   });
 
   it('leva o endereço antigo das regras (Inadimplência › Regras de cobrança) para a aba Regras', async () => {

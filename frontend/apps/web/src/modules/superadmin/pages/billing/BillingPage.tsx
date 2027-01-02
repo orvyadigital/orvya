@@ -104,7 +104,13 @@ export default function BillingPage() {
         <div className="mb-4">
           <Banner tone="warning" title="Cobrança desconectada">
             Nenhuma nova cobrança pode ser emitida.{' '}
-            <Link to={integrationPath('asaas')}>Configure o Asaas da plataforma</Link>.
+            {perms.canOpen(integrationPath('asaas')) ? (
+              <>
+                <Link to={integrationPath('asaas')}>Configure o Asaas da plataforma</Link>.
+              </>
+            ) : (
+              'A conexão com o Asaas é feita por quem cuida das integrações da plataforma.'
+            )}
           </Banner>
         </div>
       )}
