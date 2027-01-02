@@ -63,6 +63,9 @@ final class OdsignFake
     /** Renovações aceitas (para conferir que dois pedidos ao mesmo tempo viram uma só). */
     public int $refreshes = 0;
 
+    /** O que acontece enquanto o ODSign responde a uma renovação. */
+    public ?\Closure $duringRefresh = null;
+
     /** Fixture do `GET /account` e ajustes por cima dela. */
     public string $account = 'account-corporate';
 
@@ -183,6 +186,7 @@ final class OdsignFake
             return Http::response($this->issue($connection, $code['scope']), 200, ['Cache-Control' => 'no-store', 'Pragma' => 'no-cache']);
         }
         if (($d['grant_type'] ?? null) === 'refresh_token') {
+            $this->duringRefresh?->__invoke();
             $token = $this->refreshTokens[(string) ($d['refresh_token'] ?? '')] ?? null;
             if (! $token || $token['used'] || ($this->connections[$token['connection']]['revoked'] ?? true)) {
                 return $invalid('token-error-refresh-reused');

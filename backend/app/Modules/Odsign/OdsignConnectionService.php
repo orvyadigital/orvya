@@ -145,14 +145,21 @@ class OdsignConnectionService
         }
 
         try {
-            return $this->refreshLocked($connection, $failed, $fresh);
+            // Null: conectada de novo enquanto o ODSign respondia. A segunda leitura encontra a conexão nova, e é ela que vale.
+            return $this->refreshLocked($connection, $failed, $fresh) ?? $this->refreshLocked($connection, $failed, $fresh) ?? throw OdsignClient::unavailable();
         } catch (LockTimeoutException) {
             throw OdsignClient::unavailable();
         }
     }
 
-    /** @param \Closure(OdsignConnection): bool $fresh */
-    private function refreshLocked(OdsignConnection $connection, ?string $failed, \Closure $fresh): string
+    /**
+     * O que o ODSign responde só é gravado se a linha ainda tem o refresh token que foi enviado: conectar de novo não
+     * espera a trava.
+     *
+     * @param  \Closure(OdsignConnection): bool  $fresh
+     * @return ?string null quando a conexão mudou enquanto o ODSign respondia
+     */
+    private function refreshLocked(OdsignConnection $connection, ?string $failed, \Closure $fresh): ?string
     {
         return Cache::lock('odsign:refresh:'.$connection->id, 30)->block(20, function () use ($connection, $failed, $fresh) {
             // Relê depois da trava: outro processo pode ter renovado (e gastado o refresh token antigo).
@@ -171,21 +178,26 @@ class OdsignConnectionService
                 $tokens = (new OdsignOAuthClient($credentials))->refresh(Crypto::decrypt($row->refreshTokenEnc));
             } catch (AppError $e) {
                 if ($e->errorCode === 'ODSIGN_INVALID_GRANT') {
-                    $this->markReconnect($row, $e->getMessage());
+                    if (! $this->markReconnect($row, $e->getMessage())) {
+                        return null;
+                    }
                     $this->copy($row, $connection);
                     throw self::reconnectError($row);
                 }
                 throw $e;
             }
             $now = Carbon::now();
-            $row->update([
+            $saved = OdsignConnection::query()->where('id', $row->id)->where('refreshTokenEnc', $row->refreshTokenEnc)->update([
                 'accessTokenEnc' => Crypto::encrypt($tokens['access_token']),
                 'accessTokenExpiresAt' => $now->copy()->addSeconds(max(60, (int) ($tokens['expires_in'] ?? 3600))),
                 'refreshTokenEnc' => Crypto::encrypt($tokens['refresh_token']),
                 'scopes' => self::scopes($tokens['scope'] ?? null),
                 'lastRefreshAt' => $now,
             ]);
-            $this->copy($row, $connection);
+            if ($saved === 0) {
+                return null;
+            }
+            $this->copy($row->refresh(), $connection);
 
             return $tokens['access_token'];
         });
@@ -218,21 +230,27 @@ class OdsignConnectionService
 
     /**
      * Renovação recusada (refresh token revogado, vencido ou repetido): a conexão pede reconexão, os tokens saem e os
-     * administradores do escritório são avisados no sino (uma vez por situação).
+     * administradores do escritório são avisados no sino (uma vez por situação). False: a recusa é de tokens que já
+     * foram trocados, e a conexão fica como está.
      */
-    public function markReconnect(OdsignConnection $connection, string $reason, string $status = 'RECONNECT_REQUIRED'): void
+    public function markReconnect(OdsignConnection $connection, string $reason, string $status = 'RECONNECT_REQUIRED'): bool
     {
         $was = $connection->status;
         try {
-            OdsignConnection::query()->where('id', $connection->id)->update([
-                'status' => $status, 'lastError' => mb_substr($reason, 0, 500), 'lastCheckedAt' => Carbon::now(),
-                'accessTokenEnc' => null, 'accessTokenExpiresAt' => null, 'refreshTokenEnc' => null,
-            ]);
+            $saved = OdsignConnection::query()->where('id', $connection->id)
+                ->when($status === 'RECONNECT_REQUIRED', static fn ($q) => $q->where('refreshTokenEnc', $connection->refreshTokenEnc))
+                ->update([
+                    'status' => $status, 'lastError' => mb_substr($reason, 0, 500), 'lastCheckedAt' => Carbon::now(),
+                    'accessTokenEnc' => null, 'accessTokenExpiresAt' => null, 'refreshTokenEnc' => null,
+                ]);
+            if ($saved === 0) {
+                return false;
+            }
             $connection->forceFill(['status' => $status, 'lastError' => $reason, 'accessTokenEnc' => null, 'accessTokenExpiresAt' => null, 'refreshTokenEnc' => null]);
         } catch (Throwable $e) {
             Log::warning('[ODSign] Reconexão necessária não gravada: '.$e->getMessage());
 
-            return;
+            return true;
         }
         $this->audit->log(['action' => $status === 'REVOKED' ? 'odsign.connection.revoked' : 'odsign.connection.reconnect', 'entity' => 'OdsignConnection', 'entityId' => $connection->id, 'tenantId' => $connection->tenantId, 'after' => ['status' => $status]]);
         if ($was !== $status) {
@@ -241,6 +259,8 @@ class OdsignConnectionService
                     ? 'A conta ODSign desconectou o Orvya. Para voltar a enviar e acompanhar envelopes, conecte de novo com o botão Conectar com ODSign.'
                     : 'O ODSign não aceitou mais a autorização do escritório. Conecte de novo com o botão Conectar com ODSign; os envelopes e vínculos continuam no Orvya.');
         }
+
+        return true;
     }
 
     /** Aviso no sino aos administradores do escritório (categoria Documentos, preferência `odsign`). */

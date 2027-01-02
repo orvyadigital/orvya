@@ -298,6 +298,29 @@ class OdsignTest extends TestCase
         $this->assertSame('ACTIVE', $this->row($o['tenant'])->status);
     }
 
+    public function test_conectar_de_novo_durante_uma_renovacao_mantem_a_conexao_nova(): void
+    {
+        $o = $this->connected();
+        $connection = OdsignConnection::admin()->where('tenantId', $o['tenant']->id);
+        foreach (['odat_troca_'.self::uid() => 'aceita', 'odat_outra_'.self::uid() => 'recusada'] as $token => $answer) {
+            (clone $connection)->update(['accessTokenExpiresAt' => Carbon::now()->subMinute()]);
+            if ($answer === 'recusada') {
+                $this->fake->refreshTokens = [];
+            }
+            $this->fake->duringRefresh = function () use ($connection, $token): void {
+                $id = $this->fake->nextConnection++;
+                $this->fake->connections[$id] = ['revoked' => false];
+                $this->fake->accessTokens[$token] = ['connection' => $id, 'expires' => time() + 3600];
+                (clone $connection)->update(['accessTokenEnc' => Crypto::encrypt($token), 'accessTokenExpiresAt' => Carbon::now()->addHour(), 'refreshTokenEnc' => Crypto::encrypt("renova-$token")]);
+            };
+            $o['client']->post('/odsign/sync')->assertOk();
+            $row = $this->row($o['tenant']);
+            $this->assertSame(['ACTIVE', $token, "renova-$token"], [$row->status, Crypto::decrypt($row->accessTokenEnc), Crypto::decrypt($row->refreshTokenEnc)], "renovação antiga $answer");
+            $this->assertSame('Bearer '.$token, $this->fake->last('GET', '/envelopes')['auth']);
+        }
+        $this->assertFalse(Alert::admin()->where('tenantId', $o['tenant']->id)->where('title', 'Reconecte o ODSign')->exists());
+    }
+
     public function test_conta_parada_no_odsign_vira_account_inactive_e_volta_sozinha(): void
     {
         $o = $this->connected();
