@@ -193,8 +193,9 @@ function client() {
           ?.flatMap((e) => [e, ...Object.values(e.meta?.associatedErrors ?? {}).flat()])
           .map((e) => `${e.code}: ${e.detail ?? e.title}`)
           .join('; ') ?? response.statusText;
-      throw new Error(
-        `App Store Connect respondeu ${response.status} em ${new URL(url).pathname}: ${reason}`,
+      throw Object.assign(
+        new Error(`App Store Connect respondeu ${response.status} em ${new URL(url).pathname}: ${reason}`),
+        { status: response.status },
       );
     }
     return response.status === 204 ? null : response.json();
@@ -315,20 +316,35 @@ async function proxima(wanted) {
   output({ version: next.version, build: next.build });
 }
 
+/** Falha que passa sozinha: a rede (o `fetch` diz a causa), o limite de consultas ou um erro do lado da Apple. */
+const passing = ({ status, cause }) => (status ? status === 429 || status >= 500 : cause !== undefined);
+
 /** Espera o App Store Connect terminar de processar o build; falha se ele for recusado ou se passar do prazo. */
-async function aguardar(version, build, { minutes = 45, interval = 30_000 } = {}) {
+export async function aguardar(version, build, { minutes = 45, interval = 30_000 } = {}) {
   const api = client();
-  const app = await loadApp(api);
   const deadline = Date.now() + minutes * 60_000;
+  // O app já está com a Apple: uma consulta que falha não derruba o envio, tenta de novo até o prazo.
+  const ask = async (question) => {
+    for (;;)
+      try {
+        return await question();
+      } catch (error) {
+        if (!passing(error) || Date.now() >= deadline) throw error;
+        console.log(`${new Date().toISOString()} · Consulta sem resposta, nova tentativa: ${error.message}`);
+        await sleep(interval);
+      }
+  };
+  const app = await ask(() => loadApp(api));
   let last = '';
   while (Date.now() < deadline) {
-    const found = (await loadBuilds(api, app.id)).find((b) => b.version === version && b.build === build);
+    const builds = await ask(() => loadBuilds(api, app.id));
+    const found = builds.find((b) => b.version === version && b.build === build);
     const state = found?.state ?? 'AGUARDANDO';
     if (state !== last) console.log(`${new Date().toISOString()} · ${version} (${build}): ${state}`);
     last = state;
     if (state === 'VALID') {
       output({ processed: 'true' });
-      const internal = (await loadGroups(api, app.id)).filter((group) => group.isInternalGroup);
+      const internal = (await ask(() => loadGroups(api, app.id))).filter((group) => group.isInternalGroup);
       const automatic = internal.filter((group) => group.hasAccessToAllBuilds).map((group) => group.name);
       if (automatic.length) console.log(`Disponível para o teste interno: ${automatic.join(', ')}.`);
       else

@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  aguardar,
+  BUNDLE_ID,
   compareVersions,
   createToken,
   currentProfile,
@@ -92,6 +94,54 @@ test('com a chave recusada, diz o que conferir sem mostrar os valores', () => {
   const swapped = describeCredentials({ keyId: issuerId, issuerId: 'ABC123DEFG' });
   assert.match(swapped, /36 letras, formato estranho.*10 letras, formato estranho/);
   assert.ok(![right, swapped].some((text) => text.includes(issuerId) || text.includes('ABC123')));
+});
+
+test('a espera pelo processamento passa pelas falhas do momento, e para na recusa', async (t) => {
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const given = {
+    ASC_KEY_ID: 'ABC123DEFG',
+    ASC_ISSUER_ID: '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0',
+    ASC_KEY_P8_BASE64: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+  };
+  const before = { ...process.env };
+  Object.assign(process.env, given);
+  t.after(() => {
+    for (const name of Object.keys(given))
+      if (name in before) process.env[name] = before[name];
+      else delete process.env[name];
+  });
+  const offline = new TypeError('fetch failed', { cause: new Error('ECONNRESET') });
+  const answers = {
+    '/v1/apps': [503, { data: [{ id: 'app', attributes: { bundleId: BUNDLE_ID } }] }],
+    '/v1/builds': [
+      offline,
+      429,
+      {
+        data: [
+          {
+            id: 'b',
+            attributes: { version: '42', processingState: 'VALID' },
+            relationships: { preReleaseVersion: { data: { id: 'v' } } },
+          },
+        ],
+        included: [{ id: 'v', attributes: { version: '2.0.16', platform: 'IOS' } }],
+      },
+    ],
+    '/v1/betaGroups': [
+      500,
+      { data: [{ attributes: { name: 'Equipe', isInternalGroup: true, hasAccessToAllBuilds: true } }] },
+    ],
+  };
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const next = answers[new URL(url).pathname].shift();
+    if (next instanceof Error) throw next;
+    return typeof next === 'number' ? new Response('{}', { status: next }) : Response.json(next);
+  });
+  await aguardar('2.0.16', '42', { interval: 0 });
+  assert.deepEqual(Object.values(answers).flat(), []);
+
+  answers['/v1/apps'] = [403];
+  await assert.rejects(aguardar('2.0.16', '42', { interval: 0 }), /respondeu 403/);
 });
 
 test('lê a chave em qualquer formato em que ela costuma chegar, e nunca a mostra', () => {
