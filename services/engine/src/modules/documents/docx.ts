@@ -417,6 +417,16 @@ function insertLogo(zip: PizZip, image: DocxImage): void {
 }
 
 /**
+ * O texto do cadastro como o XML do Word aceita: a quebra manual colada de outro programa (0x0B) vira quebra de linha, e
+ * os demais caracteres de controle saem (o mesmo filtro das planilhas, no `XlsxStream` do PHP).
+ */
+export function xmlText(value: string): string {
+  return value
+    .replace(/\v/g, "\n")
+    .replace(/[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu, "");
+}
+
+/**
  * Preenche o modelo com os valores (texto; quebras de linha viram quebras no Word) e o
  * logotipo, lido por `loadLogo` só quando o modelo usa `${Logo_escritório}`. Lança
  * `DocxReadError` ou `DocxVariablesError` se o arquivo não for um modelo válido.
@@ -428,7 +438,9 @@ export async function fillDocx(
 ): Promise<Buffer> {
   const { doc, variables } = compileTemplate(template);
   const logo = variables.includes(LOGO_VARIABLE) ? await loadLogo() : null;
-  const data: Record<string, string> = Object.fromEntries(values);
+  const data: Record<string, string> = Object.fromEntries(
+    [...values].map(([name, value]) => [name, xmlText(value)]),
+  );
   data[LOGO_VARIABLE] = logo ? LOGO_MARKER : "";
   try {
     doc.render(data);

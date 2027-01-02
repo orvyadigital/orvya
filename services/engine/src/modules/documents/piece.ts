@@ -1,6 +1,6 @@
 import { AlignmentType, Document as DocxDocument, Footer, Header, ImageRun, Packer, Paragraph, TextRun } from 'docx';
 import PizZip from 'pizzip';
-import { DocxReadError, fillDocx, imageSize, type DocxImage } from './docx';
+import { DocxReadError, fillDocx, imageSize, xmlText, type DocxImage } from './docx';
 
 /**
  * Peça do Assistente no padrão da base jurídica (Parte 11): a marcação da 11.3 vira o corpo de um .docx escrito dentro do
@@ -59,7 +59,7 @@ const LINE = 312;
 
 // ---------- XML ----------
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const esc = (s: string) => xmlText(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 interface RunStyle {
   b?: boolean;

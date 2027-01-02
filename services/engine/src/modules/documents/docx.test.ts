@@ -34,6 +34,13 @@ describe('gerador DOCX importado da origem', () => {
     expect(result).not.toContain('undefined');
     expect(result).not.toContain('${');
   });
+  it('caractere de controle no cadastro não impede o documento, e a quebra colada vira quebra de linha', async () => {
+    const filled = await fillDocx(await template(), new Map([['Nome_pessoa', 'Linha 1\vLinha\u0002 2 😀\uFFFF']]), async () => null);
+    const body = new PizZip(filled).file('word/document.xml')!.asText();
+    expect(body).toMatch(/Linha 1<.*<w:br\/>.*Linha 2 😀/s);
+    expect(body).not.toMatch(/[\v\u0002\uFFFF]/);
+    expect(() => passiveDocx(filled)).not.toThrow();
+  });
   describe('só pacote Word passivo chega ao conversor', () => {
     const blank = () => Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Contrato')] }] }));
     const edit = async (change: (zip: PizZip) => void) => {
