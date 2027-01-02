@@ -1,10 +1,11 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, COLUMN_WIDTH, EmptyState, Icon, RowMenu, Sub } from '@orvya/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { Banner, Button, COLUMN_WIDTH, EmptyState, Icon, Pagination, RowMenu, Sub } from '@orvya/ui';
 import { BulkTable } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
+import { usePagedQuery } from '@/lib/usePagedQuery';
 import { envelopePath, ODSIGN_KEY, useOdsignConnection, type EnvelopeItem } from './api';
 import { DateTimeCell, StatusCell } from './parts';
 import { useEnvelopeActions } from './useEnvelopeActions';
@@ -19,12 +20,17 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
   const qc = useQueryClient();
   const perms = usePerms();
   const connection = useOdsignConnection();
-  const list = useQuery({
+  const {
+    query: list,
+    rows,
+    pagination,
+  } = usePagedQuery({
     queryKey: ['odsign', 'envelopes', 'contact', contactId],
-    queryFn: ({ signal }) =>
-      api.get<{ items: EnvelopeItem[]; total: number }>(
+    paginationKey: 'signatures',
+    queryFn: (page, signal) =>
+      api.get<{ items: EnvelopeItem[]; nextCursor: string | null; total: number }>(
         '/odsign/envelopes',
-        { contactId, period: 'all', limit: 100 },
+        { contactId, period: 'all', ...page },
         { signal },
       ),
   });
@@ -58,7 +64,7 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
       )}
       <BulkTable<EnvelopeItem>
         caption="Envelopes do contato"
-        rows={list.data?.items ?? []}
+        rows={rows}
         rowKey={(e) => e.id}
         // As mesmas ações em lote da lista do ODSign.
         getRowLabel={(e) => e.subject}
@@ -112,6 +118,7 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
         ]}
         empty={<EmptyState compact illustration="documents" title="Nenhum envelope vinculado" />}
       />
+      <Pagination {...pagination} />
       {actions.dialogs}
     </div>
   );

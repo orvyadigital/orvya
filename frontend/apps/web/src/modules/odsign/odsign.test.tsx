@@ -14,6 +14,7 @@ import type {
   OdsignPlan,
   PlanUsage,
 } from './api';
+import { ContactSignaturesTab } from './ContactSignaturesTab';
 import EnvelopesPage from './EnvelopesPage';
 import EnvelopeComposePage from './EnvelopeComposePage';
 import EnvelopeDetailPage from './EnvelopeDetailPage';
@@ -428,6 +429,22 @@ describe('ODSign › Envelopes', () => {
     ).toBe(true);
     await waitFor(() => expect(listQuery(get)).toMatchObject({ folder: 'all' }));
     expect(router.state.location.search).toBe('');
+  });
+
+  it('na aba Assinaturas do contato, a paginação alcança todos os envelopes dele', async () => {
+    const get = vi.spyOn(api, 'get').mockImplementation(async (path, query) => {
+      if (path === '/odsign/connection') return connection() as never;
+      const more = (query as Record<string, unknown>).cursor;
+      const row = envelope({ id: more ? 'e2' : 'e1', subject: more ? 'Procuração antiga' : 'Contrato novo' });
+      return { items: [row], nextCursor: more ? null : '30', total: 31 } as never;
+    });
+    renderAt('/app/contacts/c1', [
+      { path: '/app/contacts/c1', element: <ContactSignaturesTab contactId="c1" /> },
+    ]);
+    expect(await screen.findByText('Contrato novo')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Próxima página' }));
+    expect(await screen.findByText('Procuração antiga')).toBeTruthy();
+    expect(listQuery(get)).toMatchObject({ contactId: 'c1', period: 'all', limit: 30 });
   });
 
   it('a prévia do envelope abre pelo botão da linha, com a situação de cada destinatário', async () => {
