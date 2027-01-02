@@ -1,10 +1,13 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
+import { slowPick } from '../arquivos';
 import { ATTENDANT, message, opened, summary, thread } from '../dados/whatsapp';
+import { chooseFromMenus } from '../menu';
 import { fireEvent, openScreen, screen, server, waitFor } from '../telas';
 import { ConversationScreen } from '@/features/whatsapp/ConversationScreen';
 import { QuickRepliesScreen } from '@/features/whatsapp/QuickReplies';
 import type { QuickReply } from '@/features/whatsapp/types';
+import * as files from '@/lib/files';
 
 const reply = (changes: Partial<QuickReply> = {}): QuickReply => ({
   id: 'r1',
@@ -35,6 +38,8 @@ const open = (path: string, items: QuickReply[], answers: Record<string, unknown
   );
 const press = async (name: string | RegExp) => fireEvent.press(await screen.findByRole('button', { name }));
 
+afterEach(() => jest.restoreAllMocks());
+
 test('a barra abre a lista em cima da caixa, e a escolhida entra no texto', async () => {
   await open('/conversas/w1', [
     reply(),
@@ -63,4 +68,25 @@ test('o confirmar espera o atalho e a mensagem, e a nova resposta é enviada', a
   await fireEvent.changeText(screen.getByLabelText('Mensagem'), 'O prazo termina amanhã.');
   await press('Salvar');
   await waitFor(() => expect(server.sent('POST /quick-replies')).toHaveLength(1));
+});
+
+test('o confirmar espera também a mídia que ainda está chegando', async () => {
+  const slow = slowPick();
+  jest.spyOn(files, 'pickDocuments').mockReturnValue(slow.files);
+  await open('/conversas/respostas', []);
+  await press('Nova resposta rápida');
+  await fireEvent.changeText(await screen.findByLabelText('Atalho'), 'tabela');
+  await fireEvent.changeText(screen.getByLabelText('Mensagem'), 'Segue a tabela.');
+  chooseFromMenus('Arquivo');
+  await press('Anexar mídia');
+  expect(await screen.findByRole('button', { name: 'Salvar' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Anexar mídia' })).toBeBusy();
+  await slow.arrive({
+    uri: 'file:///tabela.pdf',
+    name: 'tabela.pdf',
+    mime: 'application/pdf',
+    size: 1000,
+  });
+  expect(await screen.findByText('tabela.pdf')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled();
 });

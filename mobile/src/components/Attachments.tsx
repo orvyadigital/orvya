@@ -189,6 +189,8 @@ export interface AddFileButtonProps extends Omit<FileLimits, 'current'> {
   variant?: 'box' | 'small';
   loading?: boolean;
   disabled?: boolean;
+  /** O escolhido ainda está chegando: uma foto da nuvem leva alguns segundos, e quem salva antes a deixaria para trás. */
+  onBusyChange?: (busy: boolean) => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -205,6 +207,7 @@ export function AddFileButton({
   variant = 'box',
   loading,
   disabled,
+  onBusyChange,
   style,
 }: AddFileButtonProps) {
   const [picking, setPicking] = useState(false);
@@ -213,8 +216,10 @@ export function AddFileButton({
 
   const pick = async (source: Source) => {
     setPicking(true);
+    onBusyChange?.(true);
     const { files, failure } = await pickFrom(source, multiple, accept);
     setPicking(false);
+    onBusyChange?.(false);
     if (!files.length && !failure) return;
     const result = validateFiles(files, {
       accept,

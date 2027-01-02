@@ -41,6 +41,7 @@ export function UploadForm({
   const form = useForm({ files: chosen, description: suggestedDescription(chosen), ...defaults });
   const { values, errors, submitting } = form;
   const [messages, setMessages] = useState(refused);
+  const [attaching, setAttaching] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const upload = useRef<AbortController>(null);
   const scroll: FormScrollRef = useRef(null);
@@ -113,6 +114,7 @@ export function UploadForm({
       onSubmit={() => form.submit(validate, send)}
       submitting={submitting}
       dirty={form.dirty || values.files.length > 0}
+      disabled={attaching}
       invalid={invalidLabels(errors)}
       scrollRef={scroll}
     >
@@ -160,6 +162,7 @@ export function UploadForm({
             {...DOCUMENT_LIMITS}
             current={values.files}
             disabled={submitting}
+            onBusyChange={setAttaching}
             onPick={add}
           />
         )}

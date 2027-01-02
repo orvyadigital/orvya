@@ -1,9 +1,11 @@
 import { Alert } from 'react-native';
+import { slowPick } from '../arquivos';
 import { activity, detail, event, freezeToday, LOOKUPS, MATTER, page, record } from '../dados/atividades';
 import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { ActivitiesPanel } from '@/features/atividades/ActivitiesPanel';
 import type { Activity } from '@/features/atividades/types';
+import * as files from '@/lib/files';
 
 /** Linha da atividade e lista de um processo, onde ela aparece com todas as situações. */
 const Panel = () => <ActivitiesPanel matterId="m1" />;
@@ -152,6 +154,24 @@ test('mantém o que foi escrito quando a conclusão falha', async () => {
     ),
   ).toBeTruthy();
   expect(screen.getByLabelText('Resultado').props.value).toBe('Protocolada.');
+});
+
+test('a conclusão espera o documento que ainda está chegando', async () => {
+  const slow = slowPick();
+  jest.spyOn(files, 'pickDocuments').mockReturnValue(slow.files);
+  await open([activity()]);
+  await fireEvent.press(await row('Concluir prazo'));
+  chooseFromMenus('Arquivos');
+  await fireEvent.press(await row('Adicionar arquivos'));
+  expect(await row('Concluir')).toBeDisabled();
+  await slow.arrive({
+    uri: 'file:///protocolo.pdf',
+    name: 'protocolo.pdf',
+    mime: 'application/pdf',
+    size: 1024,
+  });
+  expect(await screen.findByText('protocolo.pdf')).toBeTruthy();
+  expect(await row('Concluir')).toBeEnabled();
 });
 
 test('se outra pessoa concluiu antes, o resultado escrito não some em silêncio', async () => {

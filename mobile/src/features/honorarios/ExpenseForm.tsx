@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { AddFileButton, PickedFiles } from '@/components/Attachments';
 import { Button } from '@/components/Button';
 import { useToday } from '@/components/Calendar';
@@ -51,16 +52,22 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
   const advance = values.kind === 'ADVANCE';
   const single = values.items.length === 1;
   const files = values.items.flatMap((line) => line.files);
+  /** O comprovante que ainda está chegando, um de cada vez. Até ele entrar, "Salvar" espera. */
+  const [attaching, setAttaching] = useState<'photo' | 'file' | null>(null);
+  const busy = form.submitting || !!attaching;
 
   const attach = (index: number, picked: PickedFile[]) =>
     setLine(index, { files: [...values.items[index].files, ...picked] });
   const photograph = async () => {
+    setAttaching('photo');
     try {
       const { accepted, messages } = validateFiles(await takePhoto(), { current: files });
       if (messages.length) toast.error(messages.join(' '));
       if (accepted.length) attach(values.items.length - 1, accepted);
     } catch {
       toast.error('Não foi possível usar a câmera. Tente de novo.');
+    } finally {
+      setAttaching(null);
     }
   };
 
@@ -83,6 +90,7 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
       onSubmit={submit}
       submitting={form.submitting}
       dirty={form.dirty}
+      disabled={!!attaching}
       invalid={problemLabels(errors)}
     >
       {!expense && (
@@ -91,7 +99,8 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
           icon="camera"
           variant="neutral"
           size="lg"
-          disabled={form.submitting}
+          loading={attaching === 'photo'}
+          disabled={busy}
           onPress={() => void photograph()}
         />
       )}
@@ -150,7 +159,8 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
                 variant="small"
                 // Os limites valem para o envio inteiro, que leva os arquivos de todas as linhas.
                 current={files}
-                disabled={form.submitting}
+                disabled={busy}
+                onBusyChange={(arriving) => setAttaching(arriving ? 'file' : null)}
                 onPick={(picked) => attach(index, picked)}
               />
             </>

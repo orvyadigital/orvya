@@ -5,6 +5,7 @@ import { pickDocuments } from '@/lib/files';
 import { EditActivityScreen, NewActivityScreen } from '@/features/atividades/ActivityFormScreen';
 import { openActivityForm } from '@/features/atividades/openActivityForm';
 import type { ActivityDetail } from '@/features/atividades/types';
+import { slowPick } from '../arquivos';
 import { activity, detail, event, freezeToday, LOOKUPS, MATTER, page } from '../dados/atividades';
 import { chooseFromMenus } from '../menu';
 import {
@@ -410,6 +411,18 @@ describe('nova atividade', () => {
         'Prazo adicionado, mas os anexos não foram enviados: O armazenamento não respondeu.',
       ),
     ).toBeTruthy();
+  });
+
+  test.each(['TASK', 'RECORD'])('"Salvar" espera o anexo que ainda está chegando: %s', async (tipo) => {
+    const slow = slowPick();
+    jest.mocked(pickDocuments).mockReturnValue(slow.files);
+    chooseFromMenus('Arquivos');
+    await create({ tipo });
+    await press('Adicionar arquivos');
+    expect(await button('Salvar')).toBeDisabled();
+    await slow.arrive({ uri: 'file:///a.pdf', name: 'inicial.pdf', mime: 'application/pdf', size: 1024 });
+    expect(await screen.findByText('inicial.pdf')).toBeTruthy();
+    expect(await button('Salvar')).toBeEnabled();
   });
 
   test('com anexos, avisa uma vez só, depois do envio', async () => {

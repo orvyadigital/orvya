@@ -65,6 +65,7 @@ export function EntryForm({
   const showDetails = expanded || DETAILS.some((field) => errors[field]);
   const account = lists.accounts.find(({ id }) => id === values.accountId);
   const canCharge = !entry && incoming && !values.settled && !!account?.chargeEnabled;
+  const [attaching, setAttaching] = useState(false);
 
   const changeKind = (kind: string) => {
     const preset = lists.categories
@@ -148,6 +149,7 @@ export function EntryForm({
       onSubmit={() => submit(false)}
       submitting={form.submitting}
       dirty={form.dirty}
+      disabled={attaching}
       invalid={invalidLabels(labels, errors)}
       alternative={
         canCharge ? { title: 'Salvar e emitir cobrança', onSubmit: () => submit(true) } : undefined
@@ -312,6 +314,7 @@ export function EntryForm({
               label="Adicionar comprovante"
               current={values.files}
               disabled={form.submitting}
+              onBusyChange={setAttaching}
               onPick={(files) => set({ files: [...values.files, ...files] })}
             />
           </View>

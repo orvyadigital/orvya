@@ -65,6 +65,7 @@ function EditForm({ opened }: { opened: DocumentItem }) {
   const refresh = useRefreshAreas();
   const actions = useDocumentActions();
   const [removal, setRemoval] = useState<'no' | 'running' | 'done'>('no');
+  const [attaching, setAttaching] = useState(false);
   const isLink = document.kind === 'LINK';
   /** Documento padrão escrito no Orvya: o texto dele se edita no computador. */
   const isText = document.kind === 'STANDARD' && !document.fileName;
@@ -140,6 +141,7 @@ function EditForm({ opened }: { opened: DocumentItem }) {
       title={isLink ? 'Editar link' : 'Editar documento'}
       submitting={submitting || removal === 'running'}
       dirty={form.dirty && removal !== 'done'}
+      disabled={attaching}
       invalid={invalidLabels(errors)}
       onSubmit={() => form.submit(validate, save)}
     >
@@ -170,6 +172,7 @@ function EditForm({ opened }: { opened: DocumentItem }) {
                 label="Substituir arquivo"
                 multiple={false}
                 disabled={submitting}
+                onBusyChange={setAttaching}
                 onPick={(files) => {
                   const { accepted, messages } = checkFiles(files);
                   if (accepted[0]) form.set({ file: accepted[0] });

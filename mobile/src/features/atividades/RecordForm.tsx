@@ -187,6 +187,7 @@ export function RecordForm({ existing }: { existing: ActivityDetail | null }) {
           files={added.files}
           documents={added.documents}
           disabled={submitting}
+          onBusyChange={setAttaching}
           onFiles={added.setFiles}
           onDocuments={added.setDocuments}
         />

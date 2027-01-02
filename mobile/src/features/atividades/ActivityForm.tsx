@@ -386,6 +386,7 @@ export function ActivityForm({
           files={added.files}
           documents={added.documents}
           disabled={form.submitting}
+          onBusyChange={setAttaching}
           onFiles={added.setFiles}
           onDocuments={added.setDocuments}
         />

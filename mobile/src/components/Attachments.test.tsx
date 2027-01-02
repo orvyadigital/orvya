@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { pickDocuments, pickPhotos, takePhoto, type PickedFile } from '@/lib/files';
+import { slowPick } from '../../test/arquivos';
 import { chooseFromMenus, openedMenus } from '../../test/menu';
 import { AddFileButton, AttachmentRow, fileIcon, PickedFiles } from './Attachments';
 
@@ -68,6 +69,26 @@ test('falha da câmera vira mensagem e o botão volta', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Adicionar anexo' }));
   expect(await screen.findByText('Não foi possível usar a câmera. Tente de novo.')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Adicionar anexo' })).toBeEnabled();
+});
+
+test('avisa a tela enquanto o arquivo está chegando, e quando a pessoa desiste', async () => {
+  const steps: string[] = [];
+  const slow = slowPick();
+  photos.mockReturnValueOnce(slow.files).mockResolvedValueOnce([]);
+  chooseFromMenus('Fotos', 'Fotos');
+  await render(
+    <AddFileButton
+      onPick={([file]) => steps.push(file.name)}
+      onBusyChange={(busy) => steps.push(busy ? 'chegando' : 'livre')}
+    />,
+  );
+  await fireEvent.press(screen.getByRole('button'));
+  expect(steps).toEqual(['chegando']);
+  expect(screen.getByRole('button')).toBeBusy();
+  await slow.arrive(pdf('a.pdf'));
+  expect(steps).toEqual(['chegando', 'livre', 'a.pdf']);
+  await fireEvent.press(screen.getByRole('button'));
+  await waitFor(() => expect(steps).toEqual(['chegando', 'livre', 'a.pdf', 'chegando', 'livre']));
 });
 
 test('linha abre o arquivo e, carregando, trava as ações', async () => {

@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { slowPick } from '../arquivos';
 import { expense, honorary, MEMBERS, RECEIVED, SUCCESS } from '../dados/cobrancas';
 import { freezeToday, pick } from '../dados/financeiro';
 import { chooseFromMenus } from '../menu';
@@ -304,10 +305,33 @@ describe('nova despesa', () => {
     });
   });
 
+  test('"Salvar" espera a foto e o arquivo que ainda estão chegando', async () => {
+    await open('/honorarios/novo?tipo=despesa');
+    const shot = slowPick();
+    jest.spyOn(files, 'takePhoto').mockReturnValue(shot.files);
+    await fireEvent.press(await screen.findByLabelText('Fotografar comprovante'));
+    expect(screen.getByLabelText('Salvar')).toBeDisabled();
+    expect(screen.getByLabelText('Carregar documento (comprovante)')).toBeDisabled();
+    await shot.arrive(photo);
+    expect(await screen.findByText('Foto.jpg')).toBeTruthy();
+    expect(screen.getByLabelText('Salvar')).toBeEnabled();
+
+    const chosen = slowPick();
+    jest.spyOn(files, 'pickDocuments').mockReturnValue(chosen.files);
+    chooseFromMenus('Arquivos');
+    await fireEvent.press(screen.getByLabelText('Carregar documento (comprovante)'));
+    expect(screen.getByLabelText('Salvar')).toBeDisabled();
+    expect(screen.getByLabelText('Fotografar comprovante')).toBeDisabled();
+    await chosen.arrive(slip);
+    expect(await screen.findByText('guia.pdf')).toBeTruthy();
+    expect(screen.getByLabelText('Salvar')).toBeEnabled();
+  });
+
   test('a câmera que falha avisa', async () => {
     await open('/honorarios/novo?tipo=despesa');
     jest.spyOn(files, 'takePhoto').mockRejectedValue(new Error('câmera'));
     await fireEvent.press(await screen.findByLabelText('Fotografar comprovante'));
     expect(await screen.findByText('Não foi possível usar a câmera. Tente de novo.')).toBeTruthy();
+    expect(screen.getByLabelText('Salvar')).toBeEnabled();
   });
 });

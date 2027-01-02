@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
+import { slowPick } from '../arquivos';
 import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import {
@@ -261,6 +262,22 @@ describe('comprovante do lançamento novo', () => {
       '/financial/entries',
       '/financial/entries/l-1/attachments',
     ]);
+  });
+
+  test('enquanto ele está chegando, nenhum dos botões de salvar responde', async () => {
+    await openNew('tipo=entrada');
+    await screen.findByLabelText('Valor');
+    await choose('Conta, obrigatório', BANK.name);
+    const actions = ['Salvar', 'Salvar e emitir cobrança'];
+    await screen.findByLabelText(actions[1]);
+    const slow = slowPick();
+    (pickDocuments as jest.Mock).mockReturnValueOnce(slow.files);
+    chooseFromMenus('Arquivos');
+    await fireEvent.press(screen.getByLabelText('Adicionar comprovante'));
+    for (const action of actions) expect(screen.getByLabelText(action)).toBeDisabled();
+    await slow.arrive(FILE);
+    expect(await screen.findByText('recibo.pdf')).toBeTruthy();
+    for (const action of actions) expect(screen.getByLabelText(action)).toBeEnabled();
   });
 
   test('se só o anexo falhar, o lançamento fica e a pessoa sabe', async () => {

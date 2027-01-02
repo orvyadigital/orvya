@@ -194,6 +194,8 @@ export function QuickReplyForm({ draft, onClose }: { draft: ReplyDraft | null; o
   const [shown, setShown] = useState<ReplyDraft | null>(null);
   const [{ shortcut, body }, setFields] = useState(EMPTY);
   const [file, setFile] = useState<PickedFile | null>(null);
+  /** A mídia escolhida ainda está chegando: salvar agora a deixaria de fora. */
+  const [attaching, setAttaching] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const caret = useRef<{ start: number; end: number } | null>(null);
@@ -222,6 +224,7 @@ export function QuickReplyForm({ draft, onClose }: { draft: ReplyDraft | null; o
     caret.current = { start: start + token.length, end: start + token.length };
   };
   const attach = async (pick: () => Promise<PickedFile[]>) => {
+    setAttaching(true);
     try {
       const [picked] = await pick();
       if (!picked) return;
@@ -236,6 +239,8 @@ export function QuickReplyForm({ draft, onClose }: { draft: ReplyDraft | null; o
       }
     } catch (error) {
       toast.error(error);
+    } finally {
+      setAttaching(false);
     }
   };
   const save = useMutation({
@@ -284,7 +289,7 @@ export function QuickReplyForm({ draft, onClose }: { draft: ReplyDraft | null; o
           label="Salvar"
           loading={save.isPending}
           // Cinza enquanto falta o atalho ou o que enviar.
-          disabled={!shortcut || (!body.trim() && !attached)}
+          disabled={attaching || !shortcut || (!body.trim() && !attached)}
           onPress={submit}
         />
       </View>
@@ -345,6 +350,7 @@ export function QuickReplyForm({ draft, onClose }: { draft: ReplyDraft | null; o
             <Tool
               icon="shoot"
               title="Anexar mídia"
+              loading={attaching}
               menu={{
                 actions: [
                   {
@@ -395,10 +401,24 @@ function Group({ label, error, children }: { label: string; error?: string; chil
 const Line = () => <Divider inset={space.xl} end={space.xl} style={styles.line} />;
 
 /** Uma linha do cartão que abre um menu, com o ícone antes do nome. */
-const Tool = ({ icon, title, menu }: { icon: IconName; title: string; menu: MenuContent }) => (
-  <Menu menu={menu} accessibilityLabel={title}>
+const Tool = ({
+  icon,
+  title,
+  menu,
+  loading,
+}: {
+  icon: IconName;
+  title: string;
+  menu: MenuContent;
+  loading?: boolean;
+}) => (
+  <Menu menu={menu} disabled={loading} busy={loading} accessibilityLabel={title}>
     <View style={styles.tool}>
-      <Glyph name={icon} size={26} stroke={1.8} color={colors.action} />
+      {loading ? (
+        <ActivityIndicator size="small" color={colors.action} style={styles.spinner} />
+      ) : (
+        <Glyph name={icon} size={26} stroke={1.8} color={colors.action} />
+      )}
       <Text variant="input">{title}</Text>
       <Line />
     </View>
@@ -445,5 +465,7 @@ const styles = StyleSheet.create({
     minHeight: size.touch + space.sm,
     paddingHorizontal: space.xl,
   },
+  // Do tamanho do ícone, para o nome não andar.
+  spinner: { width: 26, height: 26 },
   line: { position: 'absolute', top: 0, left: 0, right: 0 },
 });

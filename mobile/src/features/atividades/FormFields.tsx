@@ -300,12 +300,15 @@ export function PendingAttachments({
   files,
   documents,
   disabled,
+  onBusyChange,
   onFiles,
   onDocuments,
 }: {
   files: PickedFile[];
   documents: PickedDocument[];
   disabled?: boolean;
+  /** Um arquivo ainda está chegando: o "Salvar" do formulário espera por ele. */
+  onBusyChange: (busy: boolean) => void;
   onFiles: (files: PickedFile[]) => void;
   onDocuments: (documents: PickedDocument[]) => void;
 }) {
@@ -333,6 +336,7 @@ export function PendingAttachments({
         label="Adicionar arquivos"
         current={files}
         disabled={disabled}
+        onBusyChange={onBusyChange}
         onPick={(picked) => onFiles([...files, ...picked])}
       />
       <Button

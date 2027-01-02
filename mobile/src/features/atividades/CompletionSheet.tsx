@@ -38,6 +38,7 @@ export function CompletionSheet({
 }) {
   const [result, setResult] = useState('');
   const [files, setFiles] = useState<PickedFile[]>([]);
+  const [attaching, setAttaching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   /** O servidor manteve o texto de quem encerrou antes: o desta pessoa continua na folha, para não se perder. */
@@ -101,6 +102,7 @@ export function CompletionSheet({
               size="lg"
               style={styles.fill}
               loading={saving}
+              disabled={attaching}
               haptic
               onPress={() => void submit()}
             />
@@ -147,6 +149,7 @@ export function CompletionSheet({
               label="Adicionar arquivos"
               current={files}
               disabled={saving}
+              onBusyChange={setAttaching}
               onPick={(picked) => setFiles([...files, ...picked])}
             />
           </>

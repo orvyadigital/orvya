@@ -1,6 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { EditDocumentScreen } from '@/features/documentos/EditDocumentScreen';
 import { openFile, pickDocuments, shareFile } from '@/lib/files';
+import { slowPick } from '../arquivos';
 import { documentItem, LINK, MEMBERS, pickedFile, STANDARD } from '../dados/documentos';
 import { answerAlert } from '../dados/processos';
 import { chooseFromMenus } from '../menu';
@@ -86,6 +87,19 @@ describe('editar documento', () => {
       description: 'Inicial, versão 2',
     });
     expect(put()).toEqual([{ shareWithClient: true }]);
+  });
+
+  test('"Salvar" espera o arquivo novo, que ainda está chegando', async () => {
+    await open();
+    await screen.findByLabelText('Descrição');
+    const slow = slowPick();
+    jest.mocked(pickDocuments).mockReturnValueOnce(slow.files);
+    chooseFromMenus('Arquivos');
+    await fireEvent.press(screen.getByLabelText('Substituir arquivo'));
+    expect(screen.getByLabelText('Salvar')).toBeDisabled();
+    await slow.arrive(pickedFile({ name: 'inicial v2.docx' }));
+    expect(await screen.findByLabelText('inicial v2.docx, 118 KB')).toBeTruthy();
+    expect(screen.getByLabelText('Salvar')).toBeEnabled();
   });
 
   test('trocar o arquivo e esconder do cliente: esconde antes de enviar o arquivo novo', async () => {

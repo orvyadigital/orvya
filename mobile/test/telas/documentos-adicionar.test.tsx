@@ -3,6 +3,7 @@ import { NewDocumentScreen } from '@/features/documentos/NewDocumentScreen';
 import { api } from '@/lib/api';
 import { NetworkError } from '@/lib/errors';
 import { pickDocuments, pickPhotos, takePhoto, type PickedFile } from '@/lib/files';
+import { slowPick } from '../arquivos';
 import { documentItem, LINK, MEMBERS, pickedFile } from '../dados/documentos';
 import { answerAlert } from '../dados/processos';
 import { chooseFromMenus } from '../menu';
@@ -152,6 +153,19 @@ describe('adicionar documento', () => {
     expect(await screen.findByText('Selecione ao menos um arquivo')).toBeTruthy();
     expect(screen.getByText('Arquivos, Descrição')).toBeTruthy();
     expect(server.sent('POST /documents')).toHaveLength(0);
+  });
+
+  test('"Salvar" espera o arquivo que ainda está chegando', async () => {
+    await open();
+    await choose('Arquivos', [pickedFile()]);
+    const slow = slowPick();
+    jest.mocked(pickDocuments).mockReturnValueOnce(slow.files);
+    chooseFromMenus('Arquivos');
+    await fireEvent.press(screen.getByLabelText('Adicionar mais arquivos'));
+    expect(screen.getByLabelText('Salvar')).toBeDisabled();
+    await slow.arrive(pickedFile({ name: 'anexo.docx' }));
+    expect(await screen.findByLabelText('anexo.docx, 118 KB')).toBeTruthy();
+    expect(screen.getByLabelText('Salvar')).toBeEnabled();
   });
 
   test('com uma falha no meio, os que faltam continuam no formulário', async () => {
