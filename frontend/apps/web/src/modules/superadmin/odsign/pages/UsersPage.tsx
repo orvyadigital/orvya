@@ -217,11 +217,8 @@ export default function UsersPage() {
           selected={selected}
           onSelectedChange={setSelected}
           getRowLabel={(u) => u.name}
-          rowMenu={
-            canWrite
-              ? (u) =>
-                  actions.menu(u, { detail: true, edit: () => setEditing(u), impersonate: setImpersonating })
-              : undefined
+          rowMenu={(u) =>
+            actions.menu(u, { detail: true, edit: () => setEditing(u), impersonate: setImpersonating })
           }
           rowMenuLabel={(u) => `Ações para ${u.name}`}
           empty={

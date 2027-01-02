@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { MenuItem } from '@orvya/ui';
 import { date, money } from '@/lib/format';
-import { useOdsAction } from '../client';
+import { useOds, useOdsAction } from '../client';
 import { odsPath } from '../paths';
 import { useOdsConfirm, type OdsTone } from '../ui';
 import type { OdsImpersonateTarget, OdsPayment, OdsUserRow } from './types';
@@ -95,6 +95,7 @@ export const MOVE_EFFECT = [
 
 export type OdsUserBulk = 'block' | 'unblock' | 'logout' | 'move' | 'delete';
 export function useOdsUserActions() {
+  const { canWrite } = useOds();
   const { run, pending } = useOdsAction();
   const ask = useOdsConfirm();
   const navigate = useNavigate();
@@ -129,24 +130,29 @@ export function useOdsUserActions() {
       danger: true,
     })) && !!(await run('DELETE', `/usuarios/${u.id}`));
   const resetLink = (u: { id: number }) => run('POST', `/usuarios/${u.id}/senha-link`);
-  /** Menu ⋮ de um usuário de cliente, igual na lista, na conta e no perfil. */
+  /** Menu ⋮ de um usuário de cliente, igual na lista, na conta e no perfil. Quem só consulta tem o que não muda nada. */
   const menu = (
     u: OdsUserRow,
     opts: { edit: () => void; detail?: boolean; impersonate: (u: OdsImpersonateTarget) => void },
   ): MenuItem[] => [
     { label: 'Abrir perfil', hidden: !opts.detail, onClick: () => navigate(odsPath.user(u.id)) },
-    { label: 'Editar', onClick: opts.edit },
+    { label: 'Editar', hidden: !canWrite, onClick: opts.edit },
     {
       label: u.impersonate_refusal ? 'Acessar para atendimento (conta suspensa)' : 'Acessar para atendimento',
       disabled: !!u.impersonate_refusal,
       hidden: u.status !== 'active' || u.is_superadmin,
       onClick: () => opts.impersonate(u),
     },
-    { separator: true },
-    { label: 'Enviar link de senha', onClick: () => void resetLink(u) },
-    { label: 'Encerrar sessões', onClick: () => void endSessions(u) },
-    { separator: true, hidden: u.is_superadmin },
-    { label: 'Excluir', danger: true, hidden: u.is_superadmin, onClick: () => void remove(u) },
+    { separator: true, hidden: !canWrite },
+    { label: 'Enviar link de senha', hidden: !canWrite, onClick: () => void resetLink(u) },
+    { label: 'Encerrar sessões', hidden: !canWrite, onClick: () => void endSessions(u) },
+    { separator: true, hidden: !canWrite || u.is_superadmin },
+    {
+      label: 'Excluir',
+      danger: true,
+      hidden: !canWrite || u.is_superadmin,
+      onClick: () => void remove(u),
+    },
   ];
   const bulk = async (action: OdsUserBulk, ids: number[], extra: Record<string, unknown> = {}) => {
     const n = people(ids.length);

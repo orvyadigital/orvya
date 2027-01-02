@@ -1,12 +1,28 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Avatar, Badge, Card, Select, StatusDot } from '@orvya/ui';
+import { Avatar, Badge, Button, Card, Dropdown, Icon, Select, StatusDot, type MenuItem } from '@orvya/ui';
 import { dateTime, relative } from '@/lib/format';
 import { useOds } from '../client';
 import { odsPath } from '../paths';
 import { OdsLink, SaveBar, type OdsTone } from '../ui';
 import { actionTone } from './actionTone';
 import type { OdsActivity, OdsFeatureRow } from './types';
+
+/** Botão "Ações" no topo da conta e da pessoa. Como o ⋮ das linhas, some quando não sobra nenhuma para quem está vendo. */
+export function ActionsMenu({ items, loading }: { items: MenuItem[]; loading: boolean }) {
+  if (!items.some((item) => !item.hidden && !item.separator)) return null;
+  return (
+    <Dropdown
+      align="end"
+      items={items}
+      trigger={(props) => (
+        <Button {...props} loading={loading}>
+          Ações <Icon name="angle-down" aria-hidden />
+        </Button>
+      )}
+    />
+  );
+}
 
 /** A frase de um registro: "{quem} {ação} {alvo} {descrição}". */
 export function ActivitySentence({

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { OdsProvider } from '../client';
 import AccountPage from './AccountPage';
 
-const perms = vi.hoisted(() => ({ canWrite: true, canBillingRead: true }));
+const perms = vi.hoisted(() => ({ canWrite: true, canBillingRead: true, canPlatform: true }));
 vi.mock('../../ui', async (original) => ({
   ...(await original<typeof import('../../ui')>()),
   useSaPerms: () => perms,
@@ -18,7 +18,7 @@ vi.mock('@/lib/api', async (original) => {
 });
 afterEach(() => {
   cleanup();
-  perms.canBillingRead = true;
+  Object.assign(perms, { canWrite: true, canBillingRead: true, canPlatform: true });
 });
 
 const PROPS = {
@@ -77,11 +77,23 @@ const PROPS = {
   },
 };
 
-function open() {
-  http.get.mockResolvedValue({ props: PROPS });
+const ANA = {
+  id: 7,
+  name: 'Ana Souza',
+  email: 'ana@example.test',
+  avatar_url: null,
+  role: 'admin',
+  status: 'active',
+  is_superadmin: false,
+  account_id: 1,
+  last_login_at: null,
+};
+
+function open(patch: object = {}, tab = 'billing') {
+  http.get.mockResolvedValue({ props: { ...PROPS, ...patch } });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={['/superadmin/odsign/accounts/1?tab=billing']}>
+      <MemoryRouter initialEntries={[`/superadmin/odsign/accounts/1?tab=${tab}`]}>
         <FeedbackProvider>
           <OdsProvider
             connection={{
@@ -103,6 +115,9 @@ function open() {
   );
 }
 
+const openMenu = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
+const menu = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
+
 it('com a área Cobrança, a aba Faturas deixa cobrar', async () => {
   open();
   expect(await screen.findByRole('button', { name: 'Cobrança avulsa' })).toBeTruthy();
@@ -115,4 +130,36 @@ it('sem a área Cobrança neste painel, os botões não aparecem, mesmo com o m�
   expect(await screen.findByText('Nenhuma cobrança')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Cobrança avulsa' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Ver em Cobranças' })).toBeNull();
+});
+
+it('quem só consulta abre pela conta o acesso de atendimento, sem nada que mude a conta', async () => {
+  Object.assign(perms, { canWrite: false, canPlatform: false });
+  open({
+    account: { ...PROPS.account, can_extend_free: true, admin: { id: 7, name: 'Ana Souza', refusal: null } },
+  });
+  await openMenu('Ações');
+  expect(menu()).toEqual(['Acessar para atendimento', 'Ver usuários na lista geral']);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Acessar para atendimento' }));
+  expect(await screen.findByRole('dialog', { name: 'Entrar como "Ana Souza"?' })).toBeTruthy();
+});
+
+it('quem só consulta abre pela pessoa da conta o perfil e o acesso de atendimento', async () => {
+  perms.canWrite = false;
+  open({ users: [ANA] }, 'users');
+  await openMenu('Ações para Ana Souza');
+  expect(menu()).toEqual(['Abrir perfil', 'Acessar para atendimento']);
+  expect(screen.queryByRole('button', { name: 'Adicionar usuário' })).toBeNull();
+});
+
+it('quem pode mudar a conta continua com todas as ações da pessoa', async () => {
+  open({ users: [ANA] }, 'users');
+  await openMenu('Ações para Ana Souza');
+  expect(menu()).toEqual([
+    'Abrir perfil',
+    'Editar',
+    'Acessar para atendimento',
+    'Enviar link de senha',
+    'Encerrar sessões',
+    'Excluir',
+  ]);
 });

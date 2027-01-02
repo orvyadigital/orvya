@@ -6,7 +6,6 @@ import {
   Badge,
   Button,
   Card,
-  Dropdown,
   EmptyState,
   Icon,
   Table,
@@ -20,7 +19,7 @@ import { odsPath } from '../paths';
 import { OdsBadge, OdsLoad } from '../ui';
 import { odsUserStatus, useOdsUserActions } from '../shared/actions';
 import { ImpersonateModal, odsPhoneField, UserDrawer } from '../shared/drawers';
-import { FeatureOverrides, OdsTimeline } from '../shared/panels';
+import { ActionsMenu, FeatureOverrides, OdsTimeline } from '../shared/panels';
 import type { OdsActivity, OdsCan, OdsFeatureRow, OdsImpersonateTarget, OdsUserRow } from '../shared/types';
 
 interface Session {
@@ -93,6 +92,7 @@ function UserDetail({ user: u, stats, sessions, featureRows, activity, roles, ca
   const [editing, setEditing] = useState(false);
   const [impersonating, setImpersonating] = useState<OdsImpersonateTarget | null>(null);
   const status = odsUserStatus(u);
+  const canPromote = canWrite && can.team && !u.is_superadmin;
   return (
     <>
       <HeroHeader
@@ -133,25 +133,18 @@ function UserDetail({ user: u, stats, sessions, featureRows, activity, roles, ca
           },
         ]}
         actions={
-          canWrite && (
-            <Dropdown
-              align="end"
-              items={[
-                ...actions.menu(u, { edit: () => setEditing(true), impersonate: setImpersonating }),
-                { separator: true, hidden: !can.team || u.is_superadmin },
-                {
-                  label: 'Promover à equipe do ODSign',
-                  hidden: !can.team || u.is_superadmin || u.status !== 'active',
-                  onClick: () => navigate(odsPath.team({ add: u.id })),
-                },
-              ]}
-              trigger={(props) => (
-                <Button {...props} loading={actions.pending}>
-                  Ações <Icon name="angle-down" aria-hidden />
-                </Button>
-              )}
-            />
-          )
+          <ActionsMenu
+            loading={actions.pending}
+            items={[
+              ...actions.menu(u, { edit: () => setEditing(true), impersonate: setImpersonating }),
+              { separator: true, hidden: !canPromote },
+              {
+                label: 'Promover à equipe do ODSign',
+                hidden: !canPromote || u.status !== 'active',
+                onClick: () => navigate(odsPath.team({ add: u.id })),
+              },
+            ]}
+          />
         }
       />
       <Tabs

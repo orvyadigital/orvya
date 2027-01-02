@@ -9,7 +9,6 @@ import {
   Card,
   COLUMN_WIDTH,
   DescriptionList,
-  Dropdown,
   EmptyState,
   Icon,
   Table,
@@ -42,7 +41,13 @@ import {
   UserDrawer,
   type ExtendTarget,
 } from '../shared/drawers';
-import { FeatureOverrides, OdsTimeline, UsageMeter, type OdsTimelineItem } from '../shared/panels';
+import {
+  ActionsMenu,
+  FeatureOverrides,
+  OdsTimeline,
+  UsageMeter,
+  type OdsTimelineItem,
+} from '../shared/panels';
 import type {
   OdsCan,
   OdsFeatureRow,
@@ -188,7 +193,7 @@ function AccountDetail({
 }: Props) {
   const [tab, setTab] = useUrlTab(TABS);
   const { canWrite } = useOds();
-  const { canBillingRead } = useSaPerms();
+  const { canBillingRead, canPlatform } = useSaPerms();
   const navigate = useNavigate();
   const accountActions = useOdsAccountActions();
   const userActions = useOdsUserActions();
@@ -206,6 +211,7 @@ function AccountDetail({
   // A cobrança pede os dois lados: o módulo da pessoa no ODSign e a área Cobrança deste painel.
   const seesBilling = can.billing && canBillingRead;
   const canBilling = seesBilling && canWrite;
+  // O suporte, que só consulta, também tem o menu: é por ele que se abre o acesso de atendimento.
   const items: MenuItem[] = [
     { label: 'Trocar plano', hidden: !canBilling, onClick: () => setOpen('plan') },
     {
@@ -215,12 +221,12 @@ function AccountDetail({
     },
     {
       label: 'Estender teste',
-      hidden: s?.status !== 'trial',
+      hidden: !canWrite || s?.status !== 'trial',
       onClick: () => setExtending({ type: 'trial', accountId: a.id, until: s?.trial_ends_at ?? null }),
     },
     {
       label: 'Estender dias grátis',
-      hidden: !a.can_extend_free,
+      hidden: !canWrite || !a.can_extend_free,
       onClick: () =>
         setExtending({ type: 'free', accountId: a.id, until: a.free_until, reactivates: a.awaiting_plan }),
     },
@@ -231,7 +237,7 @@ function AccountDetail({
       disabled: !!a.admin?.refusal,
       onClick: () => setImpersonating(a.admin),
     },
-    { label: 'Editar dados da conta', onClick: () => setOpen('edit') },
+    { label: 'Editar dados da conta', hidden: !canWrite, onClick: () => setOpen('edit') },
     {
       label: 'Ver usuários na lista geral',
       hidden: !can.users,
@@ -239,16 +245,19 @@ function AccountDetail({
     },
     {
       label: 'Ver tudo nas atividades',
+      hidden: !canPlatform,
       onClick: () => navigate(odsPath.activity({ account: a.id, period: 'all' })),
     },
     { separator: true },
     {
       label: a.status === 'active' ? 'Suspender conta' : 'Reativar conta',
+      hidden: !canWrite,
       danger: a.status === 'active',
       onClick: () => void (a.status === 'active' ? accountActions.suspend(a) : accountActions.reactivate(a)),
     },
     {
       label: 'Excluir conta',
+      hidden: !canWrite,
       danger: true,
       onClick: () =>
         void accountActions
@@ -374,19 +383,7 @@ function AccountDetail({
             ? `${a.situation.reason}${a.status === 'suspended' && a.suspended_at ? ` · ${relative(a.suspended_at)}` : ''}`
             : undefined
         }
-        actions={
-          canWrite && (
-            <Dropdown
-              align="end"
-              items={items}
-              trigger={(props) => (
-                <Button {...props} loading={accountActions.pending || pending}>
-                  Ações <Icon name="angle-down" aria-hidden />
-                </Button>
-              )}
-            />
-          )
-        }
+        actions={<ActionsMenu items={items} loading={accountActions.pending || pending} />}
         facts={[
           {
             icon: 'dollar-sign',
@@ -505,7 +502,7 @@ function AccountDetail({
             rowKey={(u) => String(u.id)}
             getRowLabel={(u) => u.name}
             rowMenu={
-              canUsers
+              can.users
                 ? (u) =>
                     u.is_superadmin
                       ? []
@@ -594,7 +591,9 @@ function AccountDetail({
         <Card
           title="Atividades da conta"
           action={
-            <Link to={odsPath.activity({ account: a.id, period: 'all' })}>Ver tudo nas atividades</Link>
+            canPlatform && (
+              <Link to={odsPath.activity({ account: a.id, period: 'all' })}>Ver tudo nas atividades</Link>
+            )
           }
         >
           <OdsTimeline items={timeline} />

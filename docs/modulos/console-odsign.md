@@ -65,7 +65,8 @@ O acesso soma os dois lados: a área e a escrita deste painel, e os módulos da 
 `OdsignConsoleController::AREAS`, que decide, e em `ODSIGN_AREA` (`packages/shared/src/permissions.ts`), que monta o menu: **mudam juntas**.
 O que não está em `AREAS` não passa. Suporte só consulta. Cada mudança fica nas Atividades dos dois: aqui, quem e em quê; lá, o detalhe.
 
-O acesso para atendimento abre o app do ODSign em outra aba, como a pessoa e só para consulta; ao encerrar, a aba volta para este painel.
+O acesso para atendimento é de quem tem a área Clientes, também do suporte, no menu da conta e da pessoa. Abre o app do ODSign em outra
+aba, como a pessoa e só para consulta; ao encerrar, a aba volta para este painel.
 
 ## Abre fora do console
 
