@@ -62,3 +62,19 @@ test('a reserva não depende do trabalho que fica na fila', () => {
   const reserve = readFileSync(WORKFLOW, 'utf8').split('\n  testflight-intel:\n')[1];
   assert.match(reserve, /^ {4}needs: \[simulador, espera\]$/m);
 });
+
+// O que vai à revisão sai para todos assim que a Apple aprova.
+test('a revisão da App Store só sai da main, em qualquer um dos Macs', () => {
+  const workflow = readFileSync(WORKFLOW, 'utf8');
+  for (const job of ['testflight', 'testflight-intel']) {
+    const condition = workflow.split(`\n  ${job}:\n`)[1].split('\n    steps:')[0];
+    assert.match(condition, /^ {6}&& \(!inputs\.loja \|\| github\.ref == 'refs\/heads\/main'\)$/m, job);
+  }
+});
+
+test('só um pull request interrompe a execução anterior; um envio começado vai até o fim', () => {
+  assert.match(
+    readFileSync(WORKFLOW, 'utf8'),
+    /^ {2}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$/m,
+  );
+});

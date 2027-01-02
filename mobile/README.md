@@ -142,10 +142,10 @@ O perfil da App Store vem da Apple, com essa chave; o segredo `IOS_APPSTORE_PROF
 Ele precisa ter **Push Notifications**. Com **Sign in with Apple** no perfil, o botão "Continuar com a Apple" aparece
 sozinho no envio seguinte; sem ela, o app sai sem o botão.
 
-**Revisão da App Store.** Em **Run workflow**, marcar também "Enviar à revisão da App Store". O texto de
-`loja/novidades-ios.txt` vira as novidades da versão: atualize-o antes. O envio cria a versão na loja, confere a conta do revisor,
-monta o app sem a marca de teste interno e pede a revisão. Aprovada pela Apple, a versão sai para todos sem outra
-confirmação. As capturas e a descrição são as da versão anterior; trocá-las é no App Store Connect.
+**Revisão da App Store.** Em **Run workflow**, na `main`, marcar também "Enviar à revisão da App Store"; em outra branch ou numa
+tag, nada é enviado. O texto de `loja/novidades-ios.txt` vira as novidades da versão: atualize-o antes. O envio cria a versão na
+loja, confere a conta do revisor, monta o app sem a marca de teste interno e pede a revisão. Aprovada pela Apple, a versão sai
+para todos sem outra confirmação. As capturas e a descrição são as da versão anterior; trocá-las é no App Store Connect.
 
 **Pelo Codemagic** (gasta minutos da conta): app `orvya_ios`, **Start new build**, a branch e o workflow **iOS – TestFlight**,
 descritos em `codemagic.yaml`. A chave da Apple fica na integração `Orvya ASC` da equipe, e a chave do certificado, no

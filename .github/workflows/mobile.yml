@@ -6,8 +6,8 @@
 # Envio ao TestFlight (só para teste interno), por um destes caminhos:
 #   - tag `ios-v<versão>` (ex.: ios-v2.0.0): envia o código da tag;
 #   - Actions › App móvel › Run workflow › "Enviar ao TestFlight", depois que este arquivo estiver na main.
-# Com "Enviar à revisão da App Store" marcado junto, o mesmo build segue para a Apple e, aprovado, sai na loja sozinho, com as
-# novidades de mobile/loja/novidades-ios.txt. É o único caminho que chega ao público.
+# Com "Enviar à revisão da App Store" marcado junto, na main, o mesmo build segue para a Apple e, aprovado, sai na loja sozinho,
+# com as novidades de mobile/loja/novidades-ios.txt. É o único caminho que chega ao público; marcado fora da main, nada sai.
 # O número do build é sempre o maior já enviado mais um; a versão, a pedida ou a próxima depois da maior. A etiqueta
 # `ensaio-testflight` num PR monta e assina o app do mesmo jeito, sem enviar.
 #
@@ -44,7 +44,7 @@ on:
         type: boolean
         default: false
       loja:
-        description: Enviar à revisão da App Store. Aprovada, a versão sai para todos na hora
+        description: Enviar à revisão da App Store, só na main. Aprovada, a versão sai para todos na hora
         type: boolean
         default: false
       versao:
@@ -79,7 +79,8 @@ permissions:
 
 concurrency:
   group: mobile-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  # Um envio começado não é cortado por outro disparo.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -218,6 +219,7 @@ jobs:
         || contains(github.event.pull_request.labels.*.name, 'ensaio-testflight')
       )
       && inputs.mac != 'macos-26-intel'
+      && (!inputs.loja || github.ref == 'refs/heads/main')
     runs-on: macos-26
     timeout-minutes: 90
     permissions: &permissoes { contents: read, actions: read }
@@ -333,6 +335,7 @@ jobs:
         (needs.espera.outputs.intel == 'sim' && inputs.mac != 'macos-26')
         || (github.event_name == 'workflow_dispatch' && inputs.testflight && inputs.mac == 'macos-26-intel')
       )
+      && (!inputs.loja || github.ref == 'refs/heads/main')
     runs-on: macos-26-intel
     timeout-minutes: 200
     permissions: *permissoes
