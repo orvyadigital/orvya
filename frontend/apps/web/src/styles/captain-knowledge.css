@@ -9,6 +9,10 @@
   flex: 1;
   container: captain-knowledge / inline-size;
 }
+/* As telas são as de Configurações: a letra dos botões volta a ser a do componente, e não a do texto do chat (captain-assistant.css). */
+.captain-knowledge button {
+  font: revert-layer;
+}
 .captain-knowledge-main {
   min-width: 0;
   flex: 1;
