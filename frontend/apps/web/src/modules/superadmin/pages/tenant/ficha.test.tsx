@@ -258,6 +258,26 @@ it('a exportação sem parte dos arquivos aparece como incompleta, com o motivo 
   await screen.findByText(/^A exportação ficou incompleta/);
 });
 
+it('o usuário novo sem nome é recusado com o motivo no campo do nome', async () => {
+  const message = 'Informe o nome do novo usuário.';
+  open(office('A'));
+  vi.spyOn(api, 'post').mockRejectedValue(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: [{ path: 'name', message }],
+    }),
+  );
+  fireEvent.click(await screen.findByRole('tab', { name: /^Membros/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Adicionar usuário' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Adicionar usuário' });
+  fireEvent.change(within(dialog).getByLabelText(/^E-mail/), { target: { value: 'nova@example.test' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar usuário' }));
+  expect(await within(dialog).findByText(message)).toBeTruthy();
+  const name = within(dialog).getByRole('textbox', { name: 'Nome (novo usuário)' });
+  expect(name.getAttribute('aria-invalid')).toBe('true');
+  fireEvent.change(name, { target: { value: 'Pessoa Nova' } });
+  await waitFor(() => expect(within(dialog).queryByText(message)).toBeNull());
+});
+
 const today = todayIso();
 /** Escritório do plano de 1.500 processos com 1.200 monitorados. */
 const busy = (over: Partial<TenantDetail> = {}) =>

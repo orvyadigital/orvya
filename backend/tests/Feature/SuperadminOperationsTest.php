@@ -139,7 +139,9 @@ class SuperadminOperationsTest extends TestCase
             $this->assertSame('default', $view['source']);
             $this->assertSame(['198.51.100.9'], $view['value']['efi']);
             foreach (['nao-e-ip', '999.8.7.6', '198.51.100.9/33', '2001:db8::/129', 'deadbeef'] as $invalid) {
-                $this->assertSame(422, $admin['client']->put('/superadmin/settings/billing.webhookIps', ['value' => ['asaas' => [$invalid], 'efi' => []]])->status());
+                $refused = $admin['client']->put('/superadmin/settings/billing.webhookIps', ['value' => ['asaas' => ['203.0.113.1', $invalid], 'efi' => []]]);
+                $this->assertSame(422, $refused->status());
+                $this->assertSame([['path' => 'value.asaas.1', 'message' => "“{$invalid}” não é um endereço nem uma faixa de IP."]], $refused->json('error.details.fieldErrors'));
             }
             $this->assertSame(200, $admin['client']->put('/superadmin/settings/billing.webhookIps', ['value' => ['asaas' => ['203.0.113.0/24'], 'efi' => []]])->status());
             $this->assertSame(['203.0.113.0/24'], $settings->webhookAllowlist('asaas'));

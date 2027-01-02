@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import fixtures from '@/test/fixtures/superadmin.json';
 import { PartnersTab } from './PartnersTab';
 import PlansPage from './PlansPage';
@@ -61,6 +61,33 @@ it('o convênio começado pergunta antes de fechar, e salvo fecha direto', async
     expect.objectContaining({ conditions: '20% no primeiro ano' }),
   );
   expect(screen.getByLabelText('Endereço').textContent).not.toContain('new=partner');
+});
+
+it('a recusa do servidor aparece no campo do convênio, e some ao corrigir', async () => {
+  const message = 'Cupom não encontrado.';
+  vi.spyOn(api, 'post').mockRejectedValue(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: [{ path: 'couponCode', message }],
+    }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/superadmin/plans?tab=partners&new=partner']}>
+        <FeedbackProvider>
+          <PartnersTab />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const coupon = await screen.findByRole('textbox', { name: 'Cupom' });
+  fireEvent.change(coupon, { target: { value: 'CAA20' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(coupon.getAttribute('aria-invalid')).toBe('true');
+  fireEvent.change(coupon, { target: { value: 'CAA25' } });
+  await waitFor(() => expect(screen.queryByText(message)).toBeNull());
 });
 
 it('sem a área Clientes, os convênios não aparecem nem abrem pelo endereço', async () => {

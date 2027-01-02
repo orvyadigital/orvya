@@ -22,7 +22,7 @@ import {
   type Column,
   COLUMN_WIDTH,
 } from '@orvya/ui';
-import { api, errorMessage, reasonMessage } from '@/lib/api';
+import { api, reasonMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import { ErrorCard, TenantLink, type AdminPage } from '../../ui';
 import { ClientCredentialsFields } from './ClientCredentialsFields';
@@ -58,7 +58,7 @@ export function AsaasModal({ current, onClose }: { current: Integrations['asaas'
       qc.invalidateQueries({ queryKey: ['sa'] });
       onClose();
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => toast.error(reasonMessage(e), { id }),
   });
   const tokenOk = tokenMode === 'AUTO' || (token.trim().length >= 32 && !/\s/.test(token));
   return (
@@ -173,6 +173,8 @@ export function SmtpModal({ current, onClose }: { current: Integrations['smtp'];
   // A senha guardada é do servidor e do usuário salvos com ela.
   const moved = v.host.trim() !== (current.host ?? '') || v.user.trim() !== (current.user ?? '');
   const needsPassword = current.passwordSet && moved && !!v.user.trim();
+  const port = /^\d+$/.test(v.port.trim()) ? Number(v.port) : 0;
+  const portOk = port >= 1 && port <= 65535;
   return (
     <FormModal
       open
@@ -181,7 +183,7 @@ export function SmtpModal({ current, onClose }: { current: Integrations['smtp'];
       confirmLabel="Salvar"
       loading={m.isPending}
       onConfirm={() => m.mutate()}
-      disabled={!v.host || !v.fromEmail || (needsPassword && !v.password)}
+      disabled={!v.host || !portOk || !v.fromName.trim() || !v.fromEmail || (needsPassword && !v.password)}
     >
       <FormRow cols={3}>
         <Field label="Servidor" required htmlFor="sm-host">
@@ -191,7 +193,12 @@ export function SmtpModal({ current, onClose }: { current: Integrations['smtp'];
       <Disclosure keepMounted title="Porta e segurança (opcional)">
         <FormRow>
           {' '}
-          <Field label="Porta" required htmlFor="sm-port">
+          <Field
+            label="Porta"
+            required
+            htmlFor="sm-port"
+            error={portOk ? undefined : 'Informe um número de 1 a 65535.'}
+          >
             <TextInput id="sm-port" inputMode="numeric" value={v.port} onChange={set('port')} />
           </Field>
           <Field label="Segurança" htmlFor="sm-sec">

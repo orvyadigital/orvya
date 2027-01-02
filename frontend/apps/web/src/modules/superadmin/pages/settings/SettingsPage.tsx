@@ -416,6 +416,10 @@ function SettingCard({
   const [state, setState] = useState<Record<string, unknown>>(init);
   // Os erros usam o caminho do campo na API (`value.<campo>`): os do servidor aparecem no mesmo lugar.
   const { errors, setErrors, apiError, clear } = useFormErrors();
+  // Numa lista, o erro da API vem com a posição do item (`value.videos.1.url`).
+  const errorPaths = (name: string) =>
+    Object.keys(errors).filter((path) => path === `value.${name}` || path.startsWith(`value.${name}.`));
+  const errorOf = (name: string): string | undefined => errors[errorPaths(name)[0] ?? ''];
   const reset = () => {
     editor.hydrate();
     setState(init());
@@ -441,7 +445,7 @@ function SettingCard({
   const disabled = (section.key.startsWith('billing.') ? !perms.canBilling : !perms.canWrite) || env;
   const set = (k: string, v: unknown) => {
     setState((s) => ({ ...s, [k]: v }));
-    clear(`value.${k}`);
+    errorPaths(k).forEach(clear);
   };
   // Campos que dependem de um interruptor desligado ficam escondidos, mas o valor salvo é mantido.
   const visible = fields.filter((f) => !f.showIf || !!state[f.showIf]);
@@ -539,7 +543,7 @@ function SettingCard({
                 if (f.type === 'videos') {
                   const vids = (state[f.name] as { title: string; url: string }[]) ?? [];
                   return (
-                    <Field key={f.name} label={f.label}>
+                    <Field key={f.name} label={f.label} error={errorOf(f.name)}>
                       <div className="stack-sm">
                         {vids.map((v, i) => (
                           <div key={i} className="row flex-nowrap max-sm:flex-wrap">
@@ -548,6 +552,7 @@ function SettingCard({
                               className="max-sm:basis-full"
                               placeholder="Título"
                               value={v.title}
+                              invalid={!!errors[`value.${f.name}.${i}.title`]}
                               disabled={disabled}
                               onChange={(e) =>
                                 set(
@@ -561,6 +566,7 @@ function SettingCard({
                               className="max-sm:flex-1"
                               placeholder="https://"
                               value={v.url}
+                              invalid={!!errors[`value.${f.name}.${i}.url`]}
                               disabled={disabled}
                               onChange={(e) =>
                                 set(
@@ -605,7 +611,7 @@ function SettingCard({
                     key={f.name}
                     label={f.label}
                     hint={f.hint}
-                    error={errors[`value.${f.name}`]}
+                    error={errorOf(f.name)}
                     htmlFor={id}
                   >
                     {f.type === 'plan' ? (

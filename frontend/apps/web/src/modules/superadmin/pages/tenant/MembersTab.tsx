@@ -19,9 +19,9 @@ import {
   COLUMN_WIDTH,
 } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, reasonMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { changedFields } from '@/lib/forms';
+import { changedFields, useFormErrors } from '@/lib/forms';
 import { ErrorCard, StatusBadge, useSaPerms, type AdminPage } from '../../ui';
 import type { MemberRow, TenantDetail } from '../../components/TenantActionModal';
 import { PROFILE_LABEL } from '../../format';
@@ -221,6 +221,7 @@ function AddMemberModal({ t, onClose }: { t: TenantDetail; onClose: () => void }
     canAccessHonoraries: false,
     exceedLimit: false,
   });
+  const { errors, apiError, clear } = useFormErrors();
   const m = useMutation({
     mutationFn: () => api.post(`/superadmin/tenants/${t.id}/members`, { ...v, name: v.name || null }),
     onMutate: () => toast.loading('Adicionando usuário…'),
@@ -229,7 +230,7 @@ function AddMemberModal({ t, onClose }: { t: TenantDetail; onClose: () => void }
       qc.invalidateQueries({ queryKey: ['sa', 'tenant', t.id] });
       onClose();
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => apiError(e, id),
   });
   return (
     <FormModal
@@ -243,16 +244,26 @@ function AddMemberModal({ t, onClose }: { t: TenantDetail; onClose: () => void }
     >
       <p className="muted m-0">E-mail existente cria o vínculo; e-mail novo recebe convite.</p>
       <FormRow>
-        <Field label="E-mail" required htmlFor="am-email">
+        <Field label="E-mail" required htmlFor="am-email" error={errors.email}>
           <TextInput
             id="am-email"
             type="email"
             value={v.email}
-            onChange={(e) => setV({ ...v, email: e.target.value })}
+            onChange={(e) => {
+              setV({ ...v, email: e.target.value });
+              clear('email');
+            }}
           />
         </Field>
-        <Field label="Nome (novo usuário)" htmlFor="am-name">
-          <TextInput id="am-name" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
+        <Field label="Nome (novo usuário)" htmlFor="am-name" error={errors.name}>
+          <TextInput
+            id="am-name"
+            value={v.name}
+            onChange={(e) => {
+              setV({ ...v, name: e.target.value });
+              clear('name');
+            }}
+          />
         </Field>
       </FormRow>
       <MemberAccessFields id="am-profile" value={v} onChange={(patch) => setV({ ...v, ...patch })} />
@@ -284,7 +295,7 @@ function EditMemberModal({ t, m, onClose }: { t: TenantDetail; m: MemberRow; onC
       qc.invalidateQueries({ queryKey: ['sa', 'tenant', t.id] });
       onClose();
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => toast.error(reasonMessage(e), { id }),
   });
   return (
     <FormModal

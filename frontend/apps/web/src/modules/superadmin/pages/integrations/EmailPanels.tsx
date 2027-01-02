@@ -21,7 +21,7 @@ import {
   useToast,
   type Column,
 } from '@orvya/ui';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, reasonMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms, type AdminPage } from '../../ui';
 import { useUrlTab } from '../../kit';
@@ -131,7 +131,7 @@ function useEmailAction<B = void>(
       toast.success(text, { id });
       onDone?.();
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => toast.error(reasonMessage(e), { id }),
   });
 }
 

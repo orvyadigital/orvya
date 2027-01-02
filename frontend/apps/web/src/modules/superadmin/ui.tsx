@@ -13,7 +13,7 @@ import {
 import { ErrorCard } from '@/components/ErrorCard';
 import { officePath, type OfficeTab } from './paths';
 import { hasPlatformArea, hasPlatformPermission } from '@orvya/shared';
-import { api, errorMessage } from '@/lib/api';
+import { api, reasonMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 
 // Utilitários compartilhados pelas telas do Super Admin (doc 05 §0.3 e §4.0).
@@ -256,8 +256,8 @@ export function useTestAction<R, B = void>(
       options.onDone?.(r, body);
     },
     onError: (e, _body, id) => {
-      setError(errorMessage(e));
-      toast.error(errorMessage(e), { id });
+      setError(reasonMessage(e));
+      toast.error(reasonMessage(e), { id });
     },
   });
   return { run: mutation.mutate, pending: mutation.isPending, variables: mutation.variables, result, error };

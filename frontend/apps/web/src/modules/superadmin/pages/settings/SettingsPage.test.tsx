@@ -1,10 +1,10 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { NavigationCoordinator } from '@/app/NavigationCoordinator';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import fixtures from '@/test/fixtures/superadmin.json';
 import SettingsPage from './SettingsPage';
 
@@ -166,6 +166,23 @@ describe('configurações do Super Admin', () => {
     expect(`${router.state.location.pathname}${router.state.location.search}`).toBe(
       '/superadmin/billing?tab=rules',
     );
+  });
+
+  it('o endereço recusado numa lista aparece no campo dela até a pessoa corrigir', async () => {
+    const message = '“203.0.113.999” não é um endereço nem uma faixa de IP.';
+    vi.spyOn(api, 'put').mockRejectedValue(
+      new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+        fieldErrors: [{ path: 'value.superadminIpAllowlist.1', message }],
+      }),
+    );
+    renderPage('/superadmin/settings?tab=security&secao=panel-access');
+    const field = await screen.findByRole('textbox', { name: 'Endereços IP autorizados' });
+    fireEvent.change(field, { target: { value: '203.0.113.10\n203.0.113.999' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(field, { target: { value: '203.0.113.10' } });
+    await waitFor(() => expect(screen.queryByText(message)).toBeNull());
   });
 
   it('mostra só as seções liberadas pela API e avisa quando não há nenhuma', async () => {

@@ -99,6 +99,23 @@ it('o teste de envio que falha avisa em erro e deixa a janela aberta', async () 
   expect(dialog.isConnected).toBe(true);
 });
 
+it('a recusa do destinatário diz o motivo no aviso', async () => {
+  vi.spyOn(api, 'post').mockRejectedValue(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: [{ path: 'to', message: 'E-mail inválido.' }],
+    }),
+  );
+  open('api');
+  fireEvent.click(await screen.findByRole('button', { name: 'Enviar teste' }));
+  await screen.findByRole('dialog');
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+  await waitFor(() =>
+    expect(document.querySelector('[data-sonner-toast][data-type="error"]')?.textContent).toContain(
+      'E-mail inválido.',
+    ),
+  );
+});
+
 it('a falha ao ler os endereços bloqueados aparece como erro, e não como lista vazia', async () => {
   open('blocked', () => {
     throw new ApiError(500, 'INTERNAL', 'Não foi possível concluir.');
@@ -134,7 +151,7 @@ it('o Reach só é desconectado depois de confirmar na janela', async () => {
   await waitFor(() => expect(del).toHaveBeenCalledWith('/superadmin/email/reach'));
 });
 
-it('SMTP: outro servidor pede a senha dele, e sem troca a senha fica em branco', async () => {
+it('SMTP: outro servidor pede a senha dele, e a porta e o remetente são conferidos antes de salvar', async () => {
   const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
   const client = new QueryClient();
   clients.push(client);
@@ -167,6 +184,18 @@ it('SMTP: outro servidor pede a senha dele, e sem troca a senha fica em branco',
   expect(screen.getByText('O servidor ou o usuário mudou: informe a senha.')).toBeTruthy();
   expect(save).toHaveProperty('disabled', true);
   fireEvent.change(screen.getByLabelText(/^Senha/), { target: { value: 'senha-nova' } });
+  expect(save).toHaveProperty('disabled', false);
+  fireEvent.click(screen.getByRole('button', { name: 'Porta e segurança (opcional)' }));
+  const fields = [
+    [/^Porta/, '58a', '587'],
+    [/^Nome do remetente/, ' ', 'Orvya'],
+  ] as const;
+  for (const [label, wrong, right] of fields) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value: wrong } });
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByLabelText(label), { target: { value: right } });
+    expect(save).toHaveProperty('disabled', false);
+  }
   fireEvent.click(save);
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith(

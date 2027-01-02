@@ -89,7 +89,11 @@ class PlatformConfigService
 
     private static function cidr(): Schema
     {
-        return Z::string()->refine(static fn ($v) => Network::ipInCidr(explode('/', $v, 2)[0], $v), 'CIDR inválido.');
+        return Z::string()->superRefine(static function ($v, $ctx) {
+            if (! Network::ipInCidr(explode('/', $v, 2)[0], $v)) {
+                $ctx->addIssue(['message' => "“{$v}” não é um endereço nem uma faixa de IP."]);
+            }
+        });
     }
 
     /** @return array<string, array{schema: Schema, defaults: array<string, mixed>}> */

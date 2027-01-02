@@ -15,7 +15,8 @@ import {
   ModalActions,
 } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { api, errorMessage } from '@/lib/api';
+import { api } from '@/lib/api';
+import { useFormErrors } from '@/lib/forms';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { AddButton } from '@/components/AddButton';
 import { ErrorCard, useSaPerms } from '../../ui';
@@ -146,8 +147,11 @@ function PartnerModal({ partner, onClose }: { partner: Partner | null; onClose: 
   const qc = useQueryClient();
   const formId = useId();
   const [form, setForm] = useState<Omit<Partner, 'id'>>(partner ? { ...EMPTY, ...partner } : EMPTY);
-  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
+  const { errors, apiError, clear } = useFormErrors();
+  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
     setForm({ ...form, [key]: value });
+    clear(key);
+  };
   const save = useMutation({
     mutationFn: () =>
       partner ? api.put(`/superadmin/partners/${partner.id}`, form) : api.post('/superadmin/partners', form),
@@ -158,7 +162,7 @@ function PartnerModal({ partner, onClose }: { partner: Partner | null; onClose: 
       editor.commit();
       onClose();
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => apiError(e, id),
   });
   const editor = useEditorGuard(form, save.isPending);
   const requestClose = () => editor.close(onClose);
@@ -183,7 +187,7 @@ function PartnerModal({ partner, onClose }: { partner: Partner | null; onClose: 
         <section aria-label="Entidade" className="flex flex-col gap-4">
           <h3 className="m-0 text-sm font-semibold">Entidade</h3>
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">
-            <Field label="Nome" required htmlFor="p-name">
+            <Field label="Nome" required htmlFor="p-name" error={errors.name}>
               <TextInput
                 id="p-name"
                 value={form.name}
@@ -202,7 +206,13 @@ function PartnerModal({ partner, onClose }: { partner: Partner | null; onClose: 
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-[minmax(0,14rem)_minmax(0,14rem)]">
-            <Field label="Código" required htmlFor="p-code" hint="Vai no link: orvya.net/convenios/CÓDIGO.">
+            <Field
+              label="Código"
+              required
+              htmlFor="p-code"
+              error={errors.code}
+              hint="Vai no link: orvya.net/convenios/CÓDIGO."
+            >
               <TextInput
                 id="p-code"
                 value={form.code}
@@ -211,7 +221,12 @@ function PartnerModal({ partner, onClose }: { partner: Partner | null; onClose: 
                 onChange={(e) => set('code', e.target.value.toUpperCase())}
               />
             </Field>
-            <Field label="Cupom" htmlFor="p-coupon" hint="Crie antes na aba Cupons.">
+            <Field
+              label="Cupom"
+              htmlFor="p-coupon"
+              error={errors.couponCode}
+              hint="Crie antes na aba Cupons."
+            >
               <TextInput
                 id="p-coupon"
                 value={form.couponCode ?? ''}
