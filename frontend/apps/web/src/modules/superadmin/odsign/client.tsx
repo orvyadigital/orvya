@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { Banner, Button, Field, Modal, ModalActions, PasswordInput, TextInput, useToast } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
+import { unanswered } from '@/modules/odsign/api';
 import { useSaPerms } from '../ui';
 
 // Conversa das telas com o ODSign, sempre pelo servidor do Orvya (docs/modulos/console-odsign.md).
@@ -243,6 +244,8 @@ function ConfirmIdentityModal({ asks, onClose }: { asks: Asks; onClose: (ok: boo
 }
 
 export type OdsMethod = 'POST' | 'PUT' | 'DELETE';
+const UNCONFIRMED =
+  'O ODSign não confirmou este pedido, que pode ter sido atendido. Confira a situação antes de repetir.';
 
 /**
  * Uma ação no ODSign: avisa o andamento, mostra a mensagem de lá, pede "Confirme que é você" quando precisa (e repete o pedido),
@@ -297,7 +300,10 @@ export function useOdsAction() {
         // A entrada venceu no meio: a página volta a pedir a conta do ODSign.
         if (e instanceof ApiError && ['ODSIGN_SIGN_IN', 'ODSIGN_OFF'].includes(e.code))
           void client.invalidateQueries({ queryKey: [...ODS_KEY, 'connection'] });
-        toast.error(errorMessage(e), { id });
+        // Sem confirmação, as páginas são relidas: é nelas que a pessoa confere antes de repetir.
+        const unconfirmed = unanswered(e);
+        if (unconfirmed) void client.invalidateQueries({ queryKey: [...ODS_KEY, 'page'] });
+        toast.error(unconfirmed ? UNCONFIRMED : errorMessage(e), { id });
         return null;
       } finally {
         setPending(false);

@@ -53,7 +53,7 @@ export function UsageTab({
   refreshing: boolean;
 }) {
   const { has, canWrite } = useOds();
-  const { askRun } = useOdsAsk();
+  const { askRun, pending } = useOdsAsk();
   const client = useQueryClient();
   const navigate = useNavigate();
   const { stats, counts } = usage;
@@ -107,8 +107,9 @@ export function UsageTab({
     );
   const menu = (i: UsageInvoiceRow): MenuItem[] => {
     const open = i.status === 'open' && canWrite;
+    // Com um pedido em andamento, o que cobra ou dispensa espera a resposta.
     return [
-      { label: 'Cobrar no cartão agora', hidden: !open, onClick: () => void charge(i) },
+      { label: 'Cobrar no cartão agora', hidden: !open, disabled: pending, onClick: () => void charge(i) },
       {
         label: 'Abrir link de pagamento',
         hidden: !i.invoice_url,
@@ -120,7 +121,13 @@ export function UsageTab({
         onClick: () => navigate(odsPath.account(i.account_id, 'billing')),
       },
       { separator: true, hidden: !open },
-      { label: 'Dispensar fatura', danger: true, hidden: !open, onClick: () => void waive(i) },
+      {
+        label: 'Dispensar fatura',
+        danger: true,
+        hidden: !open,
+        disabled: pending,
+        onClick: () => void waive(i),
+      },
     ];
   };
   const accountColumns: Column<UsageAccountRow>[] = [

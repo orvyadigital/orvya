@@ -47,6 +47,10 @@ console no ar, não há por onde administrá-lo.
 O navegador só fala com o Orvya. `OdsignConsole` assina a chamada e o ODSign roda a própria rota de administração: regras, validação
 e registro continuam lá (contrato em `integracoes/console.md`, nos documentos do ODSign). Nada do ODSign é copiado para o banco daqui.
 
+Quando o ODSign não confirma uma mudança (sem resposta ou com erro dele), ela pode ter acontecido: a tela diz para conferir antes de
+repetir e relê a página, e nada é repetido sozinho. Cobrança no cartão vai uma por vez, de quem for; sem confirmação, outra só passa depois
+de 5 minutos.
+
 | Onde | O quê |
 |---|---|
 | `backend/app/Modules/OdsignConsole` | chave, entrada, assinatura, áreas e repasse (`/superadmin/odsign/...`) |

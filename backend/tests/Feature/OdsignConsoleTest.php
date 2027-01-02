@@ -157,6 +157,46 @@ class OdsignConsoleTest extends TestCase
         $client->get('/superadmin/odsign/data/contas')->assertStatus(502);
     }
 
+    public function test_a_change_without_confirmation_says_to_check_before_repeating(): void
+    {
+        $check = 'pode ter sido atendido. Confira a situação antes de repetir.';
+        $client = $this->connected();
+        $this->answers['POST /superadmin/cobrancas/avulsa'] = [500, ['message' => 'detalhe interno']];
+        $failed = $client->post('/superadmin/odsign/data/cobrancas/avulsa', ['value' => '10.00'])->assertStatus(502);
+        $this->assertStringContainsString($check, (string) $failed->json('error.message'));
+        Http::swap(new Factory);
+        Http::fake(fn () => throw new ConnectionException('tempo esgotado'));
+        $silent = $client->put('/superadmin/odsign/data/contas/7', ['name' => 'A'])->assertStatus(502);
+        $this->assertStringContainsString($check, (string) $silent->json('error.message'));
+        // Ler de novo não muda nada.
+        $read = $client->get('/superadmin/odsign/data/contas')->assertStatus(502);
+        $this->assertStringContainsString('Tente de novo em instantes', (string) $read->json('error.message'));
+    }
+
+    public function test_a_card_charge_goes_again_only_when_the_previous_one_is_known(): void
+    {
+        $client = $this->connected();
+        $invoice = '/superadmin/odsign/data/cobrancas/uso/5/cobrar';
+        // Cartão recusado é resposta: dá para cobrar de novo.
+        $this->answers['POST /superadmin/cobrancas/uso/5/cobrar'] = [422, ['message' => 'Cartão recusado.']];
+        $client->post($invoice)->assertStatus(422);
+        $client->post($invoice)->assertStatus(422);
+
+        $this->answers['POST /superadmin/cobrancas/uso/5/cobrar'] = [504, []];
+        $client->post($invoice)->assertStatus(502);
+        $this->answers = [];
+        // Nem por outra pessoa do painel nem pela página da conta.
+        $other = $this->connected();
+        $other->post($invoice)->assertStatus(409)->assertJsonPath('error.code', 'ODSIGN_CHARGE_IN_PROGRESS');
+        $client->post('/superadmin/odsign/data/cobrancas/uso/conta/7/cobrar')->assertStatus(409);
+        $this->assertSame([], $this->sent);
+        $client->post('/superadmin/odsign/data/cobrancas/9/reenviar')->assertOk();
+
+        $this->travel(6)->minutes();
+        $client->post($invoice)->assertOk();
+        $client->post('/superadmin/odsign/data/cobrancas/uso/conta/7/cobrar')->assertOk();
+    }
+
     public function test_the_areas_of_the_panel_limit_what_each_person_opens(): void
     {
         $client = $this->connected(['CLIENTS']);

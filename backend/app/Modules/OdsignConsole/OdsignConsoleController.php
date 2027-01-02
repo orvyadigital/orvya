@@ -3,6 +3,7 @@
 namespace App\Modules\OdsignConsole;
 
 use App\Core\Context\Ctx;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequirePlatform;
@@ -14,6 +15,7 @@ use App\Core\Services\RateLimitService;
 use App\Core\Shared\Permissions;
 use App\Core\Validation\Z;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -41,6 +43,9 @@ class OdsignConsoleController extends Controller
 
     /** Quem cuida das cobranças também procura a conta pelo nome, no filtro e nos cadastros. */
     private const ALSO = ['buscar' => 'BILLING'];
+
+    /** Cobrança no cartão guardado da conta: a de uma fatura do uso ou a de tudo o que ela deve. */
+    private const CARD_CHARGE = '#^cobrancas/.+/cobrar$#D';
 
     private const FILE_FIELDS = ['certificate' => 1, 'logo' => 1, 'favicon' => 1];
 
@@ -173,7 +178,22 @@ class OdsignConsoleController extends Controller
         $request = request();
         $files = $this->files($request);
         $body = (array) self::rawBody($request);
-        $result = $this->forward($request->method(), $path, $files ? $body + ['_files' => $files] : $body);
+        // Uma por vez, de quem for: a mesma fatura chega ao cartão por mais de um caminho.
+        $charge = preg_match(self::CARD_CHARGE, $path) ? Cache::lock('odsign-console:card-charge', 300) : null;
+        if ($charge && ! $charge->get()) {
+            throw Errors::conflict('ODSIGN_CHARGE_IN_PROGRESS', 'Já há uma cobrança no cartão em andamento no ODSign. Aguarde alguns minutos e confira a fatura antes de cobrar de novo.');
+        }
+        try {
+            $result = $this->forward($request->method(), $path, $files ? $body + ['_files' => $files] : $body);
+        } catch (AppError $e) {
+            if ($e->status === 502) {
+                // A trava da cobrança fica até vencer: sem a confirmação, o cartão ainda pode ser debitado lá.
+                throw Errors::upstream('O ODSign não confirmou este pedido, que pode ter sido atendido. Confira a situação antes de repetir.');
+            }
+            $charge?->release();
+            throw $e;
+        }
+        $charge?->release();
         $this->log($request->method(), $path);
 
         return $result;

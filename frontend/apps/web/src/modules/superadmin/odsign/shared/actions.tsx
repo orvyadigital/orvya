@@ -263,6 +263,7 @@ export function useOdsPaymentActions() {
       confirm: 'Cancelar cobrança',
       danger: true,
     })) && !!(await run('POST', `/cobrancas/${p.id}/cancelar`));
+  /** Com uma ação em andamento, as que mudam ou reenviam a cobrança esperam a resposta. */
   const menu = (p: OdsPayment, opts: { account?: boolean } = {}): MenuItem[] => {
     const link = !!p.invoice_url && !p.debiting;
     const open = !odsSettled(p) && !p.debiting;
@@ -275,16 +276,23 @@ export function useOdsPaymentActions() {
       {
         label: 'Reenviar link',
         hidden: !link,
+        disabled: pending,
         onClick: () => void run('POST', `/cobrancas/${p.id}/reenviar`),
       },
-      { label: 'Marcar como paga', hidden: !open, onClick: () => void pay(p) },
+      { label: 'Marcar como paga', hidden: !open, disabled: pending, onClick: () => void pay(p) },
       {
         label: 'Ver conta',
         hidden: !opts.account,
         onClick: () => navigate(odsPath.account(p.account_id, 'billing')),
       },
       { separator: true, hidden: !open },
-      { label: 'Cancelar cobrança', danger: true, hidden: !open, onClick: () => void cancel(p) },
+      {
+        label: 'Cancelar cobrança',
+        danger: true,
+        hidden: !open,
+        disabled: pending,
+        onClick: () => void cancel(p),
+      },
     ];
   };
   return { pending, menu };

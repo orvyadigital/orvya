@@ -74,4 +74,18 @@ describe('ações no ODSign', () => {
     expect(onRefused).toHaveBeenCalledWith({ relatorio: [1] });
     expect(http.response).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['o ODSign não confirma', new ApiError(502, 'UPSTREAM_ERROR', 'Sem resposta.')],
+    ['a conexão cai', new TypeError('Failed to fetch')],
+  ])('quando %s, relê as páginas e manda conferir antes de repetir', async (_when, error) => {
+    const reread = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    http.response.mockRejectedValue(error);
+    open();
+    fireEvent.click(screen.getByText('Excluir'));
+    expect(await screen.findByText(/Confira a situação antes de repetir\./)).toBeTruthy();
+    expect(reread).toHaveBeenCalledWith({ queryKey: ['ods', 'page'] });
+    expect(http.response).toHaveBeenCalledTimes(1);
+    reread.mockRestore();
+  });
 });

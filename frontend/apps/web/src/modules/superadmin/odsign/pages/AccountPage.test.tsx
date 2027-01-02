@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -11,10 +11,10 @@ vi.mock('../../ui', async (original) => ({
   ...(await original<typeof import('../../ui')>()),
   useSaPerms: () => perms,
 }));
-const http = vi.hoisted(() => ({ get: vi.fn() }));
+const http = vi.hoisted(() => ({ get: vi.fn(), response: vi.fn() }));
 vi.mock('@/lib/api', async (original) => {
   const real = await original<typeof import('@/lib/api')>();
-  return { ...real, api: { ...real.api, get: http.get } };
+  return { ...real, api: { ...real.api, get: http.get, response: http.response } };
 });
 afterEach(() => {
   cleanup();
@@ -130,6 +130,36 @@ it('sem a área Cobrança neste painel, os botões não aparecem, mesmo com o m�
   expect(await screen.findByText('Nenhuma cobrança')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Cobrança avulsa' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Ver em Cobranças' })).toBeNull();
+});
+
+it('com uma ação da cobrança em andamento, as outras esperam a resposta', async () => {
+  http.response.mockReturnValue(new Promise(() => {}));
+  open({
+    payments: [
+      {
+        id: 9,
+        account: 'Silva Contabilidade',
+        account_id: 1,
+        value: 100,
+        due_date: '2026-12-10',
+        status: 'overdue',
+        status_label: 'Vencida',
+        billing_type: 'BOLETO',
+        description: 'Implantação',
+        invoice_url: 'https://pagamento.test/9',
+        asaas: true,
+      },
+    ],
+  });
+  await openMenu('Ações da cobrança de 10/12/2026');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Reenviar link' }));
+  await waitFor(() => expect(http.response).toHaveBeenCalledTimes(1));
+  await openMenu('Ações da cobrança de 10/12/2026');
+  const waits = (name: string) =>
+    screen.getByRole('menuitem', { name }).getAttribute('aria-disabled') === 'true';
+  for (const name of ['Reenviar link', 'Marcar como paga', 'Cancelar cobrança'])
+    expect(waits(name), name).toBe(true);
+  expect(waits('Abrir link de pagamento')).toBe(false);
 });
 
 it('quem só consulta abre pela conta o acesso de atendimento, sem nada que mude a conta', async () => {
