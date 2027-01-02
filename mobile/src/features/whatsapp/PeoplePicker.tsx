@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, ScrollView, StyleSheet } from 'react-native';
 import { Chip } from '@/components/Badge';
 import { SearchField } from '@/components/Field';
+import { ListFooter } from '@/components/Screen';
 import { OptionRow } from '@/components/Select';
 import { ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
-import { NO_FILTERS } from '@/features/contatos/filters';
 import { KindIcon } from '@/features/contatos/KindIcon';
 import { phoneType } from '@/features/contatos/labels';
-import { useContacts } from '@/features/contatos/queries';
+import { useContactBook } from '@/features/contatos/queries';
 import type { ContactKind } from '@/features/contatos/types';
 import { whatsAppNumber } from '@/features/mensagens/whatsapp';
+import { useScreenful } from '@/lib/lists';
 import { colors, space } from '@/theme';
 import { MAX_PEOPLE } from './groups';
 
@@ -77,7 +78,7 @@ export function PeoplePicker({
   inside?: Set<string>;
 }) {
   const [q, setQ] = useState('');
-  const contacts = useContacts({ ...NO_FILTERS, q }, active);
+  const contacts = useContactBook(q, active);
   const rows: (Person & { id: string; kind: ContactKind; type?: string | null })[] = contacts.items.flatMap(
     ({ id, name, kind, phones }) =>
       phones
@@ -95,6 +96,7 @@ export function PeoplePicker({
   if (typed && !rows.some((row) => keyOf(row) === typed))
     rows.unshift({ id: 'digitado', name: q.trim(), kind: 'PERSON', phone: q.trim() });
   const { query } = contacts;
+  const looking = useScreenful(contacts, rows.length);
   return (
     <>
       <ChosenPeople choice={choice} />
@@ -128,16 +130,23 @@ export function PeoplePicker({
             />
           );
         }}
+        ListFooterComponent={<ListFooter query={query} visible={rows.length > 0} />}
         ListEmptyComponent={
-          query.error && !query.data ? (
-            <ErrorState compact error={query.error} onRetry={() => void query.refetch()} />
-          ) : query.isPending ? (
+          query.error ? (
+            <ErrorState
+              compact
+              error={query.error}
+              onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}
+            />
+          ) : looking ? (
             <ActivityIndicator color={colors.muted} style={styles.message} />
           ) : (
             <Text tone="muted" align="center" style={styles.message}>
-              {q
-                ? 'Nenhum contato com celular. Digite o número com DDD para usá-lo.'
-                : 'Nenhum contato com celular no cadastro. Digite um número com DDD.'}
+              {query.hasNextPage
+                ? 'Ainda não apareceu ninguém com celular. Pesquise pelo nome ou digite um número com DDD.'
+                : q
+                  ? 'Nenhum contato com celular. Digite o número com DDD para usá-lo.'
+                  : 'Nenhum contato com celular no cadastro. Digite um número com DDD.'}
             </Text>
           )
         }

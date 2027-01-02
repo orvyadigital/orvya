@@ -1,7 +1,16 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
-import { ANA, CONTEXT, listItem } from '../dados/contatos';
-import { ATTENDANT, connection, group, list, opened, openedGroup, summary } from '../dados/whatsapp';
+import { ANA, CONTEXT, listItem, PADARIA } from '../dados/contatos';
+import {
+  ATTENDANT,
+  connection,
+  group,
+  groupRow,
+  list,
+  opened,
+  openedGroup,
+  summary,
+} from '../dados/whatsapp';
 import { chooseFromMenus } from '../menu';
 import { fireEvent, openScreen, person, screen, server, waitFor } from '../telas';
 import { ContactScreen } from '@/features/whatsapp/ContactScreen';
@@ -132,6 +141,19 @@ describe('dados do contato', () => {
     });
   });
 
+  test('"Adicionar ao grupo" acha o grupo que só aparece na segunda página', async () => {
+    const left = groupRow({ group: { size: 3, left: true, admin: false, canSend: false } });
+    await open(opened(), {
+      'GET /whatsapp/conversations': ({ query }: { query: URLSearchParams }) =>
+        query.get('cursor')
+          ? list([groupRow({ id: 'g2', name: 'Inventário' })])
+          : { ...list([left]), nextCursor: '1' },
+    });
+    await press('Adicionar ao grupo');
+    expect(await button(/^Inventário/)).toBeTruthy();
+    expect(screen.queryByText('O escritório ainda não está em nenhum grupo.')).toBeNull();
+  });
+
   test('sem resposta, o grupo pede para conferir antes, e criar de novo repete o mesmo pedido', async () => {
     const post = jest.spyOn(api, 'post');
     await open(opened(), { 'POST /whatsapp/groups': lose });
@@ -194,6 +216,17 @@ describe('dados do grupo', () => {
       }),
     );
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Remover ~Bruno?' }));
+  });
+
+  test('a escolha de membros acha quem só aparece depois de uma página sem celular', async () => {
+    const mute = { ...list([listItem(PADARIA) as never]), nextCursor: '1' };
+    await open(openedGroup(), {
+      'GET /contacts': ({ query }: { query: URLSearchParams }) =>
+        query.get('cursor') ? list([contact as never]) : mute,
+    });
+    await fireEvent.press((await screen.findAllByRole('button', { name: 'Adicionar membros' }))[0]);
+    expect(await button(/^Ana Souza Lima, /)).toBeTruthy();
+    expect(screen.queryByText(/^Nenhum contato com celular/)).toBeNull();
   });
 
   test('avisa quem não entrou, e por quê', async () => {

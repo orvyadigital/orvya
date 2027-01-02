@@ -79,6 +79,28 @@ export function useCursorList<T extends { id: string }, P extends CursorPage<T> 
   return { items, total: pages?.[0]?.total, first: pages?.[0], query, loadMore };
 }
 
+/** Com menos linhas que isto, a tela não enche, e sem rolar ninguém pede a página seguinte. */
+const SCREENFUL = 15;
+/** Até quantas páginas vêm sozinhas. Depois, a pessoa pesquisa. */
+const AUTO_PAGES = 5;
+
+/**
+ * Para a lista que deixa itens de fora no aparelho: uma página pode não render linha nenhuma, e as seguintes vêm sozinhas
+ * até as linhas encherem a tela. Devolve se ainda está procurando: até lá, não dá para dizer que não há ninguém.
+ */
+export function useScreenful(
+  { query, loadMore }: Pick<CursorList<{ id: string }>, 'query' | 'loadMore'>,
+  rows: number,
+) {
+  const pages = query.data?.pages.length ?? 0;
+  const short = !query.isPlaceholderData && rows < SCREENFUL && pages < AUTO_PAGES;
+  useEffect(() => {
+    if (pages && short) loadMore();
+  }, [pages, short, loadMore]);
+  const waiting = query.isPending || query.isPlaceholderData;
+  return waiting || (short && query.hasNextPage && !query.isFetchNextPageError);
+}
+
 /** Puxar para atualizar: gira só enquanto a pessoa pediu, não nas atualizações de fundo. */
 export function useRefresh(refresh: () => Promise<unknown>) {
   const [refreshing, setRefreshing] = useState(false);

@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet } from 'react-native';
 import { Button } from '@/components/Button';
 import { SearchField } from '@/components/Field';
+import { ListFooter } from '@/components/Screen';
 import { OptionRow } from '@/components/Select';
 import { Sheet } from '@/components/Sheet';
 import { ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
+import { useScreenful } from '@/lib/lists';
 import { colors, space } from '@/theme';
 import { useConversations } from './api';
 import { ContactAvatar } from './ContactAvatar';
@@ -70,6 +72,7 @@ export function PickGroupSheet({
   const add = useAddPeople();
   const { query } = groups;
   const inside = groups.items.filter(({ group }) => group && !group.left);
+  const looking = useScreenful(groups, inside.length);
   return (
     <Sheet
       open={open}
@@ -98,14 +101,23 @@ export function PickGroupSheet({
             onPress={() => add.mutate({ id: item.id, phones: [phone] }, { onSuccess: onClose })}
           />
         )}
+        ListFooterComponent={<ListFooter query={query} visible={inside.length > 0} />}
         ListEmptyComponent={
-          query.error && !query.data ? (
-            <ErrorState compact error={query.error} onRetry={() => void query.refetch()} />
-          ) : query.isPending ? (
+          query.error ? (
+            <ErrorState
+              compact
+              error={query.error}
+              onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}
+            />
+          ) : looking ? (
             <ActivityIndicator color={colors.muted} style={styles.message} />
           ) : (
             <Text tone="muted" align="center" style={styles.message}>
-              {q ? 'Nenhum grupo encontrado' : 'O escritório ainda não está em nenhum grupo.'}
+              {query.hasNextPage
+                ? 'Ainda não apareceu nenhum grupo de que o escritório participe. Pesquise pelo nome.'
+                : q
+                  ? 'Nenhum grupo encontrado'
+                  : 'O escritório ainda não está em nenhum grupo.'}
             </Text>
           )
         }

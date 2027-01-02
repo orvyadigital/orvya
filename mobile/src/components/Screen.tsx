@@ -355,7 +355,14 @@ export function PagedList<T extends { id: string }>({
   );
 }
 
-function ListFooter({ query, visible }: { query: CursorList<{ id: string }>['query']; visible: boolean }) {
+/** O fim de uma lista paginada: a página seguinte chegando ou, se ela falhou, o "Tentar novamente". */
+export function ListFooter({
+  query,
+  visible,
+}: {
+  query: CursorList<{ id: string }>['query'];
+  visible: boolean;
+}) {
   if (!visible) return null;
   if (query.isFetchingNextPage) return <ActivityIndicator color={colors.muted} style={styles.more} />;
   if (query.isFetchNextPageError)

@@ -39,6 +39,7 @@ import { whatsAppNumber } from '@/features/mensagens/whatsapp';
 import { usePerms } from '@/lib/auth';
 import { ApiError } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
+import { useScreenful } from '@/lib/lists';
 import { goBack } from '@/lib/navigation';
 import { useBackClose } from '@/lib/useBackClose';
 import { colors, column, radius, size, space } from '@/theme';
@@ -59,10 +60,6 @@ const ROW = 56;
 const HEADING = 44;
 /** Quantas pessoas aparecem em "Contatos frequentes". */
 const FREQUENT = 4;
-/** Contatos sem celular ficam de fora: com menos linhas que isto, a tela não enche, e a página seguinte vem sozinha. */
-const SCREENFUL = 15;
-/** Até quantas páginas vêm sozinhas. Depois, a pessoa pesquisa ou escolhe uma letra. */
-const AUTO_PAGES = 5;
 /** A pesquisa sobe para o lugar do título. */
 const RISE_MS = 250;
 const PHONE = /^[\d\s()+.-]+$/;
@@ -197,11 +194,8 @@ function People({ usable }: { usable: ConnectionLite[] }) {
         },
       ].filter(({ data }) => data.length > 0);
 
-  const pages = query.data?.pages.length ?? 0;
-  const short = !query.isPlaceholderData && people.length < SCREENFUL && pages < AUTO_PAGES;
-  useEffect(() => {
-    if (pages && short) loadMore();
-  }, [pages, short, loadMore]);
+  // Quem não tem celular fica de fora: as páginas vêm até encher a tela.
+  useScreenful(contacts, people.length);
 
   const list = useRef<ComponentRef<typeof SectionList>>(null);
   const [top, setTop] = useState(0);

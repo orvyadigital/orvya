@@ -31,13 +31,14 @@ export function useContacts(filters: ContactFilters, enabled = true) {
 }
 
 /**
- * Os contatos em ordem alfabética, para escolher com quem falar. As páginas são maiores: a letra tocada no índice pode estar
- * no fim da lista.
+ * Os contatos em ordem alfabética, para escolher com quem falar. As páginas são maiores: quem não tem celular fica de fora,
+ * e a letra tocada no índice pode estar no fim da lista.
  */
-export const useContactBook = (q: string) =>
+export const useContactBook = (q: string, enabled = true) =>
   useCursorList<ContactListItem, ContactsPage>({
     queryKey: ['contacts', 'book', q],
     fetchPage: (cursor, signal) => fetchContacts({ ...NO_FILTERS, q }, cursor, signal, cursor ? 200 : 60),
+    enabled,
   });
 
 export const contactKey = (id: string) => ['contacts', 'detail', id];
