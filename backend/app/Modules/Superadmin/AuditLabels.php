@@ -517,6 +517,7 @@ final class AuditLabels
         'financial.charge.remove' => 'Cobrança excluída',
         'financial.charge.carnet.cancel' => 'Carnê cancelado',
         'financial.charge.partialRefund' => 'Cobrança estornada em parte',
+        'financial.charge.paidAgain' => 'Cobrança paga com a fatura já recebida',
         'financial.charge.contact' => 'Contato da cobrança definido',
         'financial.charge.link' => 'Cobrança vinculada ao lançamento',
         'financial.charge.invoice' => 'Nota fiscal da cobrança emitida',

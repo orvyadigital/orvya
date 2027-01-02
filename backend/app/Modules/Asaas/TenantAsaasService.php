@@ -11,6 +11,7 @@ use App\Core\Shared\Money;
 use App\Core\Shared\Validators;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
+use App\Models\AuditLog;
 use App\Models\Bill;
 use App\Models\Contact;
 use App\Models\Expense;
@@ -1436,6 +1437,9 @@ class TenantAsaasService
                 FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)->update(['settled' => true, 'settledAt' => self::dateOf($paidDate), 'chargePaidValue' => number_format((float) $value, 2, '.', ''), 'chargeNetValue' => number_format((float) $net, 2, '.', '')] + $statusField + $mark);
             }
             if ($bill) {
+                if ($manual instanceof Carbon) {
+                    $this->audit->log(['action' => 'financial.charge.paidAgain', 'entity' => 'Bill', 'entityId' => $bill->id, 'before' => ['paidAt' => self::isoOf($manual)], 'after' => ['chargeExternalId' => (string) $paymentId, 'paidAt' => $paidDate]], 'pgsql');
+                }
                 Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update(['status' => 'PAID', 'paidAt' => self::dateOf($paidDate)] + $statusField + $mark);
                 BillingService::receiveHonoraries($tenantId, $bill->id, $bill->taxes);
                 Expense::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'REIMBURSED']);
@@ -1505,20 +1509,11 @@ class TenantAsaasService
         }
 
         if ($event === 'PAYMENT_REFUNDED' || $event === 'PAYMENT_RECEIVED_IN_CASH_UNDONE') {
-            $reopenStatus = static fn (Carbon $d) => strcmp(self::isoOf($d), self::todaySP()) < 0 ? 'OVERDUE' : 'OPEN';
-            $refundStatus = $event === 'PAYMENT_REFUNDED' ? ['chargeStatus' => 'REFUNDED'] : $statusField;
-            if ($entry) {
-                FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)->update(['settled' => false, 'settledAt' => null] + $refundStatus + $mark);
-            }
-            if ($bill) {
-                Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update(['status' => $reopenStatus($bill->dueDate), 'paidAt' => null] + $refundStatus + $mark);
-                Honorary::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'BILLED', 'receivedValue' => null]);
-                Expense::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'BILLED']);
-            }
+            $outcome = $this->undoPayment($tenantId, (string) $paymentId, $bill, $entry, ($event === 'PAYMENT_REFUNDED' ? ['chargeStatus' => 'REFUNDED'] : $statusField) + $mark);
             if ($event === 'PAYMENT_REFUNDED') {
                 $this->noticeFinance($tenantId, [
                     'title' => 'Pagamento estornado: '.$this->payerName($evt->accountId, $p, $bill, $entry).self::amount($p['value'] ?? null),
-                    'body' => 'O pagamento foi devolvido ao cliente pelo provedor de cobrança. '.($bill ? 'A fatura' : 'O lançamento').' voltou a ficar em aberto.',
+                    'body' => "O pagamento foi devolvido ao cliente pelo provedor de cobrança. $outcome",
                     'link' => self::recordLink($bill, $entry), 'prefKey' => 'financial', 'dedupeKey' => "charge-refund:total:$paymentId",
                 ], $afterCommit);
             }
@@ -1537,6 +1532,44 @@ class TenantAsaasService
         }
 
         return 'IGNORED';
+    }
+
+    /**
+     * Desfaz a baixa dada pelo provedor e diz, para o aviso, como ficou o registro. Só este pagamento se desfaz: a fatura
+     * que já estava recebida por fora quando ele chegou continua paga, com a data de antes.
+     *
+     * @param  array<string, mixed>  $status
+     */
+    private function undoPayment(string $tenantId, string $paymentId, ?Bill $bill, ?FinancialEntry $entry, array $status): string
+    {
+        $before = $bill?->status === 'PAID' ? self::paidBefore($bill, $paymentId) : null;
+        if ($entry) {
+            FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)
+                ->update(($before ? ['settledAt' => $before, 'chargePaidValue' => null, 'chargeNetValue' => null] : ['settled' => false, 'settledAt' => null]) + $status);
+        }
+        if ($bill && $before) {
+            Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update(['paidAt' => $before] + $status);
+
+            return 'A fatura continua paga pela baixa dada à mão em '.$before->format('d/m/Y').'. Se as duas eram o mesmo pagamento, desfaça o pagamento da fatura.';
+        }
+        if ($bill) {
+            $open = strcmp(self::isoOf($bill->dueDate), self::todaySP()) < 0 ? 'OVERDUE' : 'OPEN';
+            Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update(['status' => $open, 'paidAt' => null] + $status);
+            Honorary::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'BILLED', 'receivedValue' => null]);
+            Expense::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'BILLED']);
+        }
+
+        return ($bill ? 'A fatura' : 'O lançamento').' voltou a ficar em aberto.';
+    }
+
+    /** Data da baixa à mão que a fatura já tinha quando este pagamento chegou; nulo se não havia ou se foi desfeita depois. */
+    private static function paidBefore(Bill $bill, string $paymentId): ?Carbon
+    {
+        $last = AuditLog::query()->where('entity', 'Bill')->where('entityId', $bill->id)->whereIn('action', ['financial.charge.paidAgain', 'financial.bill.reopen'])
+            ->orderByDesc('createdAt')->first(['before', 'after']);
+        $date = data_get($last?->after, 'chargeExternalId') === $paymentId ? data_get($last?->before, 'paidAt') : null;
+
+        return is_string($date) ? self::dateOf($date) : null;
     }
 
     /**

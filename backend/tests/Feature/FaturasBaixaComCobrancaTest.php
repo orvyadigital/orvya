@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Alert;
 use App\Models\FinancialAccount;
 use App\Models\FinancialEntry;
+use App\Models\Honorary;
 use Tests\TestCase;
 
 /** Baixa manual e reabertura de fatura com boleto/PIX emitido no provedor. */
@@ -85,6 +87,47 @@ class FaturasBaixaComCobrancaTest extends TestCase
         $this->providerEvent($s, 'PAYMENT_REFUNDED', $pay);
         $this->assertSame('OPEN', $this->billOf($s)->status);
         $s['client']->post("/financial/bills/{$s['bill']['id']}/cancel")->assertOk()->assertJsonPath('status', 'CANCELED');
+    }
+
+    public function test_estorno_do_boleto_de_fatura_ja_recebida_por_fora_mantem_a_baixa_anterior(): void
+    {
+        $s = $this->officeWithBill();
+        $pay = $this->issueCharge($s);
+        $url = "/financial/bills/{$s['bill']['id']}";
+        $day = gmdate('Y-m-d', (int) strtotime(self::today().' -3 days'));
+        $s['client']->post("$url/mark-paid", ['date' => $day, 'cancelCharge' => false])->assertOk();
+        $state = function () use ($s): array {
+            [$bill, $entry] = [$this->billOf($s), FinancialEntry::admin()->findOrFail($s['bill']['entryId'])];
+
+            return [$bill->status, $bill->chargeStatus, $bill->paidAt?->format('Y-m-d'), $entry->settled, $entry->settledAt?->format('Y-m-d'), $entry->chargePaidValue, Honorary::admin()->find($s['hons'][0]['id'])->status];
+        };
+        // Recebimento marcado e desfeito no provedor: a baixa de antes volta, com a data dela.
+        $this->providerEvent($s, 'PAYMENT_RECEIVED', $pay, ['status' => 'RECEIVED_IN_CASH']);
+        $this->assertSame(['PAID', 'RECEIVED_IN_CASH', self::today(), true, self::today(), '938.5', 'RECEIVED'], $state());
+        $this->providerEvent($s, 'PAYMENT_RECEIVED_IN_CASH_UNDONE', $pay, ['status' => 'PENDING']);
+        $this->assertSame(['PAID', 'PENDING', $day, true, $day, null, 'RECEIVED'], $state());
+
+        // O cliente também pagou o boleto, e o escritório devolveu esse segundo pagamento.
+        $this->providerEvent($s, 'PAYMENT_RECEIVED', $pay);
+        $this->providerEvent($s, 'PAYMENT_REFUNDED', $pay);
+        $this->assertSame(['PAID', 'REFUNDED', $day, true, $day, null, 'RECEIVED'], $state());
+        $notice = Alert::admin()->where('tenantId', $s['tenant']->id)->where('title', 'like', 'Pagamento estornado%')->sole();
+        $this->assertStringContainsString('continua paga pela baixa dada à mão em '.date('d/m/Y', (int) strtotime($day)), (string) $notice->body);
+        $s['client']->post("$url/reopen")->assertOk()->assertJsonPath('status', 'OPEN');
+    }
+
+    public function test_estorno_reabre_a_fatura_quando_a_baixa_a_mao_ja_tinha_sido_desfeita(): void
+    {
+        $s = $this->officeWithBill();
+        $pay = $this->issueCharge($s);
+        $url = "/financial/bills/{$s['bill']['id']}";
+        $s['client']->post("$url/mark-paid", ['date' => self::today(), 'cancelCharge' => false])->assertOk();
+        $this->providerEvent($s, 'PAYMENT_RECEIVED', $pay, ['status' => 'RECEIVED_IN_CASH']);
+        $this->providerEvent($s, 'PAYMENT_RECEIVED_IN_CASH_UNDONE', $pay, ['status' => 'PENDING']);
+        $s['client']->post("$url/reopen")->assertOk();
+        $this->providerEvent($s, 'PAYMENT_RECEIVED', $pay);
+        $this->providerEvent($s, 'PAYMENT_REFUNDED', $pay);
+        $this->assertSame(['OPEN', 'REFUNDED', null], [$this->billOf($s)->status, $this->billOf($s)->chargeStatus, $this->billOf($s)->paidAt]);
     }
 
     public function test_recuperada_contestada_ou_em_estorno_tambem_nao_se_desfaz_a_mao(): void
