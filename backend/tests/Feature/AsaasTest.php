@@ -904,7 +904,7 @@ class AsaasTest extends TestCase
         $category = FinancialCategory::admin()->where('tenantId', $t['tenant']->id)->where('allowsEntries', true)->where('name', 'Honorários')->firstOrFail();
         $webhooks = app(WebhooksService::class);
         $pid = 'pay_'.self::uid();
-        $entry = FinancialEntry::admin()->create(['tenantId' => $t['tenant']->id, 'direction' => 'IN', 'kind' => 'STANDALONE', 'dueDate' => Carbon::parse('2026-10-25'), 'description' => 'Refund ordering', 'value' => '100', 'categoryId' => $category->id, 'accountId' => $t['account']->id, 'createdById' => $t['user']->id, 'chargeExternalId' => $pid, 'chargeStatus' => 'RECEIVED', 'settled' => true]);
+        $entry = FinancialEntry::admin()->create(['tenantId' => $t['tenant']->id, 'direction' => 'IN', 'kind' => 'STANDALONE', 'dueDate' => Carbon::parse('2026-10-25'), 'description' => 'Refund ordering', 'value' => '100', 'categoryId' => $category->id, 'accountId' => $t['account']->id, 'createdById' => $t['user']->id, 'chargeExternalId' => $pid, 'chargeStatus' => 'RECEIVED', 'settled' => true, 'chargePaidValue' => '100', 'chargeNetValue' => '95']);
         $event = function (string $type, string $status, string $at) use (&$pid, $t, $entry) {
             return WebhookEvent::admin()->create(['provider' => 'SYNTHETIC', 'externalId' => self::uid(), 'scope' => 'TENANT', 'tenantId' => $t['tenant']->id, 'accountId' => $t['account']->id, 'eventType' => $type, 'eventCreatedAt' => Carbon::parse($at), 'payload' => ['payment' => ['id' => $pid, 'externalReference' => "entry:{$entry->id}", 'status' => $status, 'value' => 100, 'netValue' => 95, 'paymentDate' => '2026-10-27']]]);
         };

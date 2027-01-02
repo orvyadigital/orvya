@@ -361,20 +361,28 @@ class AsaasEventosTest extends TestCase
 
     public function test_estorno_que_chega_sem_o_recebimento_mantem_a_baixa_dada_a_mao(): void
     {
-        foreach ([true, false] as $withBill) {
-            [$t, $bill, $p] = $this->charged($withBill);
-            $day = Carbon::parse(self::addDays(self::todaySP(), -2).'T00:00:00Z');
-            FinancialEntry::admin()->where('id', $t['entry']->id)->update(['settled' => true, 'settledAt' => $day]);
-            if ($bill) {
-                Bill::admin()->where('id', $bill->id)->update(['status' => 'PAID', 'paidAt' => $day]);
+        // A contestação e a atualização gravam a situação de pago, mesmo sem o aviso do recebimento.
+        foreach ([null, 'CHARGEBACK_REQUESTED', 'RECEIVED'] as $seen) {
+            foreach ([true, false] as $withBill) {
+                [$t, $bill, $p] = $this->charged($withBill);
+                $day = Carbon::parse(self::addDays(self::todaySP(), -2).'T00:00:00Z');
+                FinancialEntry::admin()->where('id', $t['entry']->id)->update(['settled' => true, 'settledAt' => $day]);
+                if ($bill) {
+                    Bill::admin()->where('id', $bill->id)->update(['status' => 'PAID', 'paidAt' => $day]);
+                }
+                if ($seen) {
+                    $this->asaasEvent($t, $seen === 'RECEIVED' ? 'PAYMENT_UPDATED' : "PAYMENT_$seen", ['status' => $seen] + $p, self::at(1));
+                    $this->assertSame($seen, $this->entry($t)->chargeStatus);
+                }
+                $this->asaasEvent($t, 'PAYMENT_REFUNDED', ['status' => 'REFUNDED'] + $p, self::at(2));
+                $entry = $this->entry($t);
+                $this->assertSame([true, 'REFUNDED', $day->format('Y-m-d')], [$entry->settled, $entry->chargeStatus, $entry->settledAt?->format('Y-m-d')]);
+                if ($bill) {
+                    $this->assertSame('PAID', Bill::admin()->findOrFail($bill->id)->status);
+                }
+                $alerts = $this->alerts($t);
+                $this->assertStringContainsString('continua com a baixa dada à mão', (string) end($alerts)->body);
             }
-            $this->asaasEvent($t, 'PAYMENT_REFUNDED', ['status' => 'REFUNDED'] + $p);
-            $entry = $this->entry($t);
-            $this->assertSame([true, 'REFUNDED', $day->format('Y-m-d')], [$entry->settled, $entry->chargeStatus, $entry->settledAt?->format('Y-m-d')]);
-            if ($bill) {
-                $this->assertSame('PAID', Bill::admin()->findOrFail($bill->id)->status);
-            }
-            $this->assertStringContainsString('continua com a baixa dada à mão', $this->alerts($t)[0]->body);
         }
     }
 

@@ -1567,8 +1567,11 @@ class TenantAsaasService
     private function undoPayment(string $tenantId, string $paymentId, ?Bill $bill, ?FinancialEntry $entry, array $status): string
     {
         $paid = $bill ? $bill->status === 'PAID' : (bool) $entry?->settled;
-        if (! in_array($bill->chargeStatus ?? $entry?->chargeStatus, EntryValue::PAID_STATUSES, true)) {
-            // O recebimento não chegou a ser aplicado aqui (o aviso dele se perdeu): a baixa que houver é a dada à mão.
+        // Quem diz que o recebimento foi aplicado é o valor pago, gravado só com a baixa dele: a contestação e a atualização
+        // gravam a situação mesmo quando o aviso do recebimento se perdeu.
+        $applied = $entry ? $entry->chargePaidValue !== null : in_array($bill?->chargeStatus, EntryValue::PAID_STATUSES, true);
+        if (! $applied) {
+            // O recebimento não chegou a ser aplicado aqui: a baixa que houver é a dada à mão.
             foreach (array_filter([$bill, $entry]) as $row) {
                 $row::query()->where('id', $row->id)->where('tenantId', $tenantId)->update($status);
             }
