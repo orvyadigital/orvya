@@ -227,6 +227,9 @@ class EfiTelasTest extends TestCase
         $this->efi->loseNext["/v1/charge/$id/metadata"] = 500;
         $link($first)->assertStatus(502);
         $this->assertSame(["entry-{$first->id}", null], [$this->efi->charges[$id]['custom_id'], $linked($first)]);
+        // A lista, já com a referência lida da Efí, continua oferecendo o vínculo.
+        $listed = static fn () => array_intersect_key(collect($t['client']->get("/financial/charges?accountId={$t['account']->id}")->assertOk()->json('items'))->firstWhere('id', (string) $id), ['origin' => 0, 'linkable' => 0]);
+        $this->assertSame(['origin' => 'entry', 'linkable' => true], $listed());
 
         // Enquanto um vínculo está em andamento, outro espera; terminado, a cobrança é só do primeiro.
         [$meanwhile, $done] = [null, false];
@@ -241,6 +244,7 @@ class EfiTelasTest extends TestCase
         $link($second)->assertOk()->assertJsonPath('chargeExternalId', (string) $id);
         $this->assertSame([409, 'CHARGE_IN_PROGRESS'], [$meanwhile?->status(), $meanwhile?->json('error.code')]);
         $link($first)->assertStatus(409)->assertJsonPath('error.code', 'CHARGE_ALREADY_LINKED');
+        $this->assertFalse($listed()['linkable']);
         $this->assertSame(["entry-{$second->id}", (string) $id, null], [$this->efi->charges[$id]['custom_id'], $linked($second), $linked($first)]);
     }
 
@@ -253,6 +257,10 @@ class EfiTelasTest extends TestCase
             $t['client']->post("/financial/charges/$id/link-entry", ['accountId' => $t['account']->id, 'entryId' => $entry->id])->assertStatus(409)->assertJsonPath('error.code', 'CHARGE_ALREADY_LINKED');
             $this->assertSame($ref, $this->efi->charges[$id]['custom_id']);
         }
+        $outside = (string) $this->efi->addExternal(['total' => 150000])['charge_id'];
+        $items = $t['client']->get("/financial/charges?accountId={$t['account']->id}")->assertOk()->json('items');
+        $this->assertCount(4, $items);
+        $this->assertSame([$outside], array_column(array_filter($items, static fn ($r) => $r['linkable']), 'id'));
     }
 
     public function test_painel_do_carne_com_o_gateway_real(): void

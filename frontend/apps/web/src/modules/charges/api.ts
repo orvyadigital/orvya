@@ -153,6 +153,8 @@ export interface ChargeRow {
   source?: 'ORVYA' | 'PROVIDER';
   editable: boolean;
   removable: boolean;
+  /** Na lista da Efí: a cobrança ainda não é de um registro do Orvya e pode ser vinculada a um lançamento. */
+  linkable?: boolean;
   printable: boolean;
   invoice: { id: string; status: string; number: string | null; pdfUrl: string | null } | null;
   /** Só na emissão: o que o provedor não aceitou como foi pedido (texto cortado, prazo recusado). */

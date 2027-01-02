@@ -106,12 +106,6 @@ const ASAAS_VIEW_COLUMNS = [
 const unavailableOf = (headers: Headers) =>
   (headers.get('X-Boletos-Indisponiveis') ?? '').split(',').filter(Boolean);
 type Sort = { key: SortKey; dir: 'asc' | 'desc' };
-/** Emitida fora do Orvya, avulsa, em aberto ou paga: pode ser vinculada a um lançamento. */
-const linkable = (r: ChargeRow) =>
-  r.source === 'PROVIDER' &&
-  !r.installment &&
-  (r.removable || r.group === 'RECEIVED' || r.group === 'CONFIRMED');
-
 const STATUS_ICON: Record<ChargeGroup, 'check-circle' | 'clock' | 'exclamation-circle'> = {
   RECEIVED: 'check-circle',
   CONFIRMED: 'check-circle',
@@ -586,7 +580,7 @@ export function ChargesList({
         detail: () => openDetail(r),
       });
       const link =
-        !perms.readOnly && linkable(r)
+        !perms.readOnly && r.linkable
           ? [{ label: 'Vincular a lançamento', icon: <Icon name="link" />, onClick: () => setLinking(r) }]
           : [];
       return [
@@ -673,7 +667,7 @@ export function ChargesList({
     !filters.billingType &&
     !filters.source &&
     filters.period === EMPTY_LIST_FILTERS.period;
-  const canLink = (row: ChargeRow) => row.kind !== 'CARNET' && linkable(row);
+  const canLink = (row: ChargeRow) => !!row.linkable;
   const startReview = (
     mode: BulkChargeReviewMode,
     from: ChargeRow[],

@@ -73,7 +73,7 @@ class TenantChargeMirrorOps
         [$account, $gw] = $this->accounts->credentialed($input['accountId']);
         $charge = Cache::lock('charges:link:'.Ctx::tenantId().":$id", 300)->get(function () use ($account, $gw, $id, $input) {
             $p = $this->rules->payment($gw, $id);
-            if (self::isLinked($id, $p)) {
+            if (self::linked([['id' => $id, 'source' => TenantChargeFormat::sourceOf($p), 'originId' => TenantChargeFormat::originOf($p)['id'] ?? null]])) {
                 throw Errors::conflict('CHARGE_ALREADY_LINKED', 'Esta cobrança já pertence a um registro do Orvya.');
             }
             if (! TenantChargeFormat::isEditable($p['status'] ?? null) && ! TenantChargeFormat::isPaid($p['status'] ?? null)) {
@@ -91,15 +91,22 @@ class TenantChargeMirrorOps
     }
 
     /**
-     * A cobrança é de um registro quando um lançamento ou fatura a tem, ou quando a referência dela não é de um registro
-     * deste escritório (avulsa, outro sistema). A referência de um registro que não a tem ficou de um vínculo que não
-     * chegou a ser gravado aqui: ele pode ser refeito.
+     * As cobranças que já têm dono, pelo id. A cobrança é de um registro quando um lançamento ou fatura a tem, ou quando a
+     * referência dela não é de um registro deste escritório (avulsa, outro sistema). A referência de um registro que não a
+     * tem ficou de um vínculo que não chegou a ser gravado aqui: ele pode ser refeito.
+     *
+     * @param  list<array<string, mixed>>  $charges  cada uma com `id`, `source` e `originId`, como em TenantChargeViews::view
+     * @return array<string, true>
      */
-    private static function isLinked(string $id, array $p): bool
+    public static function linked(array $charges): array
     {
-        $exists = static fn (string $column, string $value) => FinancialEntry::query()->where($column, $value)->exists() || Bill::query()->where($column, $value)->exists();
-        $origin = TenantChargeFormat::originOf($p);
+        $existing = static fn (string $column, array $values) => $values === [] ? [] : array_fill_keys([
+            ...FinancialEntry::query()->whereIn($column, $values)->pluck($column)->all(),
+            ...Bill::query()->whereIn($column, $values)->pluck($column)->all(),
+        ], true);
+        $taken = $existing('chargeExternalId', array_column($charges, 'id'));
+        $origins = $existing('id', array_values(array_filter(array_column($charges, 'originId'))));
 
-        return $exists('chargeExternalId', $id) || (Js::truthy($p['externalReference'] ?? null) && ! ($origin && $exists('id', $origin['id'])));
+        return array_fill_keys(array_column(array_filter($charges, static fn ($c) => isset($taken[$c['id']]) || ($c['source'] === 'ORVYA' && ! isset($origins[$c['originId'] ?? '']))), 'id'), true);
     }
 }

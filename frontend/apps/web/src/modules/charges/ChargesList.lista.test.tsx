@@ -296,7 +296,9 @@ const WRITES =
 
 it('02-2-25: em somente leitura o menu da Efí fica só com a consulta e o compartilhamento', async () => {
   perms.readOnly = true;
-  mockCharges('EFI', () => chargesPage([carnetRow('7'), chargeRow('b1', { source: 'PROVIDER' })]));
+  mockCharges('EFI', () =>
+    chargesPage([carnetRow('7'), chargeRow('b1', { source: 'PROVIDER', linkable: true })]),
+  );
   openList();
   for (const name of ['Ações de Cliente carnet:7', 'Ações de Cliente b1']) {
     const trigger = await screen.findByRole('button', { name });
@@ -304,6 +306,26 @@ it('02-2-25: em somente leitura o menu da Efí fica só com a consulta e o compa
     const labels = (await screen.findAllByRole('menuitem')).map((item) => item.textContent ?? '');
     expect(labels).toContain('Detalhar');
     expect(labels.filter((label) => WRITES.test(label))).toEqual([]);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  }
+});
+
+it('oferece o vínculo na cobrança sem registro, também na que ficou com a referência de um interrompido', async () => {
+  mockCharges('EFI', () =>
+    chargesPage([
+      chargeRow('b1', { origin: 'entry', linkable: true }),
+      chargeRow('b2', { origin: 'entry', linkable: false }),
+    ]),
+  );
+  openList();
+  for (const [id, offered] of [
+    ['b1', true],
+    ['b2', false],
+  ] as const) {
+    fireEvent.click(await screen.findByRole('button', { name: `Ações de Cliente ${id}` }));
+    await screen.findByRole('menuitem', { name: 'Detalhar' });
+    expect(!!screen.queryByRole('menuitem', { name: 'Vincular a lançamento' })).toBe(offered);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   }

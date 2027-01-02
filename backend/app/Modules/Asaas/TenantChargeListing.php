@@ -227,10 +227,14 @@ class TenantChargeListing
     public function list(array $q): array
     {
         ['rows' => $rows, 'charges' => $charges, 'existing' => $existing, 'mirror' => $mirror] = $this->rows($q);
-        $start = ($q['page'] - 1) * $q['pageSize'];
+        $items = array_slice($rows, ($q['page'] - 1) * $q['pageSize'], $q['pageSize']);
+        // O vínculo a um lançamento existe só no provedor com espelho, com as regras de TenantChargeMirrorOps::linkEntry.
+        $linked = $mirror === null ? null : TenantChargeMirrorOps::linked($items);
+        $linkable = static fn ($r) => $linked !== null && $r['kind'] === 'CHARGE' && ! Js::truthy($r['installment'])
+            && (TenantChargeFormat::isEditable($r['status']) || TenantChargeFormat::isPaid($r['status'])) && ! isset($linked[$r['id']]);
 
         return [
-            'items' => array_slice($rows, $start, $q['pageSize']),
+            'items' => array_map(static fn ($r) => $r + ['linkable' => $linkable($r)], $items),
             'total' => count($rows),
             'totalValue' => self::totalOf($charges),
             'chargeCount' => count($charges),
