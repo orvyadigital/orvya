@@ -20,13 +20,12 @@ import {
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { dateTime, plural } from '@/lib/format';
+import { dateTime } from '@/lib/format';
 import {
   isImporting,
   keys,
   useConnections,
   useMetaTemplates,
-  type AiMode,
   type Connection,
   type MetaTemplate,
 } from './api';
@@ -35,7 +34,6 @@ import { QrCare, ConnectQrModal } from './ConnectQrModal';
 import { ConnectModal, ConnectOptions } from './ConnectWhatsApp';
 import { WhatsAppLogo } from './WhatsAppLogo';
 import { CATEGORY_LABEL, NewTemplateModal, TemplateBadge } from './TemplateModal';
-import { useIaName } from '@/modules/captain/brand';
 
 /**
  * A situação do número, na cor do cartão (31/12/2026, pedido do dono; antes, num selo): verde funcionando, amarelo pedindo
@@ -54,14 +52,6 @@ function situation(c: Connection): { label: string; tone: keyof typeof TONE } {
     return { label: 'Conectado, pede atenção', tone: 'warning' };
   return { label: 'Conectado', tone: 'success' };
 }
-const AI_LABEL: Record<AiMode, string> = {
-  OFF: 'Desligado',
-  SUGGEST: 'Sugere respostas',
-  AUTO: 'Responde sozinho',
-};
-/** Qualidade que a Meta dá ao número, pelas reações dos clientes. */
-const QUALITY: Record<string, string> = { GREEN: 'Alta', YELLOW: 'Média', RED: 'Baixa' };
-
 /** Parte da página, com título e, à direita, um dado curto. */
 function Section({ title, aside, children }: { title: string; aside?: string; children: ReactNode }) {
   return (
@@ -149,7 +139,7 @@ export function WhatsAppSettings() {
   );
 }
 
-/** Número do escritório em um card compacto: o que muda no dia a dia em uma linha, e as ações só em ícones. */
+/** Número do escritório em um card compacto: o nome, o telefone e as ações só em ícones; embaixo, só o que pede atenção. */
 function ConnectionCard({
   connection: c,
   canReconnect,
@@ -161,7 +151,6 @@ function ConnectionCard({
   onEdit: () => void;
   onReconnect: () => void;
 }) {
-  const ia = useIaName();
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
@@ -188,26 +177,6 @@ function ConnectionCard({
     // Também na falha: outra pessoa pode ter excluído ou conectado o número antes.
     onSettled: () => qc.invalidateQueries({ queryKey: keys.all }),
   });
-  const people =
-    c.accessMode === 'ALL'
-      ? 'Todo o escritório'
-      : [
-          c.userIds.length && plural(c.userIds.length, 'pessoa', 'pessoas'),
-          c.teamIds.length && plural(c.teamIds.length, 'equipe', 'equipes'),
-        ]
-          .filter(Boolean)
-          .join(' e ') || 'Só administradores';
-  const facts = [
-    qr ? 'QR Code (não oficial)' : phone ? 'Celular + Orvya' : 'Só no Orvya',
-    people,
-    `${ia}: ${AI_LABEL[c.aiMode].toLowerCase()}${c.aiMode === 'AUTO' && c.aiAssistantName ? `, com ${c.aiAssistantName}` : ''}`,
-    qr
-      ? c.groupsEnabled
-        ? 'Com grupos'
-        : 'Sem grupos'
-      : `Qualidade na Meta: ${(QUALITY[c.qualityRating ?? ''] ?? 'Sem avaliação').toLowerCase()}`,
-    c.lastEventAt ? `Último sinal: ${dateTime(c.lastEventAt)}` : 'Nenhum sinal ainda',
-  ];
   return (
     <Card compact className={TONE[tone]}>
       <div className="flex flex-col gap-2">
@@ -304,9 +273,9 @@ function ConnectionCard({
             </div>
           )}
         </div>
-        <p className="m-0 text-xs text-muted-foreground">
-          {live ? facts.join(' · ') : `${status} · As conversas continuam guardadas`}
-        </p>
+        {!live && (
+          <p className="m-0 text-xs text-muted-foreground">{status} · As conversas continuam guardadas</p>
+        )}
         {c.status === 'RECONNECT_REQUIRED' && (
           <Banner
             tone="danger"

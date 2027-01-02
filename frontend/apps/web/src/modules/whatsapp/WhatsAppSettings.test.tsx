@@ -86,11 +86,10 @@ it('número por QR Code restrito avisa para não reconectar e não oferece model
   expect(screen.queryByRole('button', { name: 'Modelos de Celular' })).toBeNull();
 });
 
-it('o card resume o número em uma linha, e as ações são só ícones com nome', async () => {
+it('o card conectado mostra só o nome e o telefone, e as ações são só ícones com nome', async () => {
   open([{ ...number('n1', 'Recepção', 'ACTIVE'), mode: 'QR', groupsEnabled: true, lastEventAt: null }]);
-  await screen.findByText(
-    'QR Code (não oficial) · Todo o escritório · Orvya IA: desligado · Com grupos · Nenhum sinal ainda',
-  );
+  expect(await screen.findByText('(11) 3333-4444')).toBeTruthy();
+  expect(screen.queryByText(/Todo o escritório|Nenhum sinal ainda/)).toBeNull();
   for (const name of ['Configurar Recepção', 'Desconectar Recepção'])
     expect(screen.getByRole('button', { name }).textContent).toBe('');
   fireEvent.click(screen.getByRole('button', { name: 'Configurar Recepção' }));

@@ -22,7 +22,6 @@ export function PersonalAccountCard({
   icon,
   account,
   emptyText = 'Só você usa a conta que conectar.',
-  connectedText,
   connectLabel,
   connecting,
   onConnect,
@@ -33,7 +32,6 @@ export function PersonalAccountCard({
   account: (ConnectionState & Partial<Pick<PersonalAccount, 'email' | 'name'>>) | null | undefined;
   /** Sem conta conectada. */
   emptyText?: string;
-  connectedText: string;
   connectLabel: string;
   connecting: boolean;
   onConnect: () => void;
@@ -57,13 +55,11 @@ export function PersonalAccountCard({
           <p className="m-0 font-medium [overflow-wrap:anywhere]">
             {exists ? account.email || account.name || 'Sua conta' : 'Nenhuma conta conectada'}
           </p>
-          <p className="m-0 text-sm text-muted-foreground">
-            {account?.connected
-              ? connectedText
-              : exists
-                ? 'O acesso venceu ou foi retirado. Conecte de novo.'
-                : emptyText}
-          </p>
+          {!account?.connected && (
+            <p className="m-0 text-sm text-muted-foreground">
+              {exists ? 'O acesso venceu ou foi retirado. Conecte de novo.' : emptyText}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {account?.connected ? (

@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Field, Select, useToast } from '@orvya/ui';
 import { api, errorMessage, reasonMessage } from '@/lib/api';
-import { date } from '@/lib/format';
 import { PersonalAccountCard, type PersonalAccount } from '@/modules/connections/PersonalAccountCard';
 import { STATUS_KEY } from '../api';
 import {
@@ -58,7 +57,6 @@ export function ChatgptSettings() {
       <PersonalAccountCard
         icon={<ChatgptIcon size={32} />}
         account={status}
-        connectedText={`Usando o seu plano do ChatGPT desde ${date(status?.connectedAt)}`}
         connectLabel="Entrar com o ChatGPT"
         connecting={busy}
         onConnect={() => void connect()}

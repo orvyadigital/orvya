@@ -126,7 +126,7 @@ const Mark = ({ children }: { children: ReactNode }) => (
  * O card inteiro é clicável: sem conexão, abre a janela que conecta (`onConnect`, 01/01/2027, pedido do dono); conectada ou
  * pedindo atenção, a página da integração. O título fica ao lado do logo (31/12/2026, pedido do dono). Conectada: borda e conector no
  * verde brilhante, o mesmo do número de WhatsApp conectado, sem selo, e fundo verde bem claro, mais forte no hover; a situação
- * segue para os leitores de tela. Sem conexão: conector riscado em cinza claro. O que pede atenção continua escrito, no lugar
+ * segue para os leitores de tela, e a descrição sai (02/01/2027, pedido do dono). Sem conexão: conector riscado em cinza claro. O que pede atenção continua escrito, no lugar
  * do conector, e, sem espaço na linha, desce. Nos dois casos, hover cinza claro.
  */
 function IntegrationCard({
@@ -138,13 +138,13 @@ function IntegrationCard({
   status: Status;
   onConnect?: () => void;
 }) {
-  const target = 'text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-2xl';
+  const target = 'text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-lg';
   const connected = status?.tone === 'success';
   return (
     <Panel
       as="article"
       className={cn(
-        'relative flex h-full flex-col gap-3 rounded-2xl p-4 transition-colors has-[:is(a,button):focus-visible]:ring-2 has-[:is(a,button):focus-visible]:ring-ring',
+        'relative flex h-full flex-col gap-3 p-4 transition-colors has-[:is(a,button):focus-visible]:ring-2 has-[:is(a,button):focus-visible]:ring-ring',
         connected ? 'border-whatsapp bg-success-soft/40 hover:bg-success-soft' : 'hover:bg-muted',
       )}
     >
@@ -181,7 +181,7 @@ function IntegrationCard({
           <Icon name="plug-slash" size="lg" className="shrink-0 text-neutral-400 dark:text-neutral-600" />
         )}
       </div>
-      <p className="m-0 text-sm text-muted-foreground">{item.description}</p>
+      {!connected && <p className="m-0 text-sm text-muted-foreground">{item.description}</p>}
     </Panel>
   );
 }

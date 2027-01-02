@@ -1,4 +1,3 @@
-import { date } from '@/lib/format';
 import { PersonalAccountCard } from '@/modules/connections/PersonalAccountCard';
 import type { DriveKey } from './formats';
 import { useDrive } from './DriveProvider';
@@ -12,7 +11,6 @@ export function DriveSettings({ service: key }: { service: DriveKey }) {
       <PersonalAccountCard
         icon={<Icon size={32} />}
         account={drive.status}
-        connectedText={`Conectada em ${date(drive.status?.connectedAt)}`}
         connectLabel={`Conectar ${name}`}
         connecting={drive.connecting}
         onConnect={() => void drive.connect()}

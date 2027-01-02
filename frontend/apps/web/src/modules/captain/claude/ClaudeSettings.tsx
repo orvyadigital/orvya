@@ -1,7 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
-import { date } from '@/lib/format';
 import { PersonalAccountCard } from '@/modules/connections/PersonalAccountCard';
 import { useClaudeConnection, type ClaudeConnection } from './api';
 import { ClaudeIcon } from './ClaudeIcon';
@@ -27,7 +26,6 @@ export function ClaudeSettings() {
         icon={<ClaudeIcon size={32} />}
         account={account && { ...account, name: 'Conta do Claude' }}
         emptyText="Use uma conta do Claude com assinatura. Ela vale só para este escritório."
-        connectedText={`Em uso por todo o escritório desde ${date(account?.connectedAt)}. Chave com final ${account?.tokenLast4}.`}
         connectLabel="Conectar o Claude"
         connecting={busy}
         onConnect={connect}
