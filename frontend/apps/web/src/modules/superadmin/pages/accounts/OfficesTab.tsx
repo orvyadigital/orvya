@@ -299,6 +299,9 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
   const canBulk = perms.canWrite || perms.canBilling;
   const rows = q.data?.data;
   const selectedRows = (rows ?? []).filter((row) => selected.includes(row.id));
+  /** A seleção soma páginas: só se sabe que não há teste a estender com todos os selecionados nesta. */
+  const noTrial =
+    selectedRows.length === selected.length && selectedRows.every((row) => trialState(row) === null);
   /** Trocar o filtro troca a lista: a seleção não a acompanha. */
   const filter = (patch: Parameters<typeof list.setFilter>[0]) => {
     setSelected([]);
@@ -336,7 +339,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
               size="sm"
               variant="outline"
               onClick={() => setBulk({ action: 'trial-extension', ids: selected })}
-              disabled={!selectedRows.some((row) => trialState(row) !== null)}
+              disabled={noTrial}
             >
               Estender teste grátis
             </Button>
