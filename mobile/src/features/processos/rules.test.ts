@@ -161,6 +161,8 @@ describe('andamento do tribunal', () => {
   test('data sem horário mostra só o dia, em qualquer fuso', () => {
     expect(movementWhen('2026-12-17T03:00:00.000Z')).toBe('17/12/2026');
     expect(movementWhen('2026-12-10T17:30:00.000Z')).toBe('10/12/2026 · 14:30');
+    // Andamento do tribunal de quando São Paulo tinha horário de verão.
+    expect(movementWhen('2018-01-10T02:00:00.000Z')).toBe('10/01/2018');
     setTimeZone('America/Rio_Branco');
     expect(movementWhen('2026-12-17T03:00:00.000Z')).toBe('17/12/2026');
     expect(movementWhen('2026-12-10T17:30:00.000Z')).toBe('10/12/2026 · 12:30');

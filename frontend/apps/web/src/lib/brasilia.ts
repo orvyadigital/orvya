@@ -1,4 +1,4 @@
-import { combineDateTime, date, isCivilDate, splitDateTime } from './format';
+import { combineDateTime, date, dayWithoutTime, isCivilDate, splitDateTime } from './format';
 
 // O servidor opera no horário de Brasília (-03:00 fixo): é nele que lê a data e a hora sem fuso (registro e andamento
 // manual) e que marca o início do evento de dia inteiro. A tela mostra e recebe no fuso da pessoa.
@@ -13,10 +13,10 @@ export function brasiliaDateTime(iso: string): { date: string; time: string } {
 export const toBrasilia = (day: string, time: string): { date: string; time: string | null } =>
   time ? brasiliaDateTime(combineDateTime(day, time)) : { date: day, time: null };
 
-/** Data e hora do andamento no fuso da pessoa. Gravado à meia-noite de Brasília, ele não tem hora: vale o dia gravado. */
+/** Data e hora do andamento no fuso da pessoa. Sem hora, vale o dia gravado. */
 export function movementClock(occurredAt: string): { date: string; time: string } {
-  const recorded = brasiliaDateTime(occurredAt);
-  return recorded.time === '00:00' ? { date: recorded.date, time: '' } : splitDateTime(occurredAt);
+  const day = dayWithoutTime(occurredAt);
+  return day ? { date: day, time: '' } : splitDateTime(occurredAt);
 }
 
 /** "10/12/2026, 14:30", ou só o dia quando o andamento não tem hora. */

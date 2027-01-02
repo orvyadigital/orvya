@@ -237,6 +237,9 @@ class MattersFlowsTest extends TestCase
         $c->post("/matters/$id/demands", ['subject' => 'Pedido', 'originalValue' => '1000.00', 'baseDate' => '2026-01-10', 'provisionPct' => '10'])->assertStatus(201);
         $c->post("/matters/$id/movements", ['contentHtml' => '<p>Juntada &amp; conclusão</p>', 'date' => '2026-10-01', 'time' => '10:00'])->assertStatus(201);
         $c->post("/matters/$id/movements", ['contentHtml' => '<p>Distribuição</p>', 'date' => '2026-09-30'])->assertStatus(201);
+        // Do tempo do horário de verão: o registro à mão e o andamento do tribunal, os dois sem hora.
+        $c->post("/matters/$id/movements", ['contentHtml' => '<p>Reunião</p>', 'date' => '2018-01-11'])->assertStatus(201);
+        Movement::admin()->create(['tenantId' => $tenantId, 'matterId' => $id, 'source' => 'AUTOMATIC', 'occurredAt' => '2018-01-10T02:00:00Z', 'contentHtml' => '<p>Conclusos</p>']);
 
         $overview = $c->get("/matters/$id/overview");
         $this->assertSame(['200.00', '300.00', '500.00', 2], [$overview->json('honoraries.billed'), $overview->json('honoraries.toBill'), $overview->json('honoraries.total'), $overview->json('honoraries.count')]);
@@ -263,6 +266,8 @@ class MattersFlowsTest extends TestCase
                 && $fields['Acesso'] === 'Público'
                 && collect($records)->contains(static fn ($b) => $b['items'] === [['Data', '01/10/2026, 10:00'], ['Descrição', 'Juntada & conclusão']])
                 && collect($records)->contains(static fn ($b) => $b['items'] === [['Data', '30/09/2026'], ['Descrição', 'Distribuição']])
+                && collect($records)->contains(static fn ($b) => $b['items'] === [['Data', '11/01/2018'], ['Descrição', 'Reunião']])
+                && collect($records)->contains(static fn ($b) => $b['items'] === [['Data', '10/01/2018'], ['Descrição', 'Conclusos']])
                 && collect($records)->contains(static fn ($b) => $b['items'][0] === ['Honorários (faturado / a faturar / total)', "R$\u{00a0}200,00 / R$\u{00a0}300,00 / R$\u{00a0}500,00"]);
         });
 

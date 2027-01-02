@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { bytes, combineDateTime, date, isCivilDate, setTimeZone, splitDateTime } from './format';
+import {
+  bytes,
+  combineDateTime,
+  date,
+  dayWithoutTime,
+  isCivilDate,
+  setTimeZone,
+  splitDateTime,
+} from './format';
 afterEach(() => setTimeZone(null));
 describe('datas civis, instantes e duração', () => {
   it.each(['America/Sao_Paulo', 'America/Manaus', 'Europe/Lisbon'])(
@@ -28,6 +36,18 @@ describe('datas civis, instantes e duração', () => {
     setTimeZone('America/Manaus');
     expect(splitDateTime('2026-10-29T02:30:00Z').time).toBe('22:30');
   });
+  it.each(['America/Sao_Paulo', 'America/Manaus'])(
+    'reconhece o andamento sem hora, também no horário de verão antigo, em %s',
+    (zone) => {
+      setTimeZone(zone);
+      expect(dayWithoutTime('2026-12-10T03:00:00.000Z')).toBe('2026-12-10');
+      // 10/01/2018: o tribunal à meia-noite de São Paulo, em horário de verão, e o registro à mão à de UTC-3.
+      expect(dayWithoutTime('2018-01-10T02:00:00.000Z')).toBe('2018-01-10');
+      expect(dayWithoutTime('2018-01-10T03:00:00.000Z')).toBe('2018-01-10');
+      expect(dayWithoutTime('2026-12-10T02:00:00.000Z')).toBeNull();
+      expect(dayWithoutTime('2018-01-10T12:00:00.000Z')).toBeNull();
+    },
+  );
   it('rejeita datas impossíveis', () => {
     expect(isCivilDate('2026-02-31')).toBe(false);
     expect(isCivilDate('2024-02-29')).toBe(true);

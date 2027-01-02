@@ -154,6 +154,7 @@ it('andamento sem hora mostra só o dia', async () => {
     movements: [
       { id: 'mv1', occurredAt: '2026-12-10T03:00:00.000Z', contentHtml: '<p>Sentença</p>' },
       { id: 'mv2', occurredAt: '2026-12-09T17:30:00.000Z', contentHtml: '<p>Conclusão</p>' },
+      { id: 'mv3', occurredAt: '2018-01-10T02:00:00.000Z', contentHtml: '<p>Distribuição</p>' },
     ],
     hearings: [],
     documents: [],
@@ -169,6 +170,7 @@ it('andamento sem hora mostra só o dia', async () => {
   );
   expect(await screen.findByText('10/12/2026')).toBeTruthy();
   expect(screen.getByText('09/12/2026, 14:30')).toBeTruthy();
+  expect(screen.getByText('10/01/2018')).toBeTruthy();
 });
 
 it('com a API anterior, não pede a lista e não mostra o cartão', async () => {

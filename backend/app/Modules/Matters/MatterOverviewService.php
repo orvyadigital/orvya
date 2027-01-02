@@ -20,6 +20,7 @@ use App\Models\Honorary;
 use App\Models\Movement;
 use App\Models\Tenant;
 use App\Modules\Activities\ActivityUtils;
+use DateTimeInterface;
 use Generator;
 use Illuminate\Support\Carbon;
 
@@ -36,6 +37,22 @@ class MatterOverviewService
     private static function instLabel(?string $instance): string
     {
         return Js::truthy($instance) ? (Enums::INSTANCE_LABEL[$instance] ?? $instance) : '';
+    }
+
+    /**
+     * Andamento sem hora mostra só o dia, como na ficha (`dayWithoutTime`, em packages/shared/src/format.ts). O registrado à mão é
+     * gravado à meia-noite de UTC-3, e o do tribunal, à de São Paulo, que teve horário de verão até 2019.
+     */
+    private static function movementDate(DateTimeInterface|string $occurredAt): string
+    {
+        foreach (['-03:00', 'America/Sao_Paulo'] as $zone) {
+            $local = Carbon::parse($occurredAt)->setTimezone($zone);
+            if ($local->format('H:i') === '00:00') {
+                return $local->format('d/m/Y');
+            }
+        }
+
+        return Reports::fmtDateTime($occurredAt);
     }
 
     private function officeName(string $tenantId): ?string
@@ -184,8 +201,7 @@ class MatterOverviewService
             ['kind' => 'heading', 'text' => 'Partes'],
             ['kind' => 'table', 'columns' => [['header' => 'Qualificação', 'width' => 2], ['header' => 'Nome', 'width' => 4], ['header' => 'Cliente', 'width' => 2]], 'rows' => array_map(static fn ($p) => [$p['roleName'] ?? '—', $p['contactName'], $p['isMainClient'] ? 'Cliente principal' : ($p['isClient'] ? 'Cliente' : '')], $m['parties'])],
             ['kind' => 'heading', 'text' => 'Últimos andamentos'],
-            // Andamento sem horário informado pelo tribunal chega à meia-noite: só o dia, como na ficha.
-            ['kind' => 'table', 'columns' => [['header' => 'Data', 'width' => 2], ['header' => 'Descrição', 'width' => 7]], 'rows' => array_map(static fn ($mv) => [preg_replace('/, 00:00$/', '', Reports::fmtDateTime($mv['occurredAt'])), Reports::htmlToText($mv['contentHtml'])], $ov['movements']['items'])],
+            ['kind' => 'table', 'columns' => [['header' => 'Data', 'width' => 2], ['header' => 'Descrição', 'width' => 7]], 'rows' => array_map(static fn ($mv) => [self::movementDate($mv['occurredAt']), Reports::htmlToText($mv['contentHtml'])], $ov['movements']['items'])],
             ['kind' => 'heading', 'text' => 'Valores'],
             ['kind' => 'table', 'columns' => [['header' => 'Matéria', 'width' => 4], ['header' => 'Val. original', 'width' => 2, 'align' => 'right'], ['header' => 'Val. corrigido', 'width' => 2, 'align' => 'right'], ['header' => 'Provisão', 'width' => 2, 'align' => 'right']], 'rows' => $demandRows],
             ['kind' => 'heading', 'text' => 'Próximas atividades'],

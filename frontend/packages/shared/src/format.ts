@@ -14,10 +14,10 @@ export function isCivilDate(value: string) {
   const d = new Date(`${value}T12:00:00Z`);
   return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
-const partsAt = (value: Date) =>
+const partsAt = (value: Date, zone = TZ) =>
   Object.fromEntries(
     new Intl.DateTimeFormat('en-CA', {
-      timeZone: TZ,
+      timeZone: zone,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -118,6 +118,18 @@ export function splitDateTime(iso?: string | null): { date: string; time: string
   if (!iso || !Number.isFinite(new Date(iso).getTime())) return { date: '', time: '' };
   const p = partsAt(new Date(iso));
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+
+/**
+ * O dia do andamento gravado sem hora; null quando ele tem hora. O registrado à mão é gravado à meia-noite de UTC-3, e o do
+ * tribunal, à de São Paulo, que teve horário de verão até 2019.
+ */
+export function dayWithoutTime(iso: string): string | null {
+  const instant = new Date(iso);
+  const brasilia = new Date(instant.getTime() - 3 * 3_600_000).toISOString();
+  if (brasilia.slice(11, 16) === '00:00') return brasilia.slice(0, 10);
+  const p = partsAt(instant, 'America/Sao_Paulo');
+  return p.hour === '00' && p.minute === '00' ? `${p.year}-${p.month}-${p.day}` : null;
 }
 
 const sizeNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });

@@ -1,5 +1,5 @@
 import type { BadgeTone } from '@/components/Badge';
-import { combineDateTime, date, splitDateTime } from '@/lib/format';
+import { combineDateTime, date, dayWithoutTime, splitDateTime } from '@/lib/format';
 import { htmlToLines, parseHtml, type HtmlNode } from '@/lib/html';
 import type { Movement } from './types';
 
@@ -83,8 +83,8 @@ export function storedClock(instant: string): Clock {
 
 /** Data e hora do andamento no fuso da pessoa. Sem horário, vale o dia gravado: convertido, ele poderia mudar. */
 export function movementClock(occurredAt: string): Clock {
-  const stored = storedClock(occurredAt);
-  return stored.time ? splitDateTime(occurredAt) : stored;
+  const day = dayWithoutTime(occurredAt);
+  return day ? { date: day, time: null } : splitDateTime(occurredAt);
 }
 
 /**
