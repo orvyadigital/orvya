@@ -131,6 +131,8 @@ export function Composer({
       watchDraft(id, (next) => {
         setWithFile(getDraftReply(id));
         if (next === latest.current) return;
+        // Vale já para a mudança seguinte, que pode chegar antes de esta tela se redesenhar.
+        latest.current = next;
         setText(next);
         setSelection({ start: next.length, end: next.length });
         setSlash(null);

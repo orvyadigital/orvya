@@ -4,7 +4,7 @@ import { FlatList, Platform } from 'react-native';
 import { answer, ATTENDANT, group, message, opened, openedGroup, summary, thread } from '../dados/whatsapp';
 import { act, fireEvent, openScreen, screen, server, waitFor } from '../telas';
 import { ConversationScreen } from '@/features/whatsapp/ConversationScreen';
-import { getDraftReply, setDraft } from '@/features/whatsapp/drafts';
+import { getDraft, getDraftReply, setDraft } from '@/features/whatsapp/drafts';
 import { MessageInfoScreen } from '@/features/whatsapp/MessageInfoScreen';
 import type { ConversationDetail, Message, QuickReply } from '@/features/whatsapp/types';
 
@@ -58,6 +58,17 @@ describe('caixa', () => {
     await act(async () => setDraft('w1', ''));
     expect((await box()).props.value).toBe('');
     expect(screen.queryByRole('button', { name: 'Enviar' })).toBeNull();
+  });
+
+  test('de duas mudanças seguidas em outra tela, fica a última', async () => {
+    await open(opened());
+    await box();
+    await act(async () => {
+      setDraft('w1', 'Bom dia, Marina');
+      setDraft('w1', '');
+    });
+    expect((await box()).props.value).toBe('');
+    expect(getDraft('w1')).toBe('');
   });
 
   test('o anexo da resposta rápida espera na caixa de quem sai e volta, e vai com o texto', async () => {
