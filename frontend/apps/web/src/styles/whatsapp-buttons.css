@@ -222,6 +222,28 @@
   }
 }
 
+/* Botões da caixa de resposta: a caixa do ícone é a mesma, mas cada desenho a ocupa de um jeito (o +, pouco mais da metade; o do
+   WhatsApp, inteira). A escala leva todos a uns 13 px à vista. */
+.wa-box-card .wa-mini-button:not(.wa-format *) {
+  & > .app-icon[data-symbol='plus'] > svg {
+    scale: 1.3;
+  }
+  & > .app-icon:is([data-symbol='bookmark'], [data-symbol='sound']) > svg {
+    scale: 1.1;
+  }
+  & > .app-icon:is([data-symbol='microphone'], [data-symbol='image']) > svg {
+    scale: 1.08;
+  }
+  & > .app-icon:is([data-symbol='paperclip'], [data-symbol='user-plus']) > svg {
+    scale: 0.92;
+  }
+  /* As marcas (WhatsApp, Orvya IA e as contas de arquivos) ocupam a caixa toda. */
+  & > .app-icon[data-symbol='whatsapp'] > svg,
+  & > :not(.app-icon) {
+    scale: 0.86;
+  }
+}
+
 /* Escolhas, pessoas do grupo novo, ações sob o nome do contato e pedidos ao Orvya IA. */
 :is(.wa-choice, .wa-pill, .wa-tile, .wa-ask) {
   display: inline-flex;

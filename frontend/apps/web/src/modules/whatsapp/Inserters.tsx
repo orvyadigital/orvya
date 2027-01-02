@@ -31,7 +31,7 @@ const GLYPHS = {
   sound: 'M3 10h2v4H3zM7 6h2v12H7zM11 3h2v18h-2zM15 7h2v10h-2zM19 10h2v4h-2z',
 };
 export const Glyph = ({ name }: { name: keyof typeof GLYPHS }) => (
-  <span aria-hidden className="app-icon">
+  <span aria-hidden data-symbol={name} className="app-icon">
     <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
       <path d={GLYPHS[name]} />
     </svg>
