@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\OdsignEnvelope;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\ApiClient;
 use Tests\TestCase;
@@ -89,5 +91,43 @@ class Lote04D2EnvioTest extends TestCase
             $res = $client->post('/odsign/envelopes/'.$envelope->json('id').'/'.$action, $body)->assertStatus(502)->assertJsonPath('error.code', 'ODSIGN_UNAVAILABLE');
             $this->assertStringContainsString('pode ter sido atendido: confira a situação do envelope antes de repetir', $res->json('error.message'), $action);
         }
+    }
+
+    public function test_um_envio_por_vez_no_mesmo_envelope_e_a_trava_se_solta_no_erro(): void
+    {
+        $client = $this->connected();
+        foreach (['send', 'resend'] as $action) {
+            $envelope = $this->create($client, send: $action === 'resend')->assertCreated();
+            $path = '/envelopes/'.$envelope->json('odsignId')."/$action";
+            $request = static fn () => $client->post('/odsign/envelopes/'.$envelope->json('id')."/$action");
+            // Sem resposta do ODSign, a trava se solta: a próxima tentativa chega a ele.
+            $this->fake->failNext["POST $path"] = ['status' => 504];
+            $request()->assertStatus(502);
+
+            // O segundo pedido (outra aba, outra pessoa ou o app) chega enquanto o ODSign responde ao primeiro.
+            [$second, $done] = [null, false];
+            Http::globalRequestMiddleware(static function ($outgoing) use ($path, $request, &$second, &$done) {
+                if (! $done && str_ends_with($outgoing->getUri()->getPath(), $path)) {
+                    $done = true;
+                    $second = $request();
+                }
+
+                return $outgoing;
+            });
+            $request()->assertOk();
+            $this->assertSame([409, 'ODSIGN_ENVELOPE_BUSY'], [$second?->status(), $second?->json('error.code')], $action);
+            // A tentativa sem resposta e a que valeu: a do mesmo instante não chegou ao ODSign.
+            $this->assertCount(2, array_filter($this->fake->requests, static fn ($r) => $r['path'] === $path), $action);
+        }
+    }
+
+    public function test_so_o_rascunho_e_enviado(): void
+    {
+        $client = $this->connected();
+        $envelope = $this->create($client, send: false)->assertCreated();
+        OdsignEnvelope::admin()->where('id', $envelope->json('id'))->update(['status' => 'correct']);
+        $client->post('/odsign/envelopes/'.$envelope->json('id').'/send')->assertStatus(422)
+            ->assertJsonPath('error.code', 'ODSIGN_VALIDATION')->assertJsonPath('error.message', 'Este envelope já foi enviado.');
+        $this->assertNull($this->fake->last('POST', '/envelopes/'.$envelope->json('odsignId').'/send'));
     }
 }

@@ -491,6 +491,7 @@ describe('ODSign › Envelopes', () => {
           nextCursor: null,
           total: 1,
         } as never;
+      if (path === '/odsign/envelopes/e5') return detail({ id: 'e5', status: 'created' }) as never;
       throw new Error(path);
     });
     vi.spyOn(api, 'post').mockRejectedValue(
@@ -667,13 +668,16 @@ describe('ODSign › Envio sem confirmação', () => {
     waitingFor: null,
   });
   const noAnswer = () => new ApiError(502, 'ODSIGN_UNAVAILABLE', 'O ODSign não respondeu.');
-  /** A lista com um envelope só; `now` é o que a leitura dele no ODSign devolve depois da falha. */
-  const open = async (row: EnvelopeItem, now: Partial<EnvelopeDetail> = {}) => {
+  /** A lista com um envelope só; `now` é o que a leitura dele no ODSign devolve depois da falha, ou a falha dela. */
+  const open = async (row: EnvelopeItem, now: Partial<EnvelopeDetail> | Error = {}) => {
     const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
       if (path === '/odsign/connection') return connection() as never;
       if (path === '/odsign/envelopes/counts') return {} as never;
       if (path === '/odsign/envelopes') return { items: [row], nextCursor: null, total: 1 } as never;
-      if (path === `/odsign/envelopes/${row.id}`) return detail({ ...row, ...now }) as never;
+      if (path === `/odsign/envelopes/${row.id}`) {
+        if (now instanceof Error) throw now;
+        return detail({ ...row, ...now }) as never;
+      }
       throw new Error(path);
     });
     const router = renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
@@ -683,6 +687,7 @@ describe('ODSign › Envio sem confirmação', () => {
   it.each([
     ['o ODSign não responde', noAnswer()],
     ['o servidor desiste de esperar', new ApiError(504, 'HTTP_ERROR', 'Gateway Timeout')],
+    ['o banco cai no meio', new ApiError(503, 'DATABASE_BUSY', 'Tente novamente em instantes.')],
     ['a conexão cai no meio', new TypeError('Failed to fetch')],
   ])('%s: o rascunho é relido, e o aviso leva ao histórico em vez de sugerir a cópia', async (_, error) => {
     const post = vi.spyOn(api, 'post').mockRejectedValue(error);
@@ -713,18 +718,23 @@ describe('ODSign › Envio sem confirmação', () => {
     expect(post).toHaveBeenCalledTimes(1);
   });
 
-  it('a recusa do envelope que já saiu não sugere a cópia', async () => {
+  it.each<[string, Partial<EnvelopeDetail> | Error]>([
+    ['o envelope já saiu', { status: 'sent', statusLabel: 'Em curso' }],
+    ['o ODSign não responde à leitura', { stale: true }],
+    ['a leitura falha', noAnswer()],
+  ])('na recusa, se %s, a cópia não é sugerida', async (_, now) => {
     vi.spyOn(api, 'post').mockRejectedValue(
       new ApiError(422, 'ODSIGN_VALIDATION', 'Este envelope já foi enviado.'),
     );
-    const { table } = await open(draft, { status: 'sent', statusLabel: 'Em curso' });
+    const { get, table } = await open(draft, now);
     fireEvent.click(await table.findByRole('button', { name: 'Enviar' }));
     expect(await screen.findByText('Este envelope já foi enviado.')).toBeTruthy();
+    expect(get).toHaveBeenCalledWith('/odsign/envelopes/e5');
     expect(screen.queryByText(/copie o envelope/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Copiar' })).toBeNull();
   });
 
-  it('clicar de novo enquanto envia não manda outro pedido', async () => {
+  it('com o envio em andamento, clicar de novo ou enviar em lote não manda outro pedido', async () => {
     let finish = (_: unknown) => {};
     const post = vi
       .spyOn(api, 'post')
@@ -733,6 +743,12 @@ describe('ODSign › Envio sem confirmação', () => {
     const button = await table.findByRole('button', { name: 'Enviar' });
     fireEvent.click(button);
     fireEvent.click(button);
+    fireEvent.click(table.getByRole('checkbox', { name: 'Selecionar Assine: Minuta.pdf' }));
+    const bar = await screen.findByRole('region', { name: 'Ações em lote' });
+    fireEvent.click(within(bar).getByRole('button', { name: 'Enviar rascunhos' }));
+    const asked = await screen.findByRole('dialog', { name: 'Enviar rascunhos: 1 registro?' });
+    fireEvent.click(within(asked).getByRole('button', { name: 'Enviar rascunhos' }));
+    expect(await screen.findByText(/^Este envelope já está sendo enviado\./)).toBeTruthy();
     expect(post).toHaveBeenCalledTimes(1);
     finish(detail({ ...draft, status: 'sent' }));
     expect(await screen.findByText('Envelope enviado para assinatura.')).toBeTruthy();
@@ -760,6 +776,19 @@ describe('ODSign › Envio sem confirmação', () => {
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ver histórico' })).toBeTruthy();
     expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it('a anulação sem resposta também manda conferir antes de repetir', async () => {
+    const post = vi.spyOn(api, 'post').mockRejectedValue(new TypeError('Failed to fetch'));
+    const { table } = await open(envelope({}));
+    fireEvent.click(await table.findByRole('button', { name: 'Mais ações de Assine: Contrato.pdf' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Anular' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Anular envelope' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Anular' }));
+    expect(
+      await screen.findByText(/^Não foi possível confirmar a anulação\. Ela pode ter valido/),
+    ).toBeTruthy();
+    expect(post).toHaveBeenCalledTimes(1);
   });
 });
 

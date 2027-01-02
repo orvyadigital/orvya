@@ -36,6 +36,7 @@ use App\Modules\Documents\DocumentsService;
 use App\Modules\Documents\Files;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
@@ -1086,30 +1087,54 @@ class OdsignEnvelopesService
 
     // ---------- Ações ----------
 
+    /**
+     * Um envio por vez no mesmo envelope: em duas abas, por duas pessoas ou na web e no app, o convite sai uma vez só. A
+     * trava vai até o resultado ser gravado e se solta também no erro; com ela, o envelope é lido de novo.
+     *
+     * @param  \Closure(OdsignEnvelope): array<string, mixed>  $action
+     * @return array<string, mixed>
+     */
+    private function oneAtATime(string $id, \Closure $action): array
+    {
+        $result = Cache::lock('odsign:send:'.$this->find($id)->odsignId, 300)->get(fn () => $action($this->find($id)));
+        if (! $result) {
+            throw Errors::conflict('ODSIGN_ENVELOPE_BUSY', 'Este envelope já está sendo enviado. Aguarde alguns segundos e confira a situação dele.');
+        }
+
+        return $result;
+    }
+
     public function send(string $id): array
     {
-        $e = $this->find($id);
-        $connection = $this->connections->require();
-        $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->send($e->odsignId));
-        $e = $this->upsertDetail($detail);
-        $this->audit->log(['action' => 'odsign.envelope.send', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'after' => ['status' => $e->status]]);
+        return $this->oneAtATime($id, function (OdsignEnvelope $e): array {
+            $connection = $this->connections->require();
+            // Em correção, o ODSign aceitaria o envio e avisaria a todos de novo: daqui, só sai o rascunho.
+            if ($e->status !== 'created') {
+                $message = 'Este envelope já foi enviado.';
+                throw Errors::rule('ODSIGN_VALIDATION', $message, ['fieldErrors' => [['path' => 'envelope', 'message' => $message]]]);
+            }
+            $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->send($e->odsignId));
+            $e = $this->upsertDetail($detail);
+            $this->audit->log(['action' => 'odsign.envelope.send', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'after' => ['status' => $e->status]]);
 
-        return $this->view($e);
+            return $this->view($e);
+        });
     }
 
     public function resend(string $id): array
     {
-        $e = $this->find($id);
-        $connection = $this->connections->require();
-        $message = $this->connections->call($connection, static fn (OdsignClient $c) => $c->resend($e->odsignId));
-        $this->audit->log(['action' => 'odsign.envelope.resend', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id]);
-        try {
-            $e = $this->reread($e, $connection);
-        } catch (AppError) {
-            // O reenvio já saiu; a atualização do espelho fica para o próximo webhook.
-        }
+        return $this->oneAtATime($id, function (OdsignEnvelope $e): array {
+            $connection = $this->connections->require();
+            $message = $this->connections->call($connection, static fn (OdsignClient $c) => $c->resend($e->odsignId));
+            $this->audit->log(['action' => 'odsign.envelope.resend', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id]);
+            try {
+                $e = $this->reread($e, $connection);
+            } catch (AppError) {
+                // O reenvio já saiu; a atualização do espelho fica para o próximo webhook.
+            }
 
-        return $this->view($e) + ['notice' => $message === 'Reenviado.' ? 'Envelope reenviado aos destinatários.' : $message];
+            return $this->view($e) + ['notice' => $message === 'Reenviado.' ? 'Envelope reenviado aos destinatários.' : $message];
+        });
     }
 
     public function void(string $id, string $reason): array

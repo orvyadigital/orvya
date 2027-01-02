@@ -13,6 +13,7 @@ import {
   envelopePath,
   ODSIGN_KEY,
   unanswered,
+  unconfirmedVoid,
   type EnvelopeDetail,
   type EnvelopeItem,
 } from './api';
@@ -39,13 +40,21 @@ const needsPrompt = () => Promise.reject(new Error('Ação em lote sem os dados 
 /** Fora dos excluídos: só nele valem enviar, anular, vincular e as demais ações que mudam o envelope. */
 const active = (e: EnvelopeItem) => !e.deletedAt;
 
-/** Envelopes com um envio ou reenvio em andamento, na lista, na prévia ou nos detalhes: o mesmo não sai duas vezes. */
+/**
+ * Envelopes com um envio ou reenvio em andamento nesta aba: da linha, da prévia, dos detalhes, em lote ou pelo botão
+ * direito, o mesmo não sai duas vezes. Entre abas e pessoas, quem recusa o segundo é o servidor, com o mesmo aviso.
+ */
 const sending = new Set<string>();
-const once = async (e: EnvelopeItem, task: () => Promise<void>) => {
-  if (sending.has(e.id)) return;
+const exclusive = async <T,>(e: EnvelopeItem, task: () => Promise<T>) => {
+  if (sending.has(e.id))
+    throw new ApiError(
+      409,
+      'ODSIGN_ENVELOPE_BUSY',
+      'Este envelope já está sendo enviado. Aguarde alguns segundos e confira a situação dele.',
+    );
   sending.add(e.id);
   try {
-    await task();
+    return await task();
   } finally {
     sending.delete(e.id);
   }
@@ -69,25 +78,27 @@ const reread = (id: string) =>
   );
 
 /** Envia o rascunho. Sem resposta, o envelope é relido: fora do rascunho, o envio deu certo. */
-const sendDraft = async (e: EnvelopeItem) => {
-  try {
-    return await api.post<EnvelopeDetail>(`/odsign/envelopes/${e.id}/send`);
-  } catch (error) {
-    if (!uncertain(error)) throw error;
-    const now = await reread(e.id);
-    if (now && now.status !== 'created') return now;
-    throw unconfirmed('o envio');
-  }
-};
+const sendDraft = (e: EnvelopeItem) =>
+  exclusive(e, async () => {
+    try {
+      return await api.post<EnvelopeDetail>(`/odsign/envelopes/${e.id}/send`);
+    } catch (error) {
+      if (!uncertain(error)) throw error;
+      const now = await reread(e.id);
+      if (now && now.status !== 'created') return now;
+      throw unconfirmed('o envio');
+    }
+  });
 
-const resendInvite = async (e: EnvelopeItem) => {
-  try {
-    return await api.post<EnvelopeDetail>(`/odsign/envelopes/${e.id}/resend`);
-  } catch (error) {
-    if (!uncertain(error)) throw error;
-    throw unconfirmed('o reenvio');
-  }
-};
+const resendInvite = (e: EnvelopeItem) =>
+  exclusive(e, async () => {
+    try {
+      return await api.post<EnvelopeDetail>(`/odsign/envelopes/${e.id}/resend`);
+    } catch (error) {
+      if (!uncertain(error)) throw error;
+      throw unconfirmed('o reenvio');
+    }
+  });
 
 /**
  * Confirmação da exclusão conforme a situação: o que sai do Orvya e o que continua na conta ODSign, que não exclui
@@ -191,21 +202,22 @@ export function useEnvelopeActions({
       ? { label: 'Ver histórico', onClick: () => openHistory(e) }
       : undefined;
 
-  const resend = (e: EnvelopeItem) =>
-    once(e, async () => {
-      const id = toast.loading('Reenviando o convite…');
-      try {
-        const data = await resendInvite(e);
-        toast.success(data.notice ?? 'Envelope reenviado aos destinatários.', {
-          id,
-          description: 'Quem está na vez recebe o convite de novo; o link anterior continua valendo.',
-        });
-        refresh(data);
-      } catch (error) {
-        toast.error(errorMessage(error), { id, action: historyAction(e, error) });
-        refresh();
-      }
-    });
+  const resend = async (e: EnvelopeItem) => {
+    // Clique repetido: o aviso do primeiro já está na tela.
+    if (sending.has(e.id)) return;
+    const id = toast.loading('Reenviando o convite…');
+    try {
+      const data = await resendInvite(e);
+      toast.success(data.notice ?? 'Envelope reenviado aos destinatários.', {
+        id,
+        description: 'Quem está na vez recebe o convite de novo; o link anterior continua valendo.',
+      });
+      refresh(data);
+    } catch (error) {
+      toast.error(errorMessage(error), { id, action: historyAction(e, error) });
+      refresh();
+    }
+  };
 
   /**
    * Só avisa: o link de quem assina é pessoal e vai no convite, que o Reenviar manda de novo. Vai para quem falta
@@ -242,32 +254,32 @@ export function useEnvelopeActions({
 
   const copy = (e: EnvelopeItem) => navigate(`/app/odsign/new?copiar=${encodeURIComponent(e.id)}`);
 
-  const send = (e: EnvelopeItem) =>
-    once(e, async () => {
-      const id = toast.loading('Enviando para assinatura…');
-      try {
-        const data = await sendDraft(e);
-        toast.success('Envelope enviado para assinatura.', { id });
-        refresh(data);
-      } catch (error) {
-        // O rascunho não é editado pelo Orvya: para corrigir, a cópia abre o Configurar envelope com os mesmos dados. Só
-        // no recusado que continua rascunho: a cópia do que já saiu mandaria o documento duas vezes.
-        const refused = error instanceof ApiError && error.status === 422;
-        const now = refused ? await reread(e.id) : undefined;
-        const fixable = refused && (!now || now.status === 'created');
-        toast.error(errorMessage(error), {
-          id,
-          description: fixable
-            ? 'Para corrigir o rascunho, copie o envelope, ajuste o que faltar e envie de novo.'
-            : undefined,
-          action:
-            fixable && !perms.readOnly
-              ? { label: 'Copiar', onClick: () => copy(e) }
-              : historyAction(e, error),
-        });
-        refresh(now);
-      }
-    });
+  const send = async (e: EnvelopeItem) => {
+    if (sending.has(e.id)) return;
+    const id = toast.loading('Enviando para assinatura…');
+    try {
+      const data = await sendDraft(e);
+      toast.success('Envelope enviado para assinatura.', { id });
+      refresh(data);
+    } catch (error) {
+      // O rascunho não é editado pelo Orvya: para corrigir, a cópia abre o Configurar envelope com os mesmos dados. Só
+      // com o rascunho confirmado agora: a cópia do que já saiu mandaria o documento duas vezes.
+      const refused = error instanceof ApiError && error.status === 422;
+      const now = refused ? await reread(e.id) : undefined;
+      const fixable = now?.status === 'created';
+      toast.error(errorMessage(error), {
+        id,
+        description: fixable
+          ? 'Para corrigir o rascunho, copie o envelope, ajuste o que faltar e envie de novo.'
+          : undefined,
+        action:
+          fixable && !perms.readOnly
+            ? { label: 'Copiar', onClick: () => copy(e) }
+            : historyAction(e, error),
+      });
+      refresh(now);
+    }
+  };
 
   /** Abre o arquivo do envelope no visualizador do app; o download fica lá dentro (botão Baixar). */
   const view = (e: EnvelopeItem, kind: 'signed' | 'original' | 'certificate' = 'signed') =>
@@ -509,7 +521,9 @@ export function useEnvelopeActions({
       run: needsPrompt,
       prepare: async (rows) => {
         const reason = await ask(setBulkVoid, rows.length);
-        return reason ? (e) => api.post(`/odsign/envelopes/${e.id}/void`, { reason }) : null;
+        return reason
+          ? (e) => api.post(`/odsign/envelopes/${e.id}/void`, { reason }).catch(unconfirmedVoid)
+          : null;
       },
     },
     {

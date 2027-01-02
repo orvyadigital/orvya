@@ -396,14 +396,30 @@ export function useEnvelopeDetail(id: string) {
 
 export const envelopePath = (id: string) => `/app/odsign/envelopes/${id}`;
 
+/** Os 503 que chegam com o pedido já em andamento; a manutenção e os demais vêm antes dele. */
+const INTERRUPTED = ['HTTP_ERROR', 'DATABASE_BUSY', 'SERVICE_UNAVAILABLE'];
+
 /**
- * Sem a resposta do Orvya (conexão caída, 502, 504) ou com falha interna, não dá para saber se o envio aconteceu, e mandar
- * "tentar novamente" pode repetir o convite. Os erros `ODSIGN_*` já dizem o que houve.
+ * Sem a resposta do Orvya (conexão caída, 502 a 504) ou com falha interna, não dá para saber se o envio aconteceu, e
+ * mandar "tentar novamente" pode repetir o convite. Os erros `ODSIGN_*` já dizem o que houve.
  */
 export const unanswered = (error: unknown) =>
   error instanceof ApiError
-    ? [500, 502, 504].includes(error.status) && !error.code.startsWith('ODSIGN_')
+    ? error.status === 503
+      ? INTERRUPTED.includes(error.code)
+      : [500, 502, 504].includes(error.status) && !error.code.startsWith('ODSIGN_')
     : error instanceof TypeError;
+
+/** Falha da anulação: sem a resposta do Orvya, ela pode ter valido, e a pessoa confere antes de repetir. */
+export const unconfirmedVoid = (error: unknown): never => {
+  throw unanswered(error)
+    ? new ApiError(
+        0,
+        'UNCONFIRMED',
+        'Não foi possível confirmar a anulação. Ela pode ter valido: confira o histórico do envelope antes de repetir.',
+      )
+    : error;
+};
 
 /** Baixa um arquivo do envelope concluído pelo Orvya (o token do ODSign nunca vai ao navegador). */
 export const downloadEnvelopeFile = (id: string, kind: DocumentKind, fallback = 'documento.pdf') =>

@@ -20,12 +20,13 @@ import { changedFields } from '@/lib/forms';
 import { suggest } from '@/lib/lookups';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { date, time } from '@/lib/format';
-import type {
-  EnvelopeDeleteResult,
-  EnvelopeDetail,
-  EnvelopeItem,
-  EnvelopeRecipient,
-  EnvelopeStatus,
+import {
+  unconfirmedVoid,
+  type EnvelopeDeleteResult,
+  type EnvelopeDetail,
+  type EnvelopeItem,
+  type EnvelopeRecipient,
+  type EnvelopeStatus,
 } from './api';
 import { STATUS_LABEL, STATUS_TONE, VOID_REASONS } from './labels';
 
@@ -188,10 +189,14 @@ export function VoidModal({
     ): Promise<{ detail?: EnvelopeDetail; removed?: EnvelopeDeleteResult }> => {
       if (!remove)
         return {
-          detail: await api.post<EnvelopeDetail>(`/odsign/envelopes/${envelope!.id}/void`, { reason }),
+          detail: await api
+            .post<EnvelopeDetail>(`/odsign/envelopes/${envelope!.id}/void`, { reason })
+            .catch(unconfirmedVoid),
         };
       return {
-        removed: await api.del<EnvelopeDeleteResult>(`/odsign/envelopes/${envelope!.id}`, { reason }),
+        removed: await api
+          .del<EnvelopeDeleteResult>(`/odsign/envelopes/${envelope!.id}`, { reason })
+          .catch(unconfirmedVoid),
       };
     },
     onSuccess: ({ detail, removed }) => {

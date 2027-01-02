@@ -719,6 +719,7 @@ describe('Configurar envelope › envio sem confirmação', () => {
     ['a conexão cai no meio', new TypeError('Failed to fetch')],
     ['o servidor desiste de esperar', new ApiError(504, 'HTTP_ERROR', 'Gateway Timeout')],
     ['o servidor falha depois de chamar o ODSign', new ApiError(500, 'INTERNAL', 'Erro interno.')],
+    ['o banco cai no meio', new ApiError(503, 'DATABASE_BUSY', 'Tente novamente em instantes.')],
   ])('%s: a mensagem manda conferir a lista em vez de repetir', async (_, error) => {
     vi.spyOn(api, 'upload').mockRejectedValue(error);
     await compose();
