@@ -272,6 +272,19 @@ describe('criar atividades e concluir', () => {
     expect(limited[0].checked).toBe(false);
   });
 
+  test('o mesmo prazo com duas datas vem marcado só na mais próxima, com o aviso nas duas linhas', () => {
+    const reply = { ...DEADLINE, title: 'Réplica à contestação', dueDate: '2027-02-10', reason: null };
+    const drafts = draftsFrom([reply], [DEADLINE, HEARING], 'u-carla', all);
+    expect(drafts.map(({ checked }) => checked)).toEqual([true, false, true]);
+    const note =
+      'A IA e as regras chegaram a datas diferentes para este prazo: 10/02/2027 e 12/02/2027. Confira no texto e marque só a certa.';
+    expect(drafts.map(({ reason }) => reason)).toEqual([note, `${DEADLINE.reason} ${note}`, HEARING.reason]);
+    // Atos diferentes: desmarcar um prazo de verdade seria pior que repetir, e os dois vêm marcados.
+    const doubt = draftsFrom([{ ...reply, title: 'Interpor apelação' }], [DEADLINE], 'u-carla', all);
+    expect(doubt.map(({ checked }) => checked)).toEqual([true, true]);
+    expect(doubt[1].reason).toContain('podem ser prazos distintos');
+  });
+
   describe('com outro processo escolhido', () => {
     const running = {
       ...DEADLINE,
@@ -303,13 +316,18 @@ describe('criar atividades e concluir', () => {
       );
     });
 
-    test('a sugestão do Orvya IA fica como está, e a do texto aparece se passa a ser em outro dia', () => {
+    test('a sugestão do Orvya IA guarda a data da pessoa, e a do texto aparece se passa a ser em outro dia', () => {
       const assistant = [{ ...DEADLINE, title: 'Réplica à contestação', reason: 'CPC, art. 351.' }];
       const before = draftsFrom(assistant, [DEADLINE], 'u-carla', all);
       const fresh = draftsFrom(assistant, [running], 'u-carla', all);
       const mine = { ...before[0], date: '2027-02-10' };
-      expect(recalculated([mine], before, fresh)).toEqual([mine, fresh[1]]);
-      expect(fresh[1]).toMatchObject({ title: 'Prazo para réplica', date: '2027-02-05' });
+      expect(recalculated([mine], before, before)).toEqual([mine]);
+      // O texto passou a dar outra data ao mesmo prazo: só a mais próxima vem marcada, com o aviso.
+      const [kept, read] = recalculated([mine], before, fresh);
+      expect(kept).toMatchObject({ date: '2027-02-10', checked: false });
+      expect(kept.reason).toContain('datas diferentes para este prazo: 12/02/2027 e 05/02/2027');
+      expect(read).toEqual(fresh[1]);
+      expect(read).toMatchObject({ title: 'Prazo para réplica', date: '2027-02-05', checked: true });
     });
   });
 

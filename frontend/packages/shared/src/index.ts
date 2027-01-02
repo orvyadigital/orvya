@@ -18,3 +18,4 @@ export * from './planPricing';
 export * from './planFunctions';
 export * from './uploads';
 export * from './origin';
+export * from './publications';

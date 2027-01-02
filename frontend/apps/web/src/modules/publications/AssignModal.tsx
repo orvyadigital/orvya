@@ -4,6 +4,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   ACTIVITY_TYPE_LABEL,
   ACTIVITY_TYPES,
+  mergeSuggestions,
+  suggestionDays,
   type ActivityType,
   type PublicationSuggestion,
 } from '@orvya/shared';
@@ -57,77 +59,6 @@ function rowDay(r?: Row) {
     // Hora ainda incompleta.
     return r.date;
   }
-}
-const suggestedDay = (x: PublicationSuggestion) => x.dueDate ?? x.startAt?.slice(0, 10) ?? '';
-
-/** Atos dos prazos sugeridos pelas regras (PublicationRules::DEADLINE_TOPICS). */
-const ACTS = [
-  /contesta/,
-  /replica/,
-  /contrarraz/,
-  /embargos/,
-  /apela/,
-  /recurso|agravo/,
-  /provas/,
-  /pagamento|pagar|deposit/,
-  /emenda/,
-  /documento/,
-  /manifest/,
-];
-const GENERIC_ACT = ACTS.length - 1;
-/** Ato do título: o primeiro que ele cita ("Réplica à contestação" é réplica). */
-function actOf({ title }: PublicationSuggestion) {
-  const text = title
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-  const [first] = ACTS.map((act, i) => ({ i, at: text.search(act) }))
-    .filter(({ at }) => at >= 0)
-    .sort((a, b) => a.at - b.at);
-  return first?.i;
-}
-const daysOf = (x: PublicationSuggestion) => /prazo de (\d+) dias?/i.exec(x.reason ?? '')?.[1];
-/** Indício de que são o mesmo prazo: igual número de dias, sem atos conhecidos diferentes; sem os dias, o mesmo ato. */
-function sameDeadline(a: PublicationSuggestion, b: PublicationSuggestion) {
-  const [actA, actB] = [actOf(a), actOf(b)];
-  const [daysA, daysB] = [daysOf(a), daysOf(b)];
-  if (!daysA || !daysB) return actA !== undefined && actA === actB;
-  // "Manifestação" é o título de quando não se reconhece o ato.
-  const unknown = (act?: number) => act === undefined || act === GENERIC_ACT;
-  return daysA === daysB && (actA === actB || unknown(actA) || unknown(actB));
-}
-
-/**
- * Sugestões do Orvya IA e das regras numa lista só. As das regras que repetem o mesmo tipo e data ficam de fora. Prazo
- * dos dois lados com datas diferentes: havendo indício de ser o mesmo, contado de dois jeitos, só o de data mais próxima
- * vem marcado; sem indício, os dois vêm, porque desmarcar um prazo de verdade é pior que repetir. O aviso sai nos dois casos.
- */
-function mergeSuggestions(captain: PublicationSuggestion[], rules: PublicationSuggestion[]) {
-  const same = (a: PublicationSuggestion, b: PublicationSuggestion) =>
-    a.type === b.type && suggestedDay(a) === suggestedDay(b);
-  const extra = rules.filter((x) => !captain.some((y) => same(x, y)));
-  const dated = (x: PublicationSuggestion) => x.type === 'DEADLINE' && !!x.dueDate;
-  const ours = extra.filter(dated);
-  const unchecked = new Set<PublicationSuggestion>();
-  const notes = new Map<PublicationSuggestion, string>();
-  for (const x of captain.filter((c) => dated(c) && !rules.some((y) => same(c, y)))) {
-    const distance = (y: PublicationSuggestion) => Math.abs(Date.parse(y.dueDate!) - Date.parse(x.dueDate!));
-    const byDate = ours.filter((y) => !notes.has(y)).sort((a, b) => distance(a) - distance(b));
-    const pair = byDate.find((y) => sameDeadline(x, y));
-    const y = pair ?? byDate[0];
-    if (!y) continue;
-    if (pair) unchecked.add(x.dueDate! <= y.dueDate! ? y : x);
-    const note = pair
-      ? `A IA e as regras chegaram a datas diferentes para este prazo: ${date(x.dueDate)} e ${date(y.dueDate)}. Confira no texto e marque só a certa.`
-      : `A IA indicou ${date(x.dueDate)} e as regras, ${date(y.dueDate)}: podem ser prazos distintos. Confira no texto e, se for o mesmo, desmarque a data errada.`;
-    notes.set(x, note);
-    notes.set(y, note);
-  }
-  return [...captain, ...extra].map((suggestion) => ({
-    suggestion,
-    checked: !unchecked.has(suggestion),
-    note: notes.get(suggestion),
-  }));
 }
 
 /**
@@ -234,7 +165,7 @@ export function AssignModal({
       const fresh = mergeSuggestions(captainSuggestions ?? [], sug.data?.suggestions ?? []).map(
         (merged): Row => {
           const x = merged.suggestion;
-          const kind = [captainSuggestions?.includes(x), x.type, x.title, daysOf(x)].join('|');
+          const kind = [captainSuggestions?.includes(x), x.type, x.title, suggestionDays(x)].join('|');
           seen.set(kind, (seen.get(kind) ?? 0) + 1);
           const dt = x.startAt ? splitDateTime(x.startAt) : { date: x.dueDate ?? '', time: '' };
           return {

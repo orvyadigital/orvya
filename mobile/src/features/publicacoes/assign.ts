@@ -1,3 +1,4 @@
+import { mergeSuggestions, suggestionDays } from '@orvya/shared';
 import type { LookupItem } from '@/components/Select';
 import { ApiError } from '@/lib/errors';
 import { combineDateTime, date, plural, splitDateTime } from '@/lib/format';
@@ -38,13 +39,10 @@ export const dateLabel = (type: DraftType) =>
   isTimed(type) ? 'Data' : type === 'DEADLINE' ? 'Data fatal' : 'Vencimento';
 
 const DEFAULT_TIME = '09:00';
-const dayOf = ({ dueDate, startAt }: PublicationSuggestion) => dueDate ?? startAt?.slice(0, 10) ?? '';
-/** Tamanho do prazo, na explicação da sugestão. */
-const lengthOf = ({ reason }: PublicationSuggestion) => /prazo de (\d+) dias?/i.exec(reason ?? '')?.[1];
 
 /**
- * Linhas do formulário: as sugestões do Orvya IA primeiro e, depois, as que o servidor leu no texto e não repetem o tipo e
- * o dia de uma delas. Sem permissão para o tipo, a linha vem desmarcada.
+ * Linhas do formulário: as sugestões do Orvya IA primeiro e, depois, as que o servidor leu no texto, juntas pela regra do
+ * web. Sem permissão para o tipo, a linha vem desmarcada.
  */
 export function draftsFrom(
   assistant: PublicationSuggestion[],
@@ -52,24 +50,22 @@ export function draftsFrom(
   me: string,
   canCreate: (type: DraftType) => boolean,
 ): ActivityDraft[] {
-  const others = rules.filter(
-    (rule) => !assistant.some((item) => item.type === rule.type && dayOf(item) === dayOf(rule)),
-  );
   const seen = new Map<string, number>();
-  return [...assistant, ...others].map((item) => {
+  return mergeSuggestions(assistant, rules).map(({ suggestion: item, checked, note }) => {
+    const source = assistant.includes(item) ? 'ia' : 'texto';
     // Nem a posição nem a data: as duas mudam quando o prazo é contado para outro processo, e a linha é a mesma.
-    const kind = [assistant.includes(item) ? 'ia' : 'texto', item.type, item.title, lengthOf(item)].join('|');
+    const kind = [source, item.type, item.title, suggestionDays(item)].join('|');
     seen.set(kind, (seen.get(kind) ?? 0) + 1);
     const start = item.startAt ? splitDateTime(item.startAt) : { date: item.dueDate ?? '', time: '' };
     return {
       key: `${kind}|${seen.get(kind)}`,
-      checked: canCreate(item.type),
+      checked: checked && canCreate(item.type),
       type: item.type,
       title: item.title,
       date: start.date || null,
       time: start.time || DEFAULT_TIME,
       responsibleId: me,
-      reason: item.reason ?? null,
+      reason: [item.reason, note].filter(Boolean).join(' ') || null,
       added: false,
     };
   });
@@ -107,7 +103,7 @@ export function recalculated(
       const row = find(rows, draft.key);
       if (!row) return draft;
       const last = find(before, draft.key);
-      // A conta deu no mesmo, ou a sugestão é do Orvya IA, que não é contada de novo: a linha fica como está.
+      // A conta deu no mesmo (a sugestão do Orvya IA não é contada de novo): sem aviso novo, a linha fica como está.
       if (last && last.date === draft.date && last.reason === draft.reason) return row;
       const own = <F extends Editable>(field: F) => (changed(row, field) ? row : draft)[field];
       const day = own('date');
