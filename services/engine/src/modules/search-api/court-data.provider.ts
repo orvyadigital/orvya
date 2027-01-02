@@ -660,44 +660,54 @@ export class RealCourtDataProvider implements CourtDataProvider {
       logServerFailure('search/oab:jusbr-listing', error);
     });
     let djenStopped = false;
-    const djenTask = forEachCommunicationPage(
-      {
-        numeroOab: oabNumber.toUpperCase().replace(/\s/g, ''),
-        ufOab: uf,
-        ...(courtCode ? { siglaTribunal: courtCode } : {}),
-        ...(since ? { dataDisponibilizacaoInicio: formatInTimeZone(since, APP_TIMEZONE, 'yyyy-MM-dd') } : {}),
-        dataDisponibilizacaoFim: todayKey(APP_TIMEZONE),
-      },
-      // Roda no worker: espera as pausas do limitador em vez de falhar. Os avisos vão para o card do
-      // DJEN; a leitura incompleta falha no fim (DjenError).
-      {
-        priority: 'HIGH',
-        waitPause: true,
-        beforeRequest: async () => {
-          await options?.assertActive?.();
-          if (Date.now() >= discoveryDeadline) throw new DiscoveryDeadline();
+    const readDjen = () =>
+      forEachCommunicationPage(
+        {
+          numeroOab: oabNumber.toUpperCase().replace(/\s/g, ''),
+          ufOab: uf,
+          ...(courtCode ? { siglaTribunal: courtCode } : {}),
+          ...(since ? { dataDisponibilizacaoInicio: formatInTimeZone(since, APP_TIMEZONE, 'yyyy-MM-dd') } : {}),
+          dataDisponibilizacaoFim: todayKey(APP_TIMEZONE),
         },
-      },
-      async (items) => {
-        for (const p of items) collectCommunication(djen, p, courtCode);
-        await publish(items.map((p) => p.processNumber));
-      },
-    ).catch((error) => {
-      // Prazo da descoberta: segue com o que foi lido (um advogado com dezenas de milhares de
-      // publicações não cabe numa busca; a releitura semanal continua a partir daqui).
-      if (error instanceof DiscoveryDeadline) {
-        djenStopped = true;
-        return;
-      }
-      throw error;
-    });
-    const [djenOutcome, jusbrOutcome] = await Promise.allSettled([djenTask, jusbrTask]);
+        // Roda no worker: espera as pausas do limitador em vez de falhar. Os avisos vão para o card do
+        // DJEN; a leitura incompleta falha no fim (DjenError).
+        {
+          priority: 'HIGH',
+          waitPause: true,
+          beforeRequest: async () => {
+            await options?.assertActive?.();
+            if (Date.now() >= discoveryDeadline) throw new DiscoveryDeadline();
+          },
+        },
+        async (items) => {
+          for (const p of items) collectCommunication(djen, p, courtCode);
+          await publish(items.map((p) => p.processNumber));
+        },
+      ).catch((error) => {
+        // Prazo da descoberta: segue com o que foi lido (um advogado com dezenas de milhares de
+        // publicações não cabe numa busca; a releitura semanal continua a partir daqui).
+        if (error instanceof DiscoveryDeadline) {
+          djenStopped = true;
+          return;
+        }
+        throw error;
+      });
+    const [djenOutcome, jusbrOutcome] = await Promise.allSettled([readDjen(), jusbrTask]);
     if (jusbrOutcome.status === 'rejected') throw jusbrOutcome.reason;
     if (djenOutcome.status === 'rejected') {
       const error = djenOutcome.reason;
       if (!(error instanceof DjenError)) throw error;
-      if (['PAUSED', 'BUSY', 'CIRCUIT_OPEN'].includes(error.code)) throw Errors.rateLimited(error.message);
-      throw Errors.upstream(error.message, { code: `DJEN_${error.code}` });
+      if (!jusbrUsable || !jusbr.size) {
+        if (['PAUSED', 'BUSY', 'CIRCUIT_OPEN'].includes(error.code)) throw Errors.rateLimited(error.message);
+        throw Errors.upstream(error.message, { code: `DJEN_${error.code}` });
+      }
+      // Com a lista do JUS.BR lida, devolver a busca à fila gastaria a cota dela outra vez: só o DJEN é lido
+      // de novo e, se continuar fora do ar, a busca termina com o que achou, avisada como incompleta.
+      await readDjen().catch((again) => {
+        if (!(again instanceof DjenError)) throw again;
+        djenStopped = true;
+        logServerFailure('search/oab:djen-listing', again);
+      });
     }
 
     // ---------- 2. Complemento dos processos sem dois polos ----------

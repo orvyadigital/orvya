@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Ctx } from '../../core/context';
 import type { OabSearchGaps } from '../matters/court-data.provider';
-import { forEachCommunicationPage, type DjenCommunication } from './engine/server/cnj/djen';
+import { DjenError, forEachCommunicationPage, type DjenCommunication } from './engine/server/cnj/djen';
 import { JusbrError } from './engine/server/jusbr/errors';
 
 const searchProcesses = vi.fn();
@@ -35,6 +35,11 @@ const prisma = {
 };
 const provider = new RealCourtDataProvider(prisma as never, {} as never);
 const empty = { rows: [], total: 0, hidden: 0, cursor: null, pagination: { rawCount: 0, invalidCursor: false, unknownSecrecy: 0 } };
+const row = (digits: string, lastMovementAt: string | null, poles: string[]) => ({
+  digits, number: digits, court: { acronym: 'TJSP' }, degree: 'G1', classe: null, division: null, subjects: [], claimAmount: null,
+  distributedAt: null, filedAt: null, lastMovementAt, parties: poles.map((pole) => ({ name: `Parte ${pole}`, role: null, pole })),
+});
+const listed = (...rows: ReturnType<typeof row>[]) => ({ ...empty, rows, pagination: { ...empty.pagination, rawCount: rows.length } });
 
 async function search(since: Date | null = null) {
   const gaps: OabSearchGaps[] = [];
@@ -88,18 +93,29 @@ describe('busca por OAB: o que ficou de fora', () => {
   });
 
   it('na releitura, o processo que chega atrasado ao JUS.BR sai sem gastar outra consulta', async () => {
-    const row = (digits: string, lastMovementAt: string | null, poles: string[]) => ({
-      digits, number: digits, court: { acronym: 'TJSP' }, degree: 'G1', classe: null, division: null, subjects: [], claimAmount: null,
-      distributedAt: null, filedAt: null, lastMovementAt, parties: poles.map((pole) => ({ name: `Parte ${pole}`, role: null, pole })),
-    });
     const late = '00000030320268260003', undated = '00000040420268260004';
-    searchProcesses.mockResolvedValue({
-      ...empty,
-      rows: [row(late, '2026-10-30T10:00', ['ACTIVE', 'PASSIVE']), row(undated, null, ['ACTIVE', 'PASSIVE']), row(ONE, '2026-10-30T10:00', ['ACTIVE'])],
-      pagination: { ...empty.pagination, rawCount: 3 },
-    });
+    searchProcesses.mockResolvedValue(listed(
+      row(late, '2026-10-30T10:00', ['ACTIVE', 'PASSIVE']), row(undated, null, ['ACTIVE', 'PASSIVE']), row(ONE, '2026-10-30T10:00', ['ACTIVE']),
+    ));
     expect(await search(new Date('2026-11-01T12:00:00Z'))).toEqual({ gaps: [{ incomplete: false, withoutParties: [ONE] }], numbers: [late, undated, BOTH] });
     expect(searchProcesses).toHaveBeenCalledTimes(1);
+  });
+
+  it('com a lista do JUS.BR lida, a queda do DJEN não a gasta de novo: ele tem outra chance e, sem ele, a busca termina em parte', async () => {
+    const number = '00000030320268260003';
+    const djen = vi.mocked(forEachCommunicationPage);
+    searchProcesses.mockResolvedValue(listed(row(number, null, ['ACTIVE', 'PASSIVE'])));
+    djen.mockRejectedValue(new DjenError('CIRCUIT_OPEN'));
+    expect(await search()).toEqual({ gaps: [{ incomplete: true, withoutParties: [] }], numbers: [number] });
+    expect([djen.mock.calls.length, searchProcesses.mock.calls.length]).toEqual([2, 1]);
+
+    djen.mockReset().mockRejectedValueOnce(new DjenError('PAUSED')).mockImplementation(async (_query, _options, page) => page([communication(BOTH, parties)]));
+    expect(await search()).toEqual({ gaps: [], numbers: [number, BOTH] });
+
+    // Sem nada do JUS.BR, a busca volta à fila.
+    searchProcesses.mockResolvedValue(empty);
+    djen.mockReset().mockRejectedValue(new DjenError('UNAVAILABLE'));
+    await expect(search()).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
   });
 
   it('informa o processo achado sem as duas partes', async () => {
