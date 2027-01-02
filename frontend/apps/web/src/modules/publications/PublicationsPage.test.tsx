@@ -165,6 +165,48 @@ it('concluir pela lista, uma ou várias, pergunta antes, com os prazos sugeridos
   await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
 });
 
+it('buscar e vincular o processo avisa antes que ele passa a ser monitorado e ocupa uma vaga do plano', async () => {
+  renderList([{ ...item, cnjNumber: '10001234520268260100', cnjFormatted: '1000123-45.2026.8.26.0100' }]);
+  const answer = vi.mocked(api.get).getMockImplementation()!;
+  vi.mocked(api.get).mockImplementation((async (path: string) =>
+    path === '/lawsuit-monitors/b1'
+      ? {
+          id: 'b1',
+          status: 'FOUND',
+          matterId: null,
+          result: [{ resultIndex: 0, cnjNumber: '10001234520268260100', importedMatterId: null }],
+        }
+      : answer(path)) as typeof api.get);
+  const post = vi.spyOn(api, 'post').mockImplementation((async (path: string) => {
+    if (path === '/lawsuit-monitors') return { items: [{ id: 'b1' }] };
+    if (path === '/lawsuit-monitors/b1/import') return { id: 'm1', monitoring: false };
+    return {};
+  }) as typeof api.post);
+  const find = async () =>
+    fireEvent.click(await screen.findByRole('button', { name: 'Buscar e vincular processo' }));
+
+  await find();
+  const asked = await screen.findByRole('dialog', { name: 'Buscar e vincular o processo?' });
+  expect(
+    within(asked).getByText(/passa a ser monitorado, o que ocupa uma vaga de monitoramento do plano/),
+  ).toBeTruthy();
+  fireEvent.click(within(asked).getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(post).not.toHaveBeenCalled();
+
+  await find();
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Buscar e vincular' }),
+  );
+  // Sem vaga livre, o aviso do fim diz que o processo entrou sem monitoramento.
+  expect(await screen.findByText('Ele entrou sem monitoramento. Confira as vagas do plano.')).toBeTruthy();
+  expect(post.mock.calls.map(([path]) => path)).toEqual([
+    '/lawsuit-monitors',
+    '/lawsuit-monitors/b1/import',
+    '/publications/p1/link',
+  ]);
+});
+
 it('com atividade já criada, concluir pela lista segue direto, como na página da publicação', async () => {
   renderList([{ ...item, activitiesCount: 1 }]);
   const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);

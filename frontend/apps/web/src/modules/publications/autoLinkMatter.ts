@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useToast } from '@orvya/ui';
+import { useConfirm, useToast } from '@orvya/ui';
 import { LAWSUIT_MONITOR_PENDING_STATUSES, onlyDigits } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import type { LawsuitSearch } from '@/modules/lawsuitSearch/api';
@@ -24,12 +24,14 @@ const wait = (ms: number, signal: AbortSignal) =>
 
 /**
  * Busca o processo da publicação nos tribunais pelo número CNJ (a mesma busca do Monitor de buscas), cadastra o
- * processo encontrado (partes e andamentos, sem ligar o monitoramento) e vincula a publicação a ele. Sem resultado, a
- * pessoa pode cadastrar o processo à mão, com o número preenchido. Se a busca demorar mais que a espera da tela, ela
- * continua no Monitor de buscas, de onde o processo pode ser importado depois.
+ * processo encontrado (partes e andamentos) e vincula a publicação a ele. Como toda busca pelo número, liga o
+ * monitoramento enquanto houver vaga no plano: a pergunta do começo diz isso. Sem resultado, a pessoa pode cadastrar o
+ * processo à mão, com o número preenchido. Se a busca demorar mais que a espera da tela, ela continua no Monitor de
+ * buscas, de onde o processo pode ser importado depois.
  */
 export function useAutoLinkMatter(onLinked: () => void) {
   const toast = useToast();
+  const confirm = useConfirm();
   const navigate = useNavigate();
   const [running, setRunning] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -38,6 +40,13 @@ export function useAutoLinkMatter(onLinked: () => void) {
   const start = useCallback(
     async (publication: { id: string; cnjNumber: string | null }) => {
       if (abort.current || !publication.cnjNumber) return;
+      const agreed = await confirm({
+        title: 'Buscar e vincular o processo?',
+        message:
+          'O processo encontrado é cadastrado com as partes e os andamentos do tribunal e passa a ser monitorado, o que ocupa uma vaga de monitoramento do plano. Sem vaga livre, ele entra sem monitoramento.',
+        confirmLabel: 'Buscar e vincular',
+      });
+      if (!agreed || abort.current) return;
       const controller = new AbortController();
       abort.current = controller;
       const { signal } = controller;
@@ -80,13 +89,15 @@ export function useAutoLinkMatter(onLinked: () => void) {
         const result =
           search.result.find((item) => onlyDigits(item.cnjNumber) === cnj) ?? search.result[0] ?? null;
         let matterId = search.matterId ?? result?.importedMatterId ?? null;
+        let monitoring: boolean | undefined;
         if (!matterId && result) {
           toast.loading('Processo encontrado. Cadastrando e vinculando…', { id: toastId });
-          const imported = await api.post<{ id: string }>(
+          const imported = await api.post<{ id: string; monitoring?: boolean }>(
             `/lawsuit-monitors/${encodeURIComponent(searchId)}/import`,
-            { resultIndex: result.resultIndex, monitor: false },
+            { resultIndex: result.resultIndex, monitor: true },
           );
           matterId = imported.id;
+          monitoring = imported.monitoring;
         }
         if (!matterId) {
           toast.error(
@@ -102,6 +113,12 @@ export function useAutoLinkMatter(onLinked: () => void) {
         const id = matterId;
         toast.success('Processo cadastrado e vinculado à publicação.', {
           id: toastId,
+          description:
+            monitoring === undefined
+              ? undefined
+              : monitoring
+                ? 'Ele já está sendo monitorado.'
+                : 'Ele entrou sem monitoramento. Confira as vagas do plano.',
           action: { label: 'Abrir processo', onClick: () => navigate(`/app/matters/${id}`) },
         });
         onLinked();
@@ -119,7 +136,7 @@ export function useAutoLinkMatter(onLinked: () => void) {
         setRunning(null);
       }
     },
-    [navigate, onLinked, toast],
+    [confirm, navigate, onLinked, toast],
   );
 
   return { start, running };
