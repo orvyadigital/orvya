@@ -242,6 +242,25 @@ describe('conferência', () => {
     expect(problemsOf('DEADLINE', storedValues('DEADLINE', old), old)).toEqual({});
   });
 
+  it('a ocorrência pode passar do fim da série, e quem mexe na repetição responde por ele', () => {
+    const last = detail(
+      event({
+        startAt: '2026-12-18T17:30:00.000Z',
+        endAt: '2026-12-18T18:30:00.000Z',
+        dueDate: '2026-12-18',
+        recurrenceRule: 'WEEKLY',
+        recurrenceUntil: '2026-12-20',
+        recurrenceParentId: 'e0',
+      }),
+    );
+    const late = { ...storedValues('EVENT', last), startDate: '2026-12-22', location: 'Sala 2' };
+    expect(problemsOf('EVENT', late, last)).toEqual({});
+    const tooEarly = { recurrenceRule: 'A repetição não pode terminar antes da data da atividade.' };
+    expect(problemsOf('EVENT', { ...late, recurrenceUntil: '2026-12-21' }, last)).toEqual(tooEarly);
+    expect(problemsOf('EVENT', { ...late, recurrenceRule: 'MONTHLY' }, last)).toEqual(tooEarly);
+    expect(problemsOf('EVENT', late, null)).toEqual(tooEarly);
+  });
+
   it('leva o erro da API ao campo da tela', () => {
     expect(fieldOf('endAt')).toBe('startDate');
     expect(fieldOf('consultationId')).toBe('record');

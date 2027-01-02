@@ -292,8 +292,10 @@ export function problemsOf(
   const parsed = activityCreateSchema.safeParse(payload);
   if (!parsed.success)
     for (const issue of parsed.error.issues) {
-      const field = fieldOf(String(issue.path[0] ?? 'title'));
-      problems[field] ??= issue.message;
+      const path = String(issue.path[0] ?? 'title');
+      // A última ocorrência pode passar do fim da série: só se confere o fim de quem mexeu na repetição.
+      if (path === 'recurrenceUntil' && existing && !recurrenceChanged(values, existing)) continue;
+      problems[fieldOf(path)] ??= issue.message;
     }
   // Atividades antigas, sem título da tabela, podem ficar com o que já têm.
   const keepsTitle = !!existing && !existing.titleItemId && values.title === existing.title;
