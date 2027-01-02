@@ -22,13 +22,16 @@ export const siteUrl = (path = '/') => SITE_ORIGIN + (path.startsWith('/') ? pat
 export const siteOnThisHost = () =>
   typeof window !== 'undefined' && new URL(SITE_ORIGIN).host === window.location.host;
 
-/** Destinos aceitos para voltar depois de sair pelo site: só o próprio domínio do site ou um caminho local. */
+/**
+ * Destinos aceitos para voltar depois de sair pelo site: só o próprio domínio do site ou um caminho local. Quem decide é
+ * a origem do endereço já resolvido, e é ele, completo, que volta daqui. Barra invertida, espaço e caractere de controle
+ * são recusados, como no destino depois de entrar (`safeNext`).
+ */
 export function safeReturnUrl(value: string | null): string {
-  if (!value) return '/';
-  if (/^\/(?!\/)/.test(value)) return value;
+  if (!value || /[\\\s\x00-\x1f\x7f]/.test(value)) return '/';
   try {
-    const url = new URL(value);
-    return url.origin === SITE_ORIGIN ? url.href : '/';
+    const url = new URL(value, window.location.origin);
+    return url.origin === SITE_ORIGIN || url.origin === window.location.origin ? url.href : '/';
   } catch {
     return '/';
   }
