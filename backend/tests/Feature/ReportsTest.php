@@ -187,6 +187,17 @@ class ReportsTest extends TestCase
         Http::assertSent(static fn ($request) => $request['title'] === 'Atividades' && $request['subtitle'] === 'Período: 01/11/2026 a 30/11/2026');
     }
 
+    public function test_pdf_de_contatos_para_no_teto_e_aponta_a_planilha(): void
+    {
+        $this->fakeEngine();
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        Contact::insertRows(array_map(static fn (int $i) => ['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => "Contato $i", 'createdById' => $user->id], range(0, 3000)), 'admin');
+        $c->get('/reports/contacts/print'.self::filters([]))->assertStatus(422)
+            ->assertJsonPath('error.code', 'REPORT_LIMIT')->assertJsonPath('error.message', 'O PDF permite até 3.000 registros. Refine os filtros ou exporte a planilha.');
+        Http::assertNotSent(static fn ($request) => str_ends_with($request->url(), '/v1/reports/pdf'));
+        $c->get('/reports/contacts/print'.self::filters(['q' => 'Contato 2999']))->assertOk();
+    }
+
     /** Sem `Http::fake`: o PDF vem do serviço Node (services/engine). */
     public function test_gera_pdf_de_verdade_no_servico_de_relatorios(): void
     {

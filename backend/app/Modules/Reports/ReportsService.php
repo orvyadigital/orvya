@@ -37,7 +37,17 @@ class ReportsService
         'values' => 'Valores do processo', 'cash-flow' => 'Fluxo de caixa', 'charges' => 'Cobranças', 'statement' => 'Extrato',
     ];
 
+    /** Teto de fichas num PDF, o mesmo das atividades e dos atendimentos: a lista maior sai pela planilha. */
+    private const MAX_RECORDS = 3000;
+
     public function __construct(private ActivitiesService $activities) {}
+
+    private static function assertFits(int $records): void
+    {
+        if ($records > self::MAX_RECORDS) {
+            throw Errors::rule('REPORT_LIMIT', 'O PDF permite até 3.000 registros. Refine os filtros ou exporte a planilha.');
+        }
+    }
 
     public static function reportType(): Schema
     {
@@ -197,6 +207,8 @@ class ReportsService
             return app(MatterOverviewService::class)->print($model, MatterSchemas::matterFilters()->parse($f), is_string($f['sort'] ?? null) ? $f['sort'] : null);
         }
         if ($type === 'contacts') {
+            // Antes de montar a planilha de onde saem as fichas.
+            self::assertFits($this->count($type, $raw)['count']);
             $blocks = ReportData::spreadsheetRecords(app(ContactsService::class)->exportXlsx(ContactSchemas::query()->parse($f)));
             foreach ($blocks as &$block) {
                 $block['items'] = array_values(array_filter($block['items'], static fn (array $item) => $item[1] !== '' || ! in_array($item[0], ContactsService::EXPORT_EXTRAS, true)));
@@ -236,6 +248,7 @@ class ReportsService
         } else {
             throw Errors::field('type', 'Use a impressão de atividades para este relatório.');
         }
+        self::assertFits(count($blocks));
         $office = Tenant::admin()->where('id', Ctx::tenantId())->value('name');
         $buf = Reports::buildPdf(array_filter([
             'title' => self::TITLES[$type], 'office' => $office,
