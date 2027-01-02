@@ -31,7 +31,7 @@ import { BackgroundJobsHost } from '@/components/BackgroundJobsHost';
 import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
 import { HeaderSearch, useMobileHeaderSearch } from '@/components/HeaderSearch';
 import { NavigationBack } from '@/components/NavigationBack';
-import { RecoveryBoundary } from '@/components/RecoveryBoundary';
+import { PageBoundary } from '@/components/RecoveryBoundary';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
@@ -377,11 +377,11 @@ export function AppShell() {
                     data-page-content
                     className="has-[>[data-fill-page]]:flex has-[>[data-fill-page]]:flex-1 has-[>[data-fill-page]]:flex-col has-[>[data-slot=loading]]:flex has-[>[data-slot=loading]]:flex-1 has-[>[data-slot=loading]]:items-center has-[>[data-slot=loading]]:justify-center"
                   >
-                    <RecoveryBoundary>
+                    <PageBoundary>
                       <Suspense fallback={<PageLoading />}>
                         <Outlet />
                       </Suspense>
-                    </RecoveryBoundary>
+                    </PageBoundary>
                   </div>
                 </div>
               </main>

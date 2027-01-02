@@ -1,13 +1,17 @@
 import { Component, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Button, ErrorState } from '@orvya/ui';
 
-export class RecoveryBoundary extends Component<
-  { children: ReactNode; onClose?: () => void },
-  { failed: boolean }
-> {
-  override state = { failed: false };
+type Props = { children: ReactNode; onClose?: () => void; navigation?: string };
+type State = { failed: boolean; navigation?: string };
+
+export class RecoveryBoundary extends Component<Props, State> {
+  override state: State = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+  static getDerivedStateFromProps({ navigation }: Props, state: State) {
+    return navigation === state.navigation ? null : { failed: false, navigation };
   }
   override render() {
     if (!this.state.failed) return this.props.children;
@@ -30,4 +34,9 @@ export class RecoveryBoundary extends Component<
       />
     );
   }
+}
+
+/** Em volta das páginas de uma área: a falha de uma sai da tela na navegação seguinte, sem remontar a que está aberta. */
+export function PageBoundary({ children }: { children: ReactNode }) {
+  return <RecoveryBoundary navigation={useLocation().key}>{children}</RecoveryBoundary>;
 }

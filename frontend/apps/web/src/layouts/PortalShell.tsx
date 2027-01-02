@@ -1,4 +1,4 @@
-import { RecoveryBoundary } from '@/components/RecoveryBoundary';
+import { PageBoundary } from '@/components/RecoveryBoundary';
 import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
@@ -176,9 +176,9 @@ export function PortalShell() {
       )}
       <main className={MAIN} id="conteudo" inert={menu.open}>
         <Suspense fallback={<PageLoading />}>
-          <RecoveryBoundary>
+          <PageBoundary>
             <Outlet />
-          </RecoveryBoundary>
+          </PageBoundary>
         </Suspense>
       </main>
       <footer inert={menu.open} className="mt-auto p-6 text-center text-xs text-muted-foreground">

@@ -24,7 +24,7 @@ import {
   useSidebar,
 } from '@orvya/ui/shadcn/sidebar';
 import { hasPlatformArea, hasPlatformPermission } from '@orvya/shared';
-import { RecoveryBoundary } from '@/components/RecoveryBoundary';
+import { PageBoundary } from '@/components/RecoveryBoundary';
 import { useMe } from '@/lib/auth';
 import { useShell } from '@/lib/shell';
 import { OdsignSymbol } from '@/modules/odsign/OdsignSymbol';
@@ -442,11 +442,11 @@ function SuperAdminLayout() {
           tabIndex={-1}
           className="mx-auto w-full max-w-[120rem] min-w-0 flex-1 px-4 pt-1 pb-6 outline-none md:px-6"
         >
-          <RecoveryBoundary>
+          <PageBoundary>
             <Suspense fallback={<RouteProgress />}>
               <Outlet />
             </Suspense>
-          </RecoveryBoundary>
+          </PageBoundary>
         </main>
       </div>
 
