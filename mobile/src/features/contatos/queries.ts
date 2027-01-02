@@ -68,10 +68,12 @@ export function useContactPeek(id: string | null) {
   });
 }
 
+export const timelineKey = (id: string) => ['contacts', 'timeline', id];
+
 /** Tudo o que o escritório fez com o contato, do mais recente para o mais antigo. */
 export function useContactTimeline(id: string, { q, types }: { q: string; types: TimelineType[] }) {
   return useCursorList<TimelineItem, TimelinePage>({
-    queryKey: ['contacts', 'timeline', id, { q, types }],
+    queryKey: [...timelineKey(id), { q, types }],
     fetchPage: (cursor, signal) =>
       api.get<TimelinePage>(
         `/contacts/${id}/timeline`,

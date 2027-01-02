@@ -1,7 +1,9 @@
 import { router, Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { act, fireEvent, openScreen, screen, server, waitFor } from '../telas';
+import { Button } from '@/components/Button';
 import { SearchScreen } from '@/features/busca/SearchScreen';
+import { useRefreshAreas } from '@/lib/refresh';
 
 const result = (type: string, n: number, changes: object = {}) => ({
   id: `${type}-${n}`,
@@ -62,6 +64,23 @@ test('mostra cinco de cada tipo, com o que foi digitado em destaque, e abre o re
   await fireEvent.press(screen.getByRole('button', { name: 'José Exemplo, Cliente, Zé' }));
   expect(screen).toHavePathname('/contatos/c-1');
   expect(server.missing).toEqual([]);
+});
+
+test('o que foi excluído na ficha não está mais na pesquisa ao voltar', async () => {
+  function Contact() {
+    const refresh = useRefreshAreas();
+    return <Button title="Excluir" onPress={() => void refresh('contacts')} />;
+  }
+  await openScreen(
+    '/busca?q=jose',
+    { _layout: Stack as ComponentType, busca: SearchScreen, 'contatos/[id]/index': Contact },
+    { 'GET /search': RESULTS.slice(-1) },
+  );
+  await fireEvent.press(await screen.findByRole('button', { name: 'José Exemplo, Cliente, Zé' }));
+  server.on({ 'GET /search': [] });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Excluir' }));
+  await act(async () => router.back());
+  expect(await screen.findByText('Nenhum resultado encontrado')).toBeTruthy();
 });
 
 test('recurso e audiência abrem o processo e a atividade', async () => {

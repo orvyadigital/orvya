@@ -18,6 +18,7 @@ import { useFloatingHidden } from '@/components/FloatingSpace';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
+import { timelineKey } from '@/features/contatos/queries';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
@@ -54,6 +55,11 @@ export function CommentsPanel({ entity, id }: { entity: RecordEntity; id: string
   const refresh = useRefresh(() => query.refetch());
   // O painel vai até o fim da tela: o teclado toma o lugar do respiro da área segura.
   const lift = useAnimatedStyle(() => ({ paddingBottom: Math.max(insets.bottom, -keyboard.height.get()) }));
+  const renew = () => {
+    void client.invalidateQueries({ queryKey, exact: true });
+    // Os comentários de um contato também estão na linha do tempo dele.
+    if (entity === 'CONTACT') void client.invalidateQueries({ queryKey: timelineKey(id) });
+  };
 
   const send = async (text: string, mentions: string[]) => {
     try {
@@ -66,7 +72,7 @@ export function CommentsPanel({ entity, id }: { entity: RecordEntity; id: string
       return false;
     } finally {
       // Também sem resposta: o que entrou aparece na lista, e a pessoa não o envia de novo.
-      void client.invalidateQueries({ queryKey, exact: true });
+      renew();
     }
   };
 
@@ -92,7 +98,7 @@ export function CommentsPanel({ entity, id }: { entity: RecordEntity; id: string
     } catch (error) {
       toast.error(error);
     }
-    void client.invalidateQueries({ queryKey, exact: true });
+    renew();
   };
 
   /** Quem escreveu vê o próprio comentário, mesmo lendo os antigos: só depois de ele entrar na lista há até onde rolar. */

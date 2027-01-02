@@ -59,9 +59,9 @@ const RELATED: Partial<Record<Area, Area[]>> = {
 export function refreshAreas(client: QueryClient, ...areas: Area[]): Promise<unknown> {
   const all = new Set(areas.flatMap((area) => [area, ...(RELATED[area] ?? [])]));
   return client.invalidateQueries({
-    // As pesquisas dos campos (`lookup`) trazem registros de qualquer área: sem renovar, um contato recém-cadastrado não
-    // apareceria nelas, e a pessoa o cadastraria de novo.
-    predicate: ({ queryKey: [area] }) => area === 'lookup' || all.has(area as Area),
+    // As pesquisas dos campos (`lookup`) e a geral (`search`) trazem registros de qualquer área: sem renovar, um contato
+    // recém-cadastrado não apareceria nelas, e a pessoa o cadastraria de novo; o excluído continuaria na lista.
+    predicate: ({ queryKey: [area] }) => area === 'lookup' || area === 'search' || all.has(area as Area),
   });
 }
 

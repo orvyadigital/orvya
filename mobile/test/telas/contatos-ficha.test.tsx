@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { Linking } from 'react-native';
+import { comment } from '../dados/compartilhado';
 import { ANA, MESSAGES, PADARIA, SUMMARY } from '../dados/contatos';
 import { chooseFromMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
@@ -412,6 +413,32 @@ describe('visão geral', () => {
     expect(screen.getByText('Atrasada, 10/12/2026 · Carla Mendes')).toBeTruthy();
     expect(await screen.findByText('Primeira reunião')).toBeTruthy();
     expect(tabs()[0]).toMatch(/^Visão geral/);
+  });
+
+  test('o comentário escrito na ficha entra na linha do tempo ao voltar', async () => {
+    await openContact(
+      '/contatos/c-ana',
+      {
+        'GET /contacts/:id/peek': PEEK,
+        'GET /contacts/:id/timeline': timeline,
+        'GET /comments': [],
+        'POST /comments': comment({ text: 'Ligou hoje.' }),
+      },
+      OVERVIEW,
+    );
+    await screen.findByText('Primeira reunião');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Comentários' }));
+    await fireEvent.changeText(await screen.findByLabelText('Novo comentário'), 'Ligou hoje.');
+    await fireEvent.press(screen.getByLabelText('Comentar'));
+    await waitFor(() => expect(screen.getByLabelText('Novo comentário').props.value).toBe(''));
+    server.on({
+      'GET /contacts/:id/timeline': {
+        ...timeline,
+        items: [{ ...NOTE, id: 'i2', kind: 'COMMENT', title: 'Comentário da equipe', text: 'Ligou hoje.' }],
+      },
+    });
+    await fireEvent.press(screen.getByRole('tab', { name: /^Visão geral/ }));
+    expect(await screen.findByText('Comentário da equipe')).toBeTruthy();
   });
 
   test('com uma API anterior, a ficha abre no cadastro', async () => {
