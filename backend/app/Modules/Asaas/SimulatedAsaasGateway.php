@@ -329,6 +329,18 @@ class SimulatedAsaasGateway implements AsaasGateway, SimulatableGateway
         $this->write('payment', $id, array_merge($p, ['deleted' => true]));
     }
 
+    public function restorePayment(string $id): array
+    {
+        $p = $this->read('payment', $id);
+        if (! $p) {
+            throw new AppError(404, 'ASAAS_NOT_FOUND', 'Cobrança não encontrada no Asaas (simulado).');
+        }
+        $next = array_merge($p, ['deleted' => false]);
+        $this->write('payment', $id, $next);
+
+        return $next;
+    }
+
     public function receiveInCash(string $id, array $input): array
     {
         $p = $this->mustGet($id);

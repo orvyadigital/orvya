@@ -72,6 +72,31 @@ class AssinaturaTrocaDePlanoTest extends TestCase
         $this->assertEquals(219, $this->gateway()->getPayment($this->aberta($t)->asaasPaymentId)['value']);
     }
 
+    /** Passar ao anual encerra a renovação em aberto. Se a mudança para no meio, ela volta a valer, com o mesmo vencimento. */
+    public function test_renovacao_encerrada_por_uma_troca_que_falhou_volta_a_valer(): void
+    {
+        foreach (['a resposta da exclusão se perde', 'a exclusão seguinte falha'] as $caso) {
+            $t = $this->ativo();
+            $renovacao = $this->aberta($t);
+            $antes = $this->remota($t);
+            if ($caso === 'a resposta da exclusão se perde') {
+                ProvedorRoteiro::$depois['deletePayment'] = [self::semRede()];
+            } else {
+                $seguinte = $this->gateway()->createPayment(['customer' => $antes['customer'], 'billingType' => 'PIX', 'value' => 219, 'dueDate' => B::isoOf(B::addCycle($renovacao->dueDate, 'MONTHLY'))]);
+                $this->gateway()->mutateSilently($seguinte['id'], ['subscription' => $antes['id']]);
+                ProvedorRoteiro::$antes['deletePayment'] = [static fn () => null, self::semRede()];
+            }
+            $this->trocar($t, 'PROFISSIONAL', 'YEARLY')->assertStatus(502);
+
+            $renovacao->refresh();
+            $this->assertSame(['PENDING', null], [$renovacao->status, $renovacao->canceledAt], $caso);
+            $this->assertEmpty($this->gateway()->getPayment($renovacao->asaasPaymentId)['deleted'] ?? null, $caso);
+            $depois = $this->remota($t);
+            $this->assertEquals([219, 'MONTHLY', $antes['nextDueDate']], [$depois['value'], $depois['cycle'], $depois['nextDueDate']], $caso);
+            $this->assertCount(0, $this->vivas($t), $caso);
+        }
+    }
+
     /** Provedor fora também para desfazer: a sobra não vira atraso e sai do provedor na tentativa seguinte. */
     public function test_ajuste_que_nao_deu_para_excluir_nao_leva_ao_atraso_e_sai_na_tentativa_seguinte(): void
     {

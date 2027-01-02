@@ -392,6 +392,14 @@ class AsaasTest extends TestCase
         }
     }
 
+    public function test_cobranca_removida_volta_pelo_mesmo_id(): void
+    {
+        $gw = new RealAsaasGateway(AsaasClient::forEnvironment('$aact_hmlg_k', 'SANDBOX'), 'SANDBOX');
+        Http::fake(['*' => Http::response(['id' => 'pay_fixture', 'deleted' => false])]);
+        $this->assertSame('pay_fixture', $gw->restorePayment('pay_fixture')['id']);
+        Http::assertSent(static fn (HttpRequest $q) => $q->method() === 'POST' && str_ends_with($q->url(), '/payments/pay_fixture/restore') && $q->body() === '{}');
+    }
+
     public function test_save_webhook_mantem_o_email_ao_atualizar(): void
     {
         $gw = new RealAsaasGateway(AsaasClient::forEnvironment('$aact_hmlg_k', 'SANDBOX'), 'SANDBOX');

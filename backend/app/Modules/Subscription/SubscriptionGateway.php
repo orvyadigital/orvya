@@ -281,7 +281,7 @@ class SubscriptionGateway
         } else {
             $payload['status'] = 'INACTIVE';
         }
-        $touched = [];
+        $touched = $removed = [];
         try {
             $changed = B::arr($gw->updateSubscription($remote['id'], $payload + ['updatePendingPayments' => false])) ?? [];
             $changedValue = (float) Js::number($changed['value'] ?? null);
@@ -291,6 +291,8 @@ class SubscriptionGateway
             foreach ($future as $p) {
                 $open = PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->whereIn('status', ['PENDING', 'OVERDUE']);
                 if (! in_array($p['id'], $keepIds, true)) {
+                    // Anotada antes da chamada: a exclusão pode valer no provedor e só a resposta se perder.
+                    $removed[] = $p + ['local' => (clone $open)->value('status')];
                     $gw->deletePayment($p['id']);
                     $open->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
                 } else {
@@ -302,6 +304,7 @@ class SubscriptionGateway
             }
         } catch (Throwable $e) {
             $this->restoreRemote($gw, $s, array_intersect_key($remote, $payload + ['id' => true]), $touched);
+            $this->restoreRemoved($gw, $s, $removed);
             throw $e;
         }
     }
@@ -326,6 +329,32 @@ class SubscriptionGateway
             }
         } catch (Throwable $e) {
             Log::error("Assinatura {$s->id}: a mudança falhou e as condições anteriores não voltaram ao provedor. Confira o valor da recorrência. ".$e->getMessage());
+        }
+    }
+
+    /**
+     * As renovações que a mudança encerrou antes de falhar voltam a valer. A recorrência já conta a partir da seguinte:
+     * sem isto, o ciclo delas ficaria sem cobrança.
+     *
+     * @param  list<array<string, mixed>>  $payments
+     */
+    private function restoreRemoved(mixed $gw, Subscription $s, array $payments): void
+    {
+        foreach ($payments as $p) {
+            try {
+                if (empty(B::arr($gw->getPayment($p['id']))['deleted'])) {
+                    continue;
+                }
+                $gw->restorePayment($p['id']);
+                if ($p['local']) {
+                    PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->where('status', 'CANCELED')->update(['status' => $p['local'], 'canceledAt' => null, 'updatedAt' => Carbon::now()]);
+                }
+                if (($p['billingType'] ?? null) === 'CREDIT_CARD') {
+                    $gw->updatePayment($p['id'], ['billingType' => B::hostedBillingType($p['billingType'])]);
+                }
+            } catch (Throwable $e) {
+                Log::error("Assinatura {$s->id}: a mudança falhou e a renovação {$p['id']}, com vencimento em ".B::brDate($p['dueDate']).', não voltou ao provedor. Restaure a cobrança por lá. '.$e->getMessage());
+            }
         }
     }
 }

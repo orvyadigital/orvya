@@ -50,6 +50,9 @@ interface AsaasGateway extends ChargeGateway
      */
     public function payWithCreditCard(string $id, #[\SensitiveParameter] array $input): array;
 
+    /** Volta a valer a cobrança removida, com o mesmo id, link e vencimento. */
+    public function restorePayment(string $id): array;
+
     /** @param array{paymentDate: string, value: int|float, notifyCustomer?: bool} $input */
     public function receiveInCash(string $id, array $input): array;
 

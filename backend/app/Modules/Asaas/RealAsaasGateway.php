@@ -252,6 +252,11 @@ class RealAsaasGateway implements AsaasGateway
         }
     }
 
+    public function restorePayment(string $id): array
+    {
+        return $this->client->request('POST', "/payments/$id/restore", []);
+    }
+
     public function receiveInCash(string $id, array $input): array
     {
         return $this->client->request('POST', "/payments/$id/receiveInCash", $input);
