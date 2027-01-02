@@ -76,6 +76,8 @@ export interface SessionWatcher {
   leaving?: () => Promise<unknown>;
   /** Depois do fim, por qualquer motivo: saída, sessão vencida (`expired`) ou conta excluída. */
   ended?: (expired: boolean) => void;
+  /** Na abertura sem acesso guardado. Quem não quis mantê-lo saiu ao fechar o app, e só agora dá para agir. */
+  absent?: () => void;
 }
 
 const watchers = new Set<SessionWatcher>();
@@ -145,6 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void session.restore().then((stored) => {
       if (!stored) {
+        watchers.forEach((watcher) => watcher.absent?.());
         update({ status: 'signedOut', expired: false });
         return;
       }

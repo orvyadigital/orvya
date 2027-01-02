@@ -61,7 +61,7 @@ class GoogleAuthController extends Controller
     {
         $body = $this->body(Schemas::googleAppExchange());
 
-        return $this->noStore($this->google->appExchange($request, $body['code'], $body['verifier']));
+        return $this->noStore($this->google->appExchange($request, $body['code'], $body['verifier'], $body['remember']));
     }
 
     /** App do iPhone: client ID iOS e nonce de uso único para abrir o Google. */
@@ -77,7 +77,9 @@ class GoogleAuthController extends Controller
     #[HttpCode(200)]
     public function appToken(Request $request)
     {
-        return $this->noStore($this->google->appSignIn($request, $this->body(Schemas::googleAppToken())['idToken']));
+        $body = $this->body(Schemas::googleAppToken());
+
+        return $this->noStore($this->google->appSignIn($request, $body['idToken'], $body['remember']));
     }
 
     /** App do iPhone, "Continuar com o Google": conta ligada entra; sem conta, a identidade cifrada para o cadastro. */

@@ -283,6 +283,9 @@ describe('Apple e Google', () => {
     await fireEvent.press(await screen.findByText('Manter conectado neste aparelho'));
     await fireEvent.press(await screen.findByText('Continuar com a Apple'));
     await waitFor(() => expect(screen).toHavePathname('/agenda'));
+    expect(server.sent('POST /auth/apple/app/token').map(({ body }) => body)).toEqual([
+      { identityToken: 'credencial', remember: false },
+    ]);
     expect(deviceValues('expo-secure-store').has('sessao')).toBe(false);
   });
 

@@ -209,25 +209,29 @@ class Auth
         ]);
     }
 
-    /** Troca de código PKCE no retorno da Custom Tab do Android. */
+    /**
+     * Troca de código PKCE no retorno da Custom Tab do Android. Nas três entradas do app pelo Google e pela Apple,
+     * `remember` é a caixa "Manter conectado": a versão que não a manda continua conectada.
+     */
     public static function googleAppExchange(): Schema
     {
         return Z::object([
             'code' => Z::string()->min(1)->max(128),
             'verifier' => Z::string()->min(43)->max(128),
+            'remember' => Z::boolean()->default(true),
         ]);
     }
 
     /** App do iPhone: ID token emitido pelo Google para o cliente iOS. */
     public static function googleAppToken(): Schema
     {
-        return Z::object(['idToken' => Z::string()->min(1)->max(8192)]);
+        return Z::object(['idToken' => Z::string()->min(1)->max(8192), 'remember' => Z::boolean()->default(true)]);
     }
 
     /** Iniciar sessão com a Apple (app do iPhone): identity token emitido para o bundle do app. */
     public static function appleToken(): Schema
     {
-        return Z::object(['identityToken' => Z::string()->min(1)->max(8192)]);
+        return Z::object(['identityToken' => Z::string()->min(1)->max(8192), 'remember' => Z::boolean()->default(true)]);
     }
 
     /** Iniciar sessão com a Apple no navegador: identity token do Services ID e a caixa "Manter conectado". */

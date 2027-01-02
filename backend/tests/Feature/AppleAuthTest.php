@@ -113,6 +113,10 @@ class AppleAuthTest extends TestCase
         $this->assertTrue((bool) Session::admin()->where('userId', $user->id)->latest('createdAt')->value('remember'));
         AcessoAgent::guest($this)->post('/auth/apple/app/token', ['identityToken' => $token])
             ->assertStatus(422)->assertJsonPath('error.details.reason', 'sessao-expirada');
+        // A versão que não manda a caixa "Manter conectado" continua conectada (acima); com a caixa desmarcada, não.
+        $brief = AcessoAgent::guest($this);
+        $brief->post('/auth/apple/app/token', ['identityToken' => $this->token($this->nonce($brief), $sub), 'remember' => false])->assertOk();
+        $this->assertFalse((bool) Session::admin()->where('userId', $user->id)->latest('createdAt')->value('remember'));
 
         // Desconectar exige a senha; depois disso o ID Apple não entra mais.
         $web->del('/auth/apple/link', ['password' => self::PASSWORD])->assertNoContent();

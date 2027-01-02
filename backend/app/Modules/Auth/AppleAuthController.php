@@ -31,7 +31,9 @@ class AppleAuthController extends Controller
     #[HttpCode(200)]
     public function token(Request $request)
     {
-        return $this->noStore($this->apple->signIn($request, $this->body(Schemas::appleToken())['identityToken']));
+        $body = $this->body(Schemas::appleToken());
+
+        return $this->noStore($this->apple->signIn($request, $body['identityToken'], false, $body['remember']));
     }
 
     /** Navegador: Services ID, Return URL e nonce de uso único para o popup da Apple (login ou vínculo). */

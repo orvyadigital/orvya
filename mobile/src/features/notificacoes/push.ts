@@ -115,6 +115,15 @@ watchSession({
     registered = null;
     removed = false;
   },
+  // Sem acesso guardado, os avisos param até alguém entrar. O dono deles continua anotado: o app pode ter aberto pelo
+  // toque em um, e quem entrar agora pode ser outra pessoa.
+  absent: () => {
+    if (!pushOwner()) return;
+    void iphone.badge(() => 0);
+    void iphone.dismissAll();
+    void iphone.unregister();
+    registered = null;
+  },
 });
 
 /** Mantém este iPhone registrado no servidor enquanto há permissão e sessão. */

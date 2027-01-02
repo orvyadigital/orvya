@@ -12,10 +12,11 @@ jest.mock(
   () => jest.requireActual<typeof import('../dados/notificacoes')>('../dados/notificacoes').expoNotifications,
 );
 
-async function start() {
+async function start({ kept = true } = {}) {
   storage.set('instalado', true);
   storage.set('avisos-de', 'u-carla');
-  await secureStore.set('sessao', 'sessao-ficticia-para-os-testes-123');
+  if (kept) await secureStore.set('sessao', 'sessao-ficticia-para-os-testes-123');
+  else await secureStore.remove('sessao');
   phone.reset();
   Object.assign(phone, { badge: 4, delivered: ['a-prazo'] });
   await renderRouter('src/app', { initialUrl: '/' });
@@ -41,6 +42,15 @@ test('quem sai na abertura, sem internet, deixa de receber avisos neste iPhone',
   expect(await screen.findByTestId('boas-vindas-entrar')).toBeTruthy();
   expect(phone).toMatchObject({ badge: 0, delivered: [], registered: false });
   expect(storage.get('avisos-de')).toBeUndefined();
+});
+
+test('quem não quis manter o acesso deixa de receber avisos ao abrir o app de novo', async () => {
+  server.on({ 'GET /public/settings': { googleLoginEnabled: false } });
+  await start({ kept: false });
+  expect(await screen.findByTestId('boas-vindas-entrar')).toBeTruthy();
+  expect(phone).toMatchObject({ badge: 0, delivered: [], registered: false });
+  // O app pode ter aberto pelo toque num aviso: se outra pessoa entrar, ele não abre.
+  expect(storage.get('avisos-de')).toBe('u-carla');
 });
 
 test('o aviso de um escritório suspenso não prende a pessoa nele', async () => {

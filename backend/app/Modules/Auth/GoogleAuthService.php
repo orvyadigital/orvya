@@ -157,7 +157,7 @@ class GoogleAuthService
      * só em conta já ligada ao Google (`googleSub`): esta rota não cadastra escritório (o cadastro do app é
      * `POST /auth/google/app/signup/start`). Abre a sessão com os cookies na resposta.
      */
-    public function appSignIn(Request $req, string $idToken): array
+    public function appSignIn(Request $req, string $idToken, bool $remember): array
     {
         try {
             $identity = $this->appIdentity($req, $idToken);
@@ -171,8 +171,8 @@ class GoogleAuthService
             throw self::appFailure($e);
         }
 
-        // O iPhone mantém a sessão (como "Lembrar de mim"); expiração e revogação seguem no servidor.
-        $started = $this->auth->startSession($req, $user, true, 'GOOGLE');
+        // Vale a caixa "Manter conectado"; expiração e revogação seguem no servidor.
+        $started = $this->auth->startSession($req, $user, $remember, 'GOOGLE');
         $this->rate->refund('google:app:verify:ip:'.$req->ip());
 
         return $started;
@@ -355,7 +355,7 @@ class GoogleAuthService
     }
 
     /** `POST /auth/google/app/exchange`: confere o verificador PKCE do app, consome o código e abre a sessão (cookies na resposta). */
-    public function appExchange(Request $req, string $code, string $verifier): array
+    public function appExchange(Request $req, string $code, string $verifier, bool $remember): array
     {
         $this->rate->hit('google:app:exchange:ip:'.$req->ip(), 20, 300);
         $redis = Redis::connection();
@@ -375,8 +375,8 @@ class GoogleAuthService
             throw Errors::rule('GOOGLE_CODE_INVALID', 'O acesso pelo Google expirou. Tente entrar de novo.');
         }
 
-        // O iPhone mantém a sessão (como "Lembrar de mim"); expiração e revogação seguem no servidor.
-        $started = $this->auth->startSession($req, $user, true, 'GOOGLE');
+        // Vale a caixa "Manter conectado"; expiração e revogação seguem no servidor.
+        $started = $this->auth->startSession($req, $user, $remember, 'GOOGLE');
         $this->rate->refund('google:app:exchange:ip:'.$req->ip());
 
         return $started;

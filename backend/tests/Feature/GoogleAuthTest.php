@@ -429,6 +429,11 @@ class GoogleAuthTest extends TestCase
         // O mesmo token de novo (outro aparelho, replay): o nonce já foi consumido.
         AcessoAgent::guest($this)->post('/auth/google/app/token', ['idToken' => $token])
             ->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_LOGIN_FAILED')->assertJsonPath('error.details.reason', 'sessao-expirada');
+        // A versão que não manda a caixa "Manter conectado" continua conectada (acima); com a caixa desmarcada, não.
+        $brief = AcessoAgent::guest($this);
+        $nonce = $brief->post('/auth/google/app/start')->assertOk()->json('nonce');
+        $brief->post('/auth/google/app/token', ['idToken' => $this->assinar($this->claimsIos($nonce, $sub, $user->email)), 'remember' => false])->assertOk();
+        $this->assertFalse((bool) Session::admin()->where('userId', $user->id)->latest('createdAt')->value('remember'));
     }
 
     public function test_app_do_iphone_recusa_outro_cliente_conta_sem_vinculo_e_nao_cadastra(): void
@@ -923,13 +928,17 @@ class GoogleAuthTest extends TestCase
         $sub = 'g-'.self::uid();
         User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
         $this->simularGoogle($this->baseClaims($sub, $user->email));
-        $verifier = Crypto::token(48);
-        $browser = AcessoAgent::guest($this);
-        [, $back] = $this->concluir($browser, $this->iniciar($browser, 'app=android&challenge='.self::s256($verifier)));
-        $browser->get('/auth/me')->assertStatus(401);
-        $client = AcessoAgent::guest($this);
-        $client->post('/auth/google/app/exchange', ['code' => $back['code'], 'verifier' => $verifier])->assertOk();
-        $client->get('/auth/me')->assertOk()->assertJsonPath('tenant.id', $tenant->id);
+        // A versão que não manda a caixa "Manter conectado" continua conectada; com a caixa desmarcada, não.
+        foreach ([[], ['remember' => false]] as $choice) {
+            $verifier = Crypto::token(48);
+            $browser = AcessoAgent::guest($this);
+            [, $back] = $this->concluir($browser, $this->iniciar($browser, 'app=android&challenge='.self::s256($verifier)));
+            $browser->get('/auth/me')->assertStatus(401);
+            $client = AcessoAgent::guest($this);
+            $client->post('/auth/google/app/exchange', ['code' => $back['code'], 'verifier' => $verifier, ...$choice])->assertOk();
+            $client->get('/auth/me')->assertOk()->assertJsonPath('tenant.id', $tenant->id);
+            $this->assertSame($choice === [], (bool) Session::admin()->where('userId', $user->id)->latest('createdAt')->value('remember'));
+        }
     }
 
     public function test_android_recusa_verificador_errado_e_queima_o_codigo(): void

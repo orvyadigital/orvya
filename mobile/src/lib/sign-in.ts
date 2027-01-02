@@ -12,16 +12,19 @@ import { sessionCookie } from './transport';
 
 export { ProviderError };
 
-/** Abre a sessão com a resposta de uma entrada: o cookie vai para o Keychain (ou só para a memória). */
-async function openSession(path: string, body: unknown, keep: boolean) {
-  const response = await api.response('POST', path, body);
+/**
+ * Abre a sessão com a resposta de uma entrada. `keep` é a caixa "Manter conectado": com ela, o cookie vai para o
+ * Keychain; sem ela, fica só na memória, e a sessão dura menos no servidor.
+ */
+async function openSession(path: string, body: Record<string, string>, keep: boolean) {
+  const response = await api.response('POST', path, { ...body, remember: keep });
   const id = sessionCookie(response);
   if (!id) throw new NetworkError();
   await session.start(id, keep);
 }
 
 export const signInWithPassword = (email: string, password: string, keep: boolean) =>
-  openSession('/auth/login', { email: email.trim().toLowerCase(), password, remember: keep }, keep);
+  openSession('/auth/login', { email: email.trim().toLowerCase(), password }, keep);
 
 /**
  * O login com a Apple depende de o perfil de assinatura do app incluir a capacidade: o workflow de build escreve

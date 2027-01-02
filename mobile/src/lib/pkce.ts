@@ -3,7 +3,7 @@ import * as Crypto from 'expo-crypto';
 /** O que o servidor confere para abrir a sessão de quem entrou com o Google. */
 export interface GoogleProof {
   path: string;
-  body: unknown;
+  body: Record<string, string>;
 }
 
 const base64Url = (value: string) => value.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');

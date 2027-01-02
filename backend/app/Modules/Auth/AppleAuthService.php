@@ -103,7 +103,7 @@ class AppleAuthService
      * `POST /auth/apple/app/token` (iPhone) e `POST /auth/apple/web/token` (navegador): identity token de conta já
      * ligada vira a sessão (cookies na resposta). Cada rota aceita só o próprio cliente na audiência.
      */
-    public function signIn(Request $req, string $identityToken, bool $web = false, bool $remember = true): array
+    public function signIn(Request $req, string $identityToken, bool $web, bool $remember): array
     {
         $this->rate->hit('apple:verify:ip:'.$req->ip(), 20, 300);
         try {
@@ -123,9 +123,8 @@ class AppleAuthService
             throw self::failure($e);
         }
 
-        // O iPhone mantém a sessão (como "Lembrar de mim"); no navegador vale a caixa "Manter conectado". Expiração e
-        // revogação seguem no servidor.
-        $started = $this->auth->startSession($req, $user, $web ? $remember : true, 'APPLE');
+        // No navegador e no app, vale a caixa "Manter conectado". Expiração e revogação seguem no servidor.
+        $started = $this->auth->startSession($req, $user, $remember, 'APPLE');
         $this->rate->refund('apple:verify:ip:'.$req->ip());
 
         return $started;
