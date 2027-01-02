@@ -47,6 +47,7 @@ async function mockSearch(page: Page, state: { current: ReturnType<typeof record
       : path === '/lawsuit-monitors/quota' ? { limit: 500, used: 0, active: 0, suspended: 0, available: 500, remaining: 500, provider: 'tribunais-cnj' }
       : path === '/lawsuit-monitors/catalog' ? { version: 'fixture', checkedAt: '2026-10-31T12:00:00Z', items: [] }
       : path === '/lawsuit-monitors' ? { items: [state.current], total: 1, nextCursor: null }
+      : path === '/lawsuit-monitors/activity' ? [state.current]
       : path === '/lawsuit-monitors/saved-search' ? url.searchParams.get('cursor') ? { ...state.current, result: [result(30)], resultNextCursor: null } : state.current
       : path === '/contacts' ? { items: [], total: 0, nextCursor: null }
       : path === '/alerts/counts' ? { unread: 0 }

@@ -105,9 +105,15 @@ export interface MonitoringCredits {
   sandbox?: boolean;
 }
 
-export const isLink = (search: LawsuitSearch) => search.mode === 'LINK';
-export const isSuspended = (search: LawsuitSearch) => search.monitoringStatus === 'SUSPENDED';
-export const isPaused = (search: LawsuitSearch) => search.status === 'PAUSED' || !!search.pausedAt;
+/** Situação e datas de uma busca: o que basta para dizer como ela está, sem os resultados. */
+export type SearchState = Pick<
+  LawsuitSearch,
+  'mode' | 'status' | 'pausedAt' | 'monitoringStatus' | 'autoImportPending' | 'createdAt' | 'finishedAt'
+>;
+
+export const isLink = (search: SearchState) => search.mode === 'LINK';
+export const isSuspended = (search: SearchState) => search.monitoringStatus === 'SUSPENDED';
+export const isPaused = (search: SearchState) => search.status === 'PAUSED' || !!search.pausedAt;
 export const canManageSearch = (search: LawsuitSearch) => !isLink(search) && search.canManage !== false;
 /** Repetir segue a mesma regra das outras ações: no vínculo, quem edita o processo; na busca, quem a gerencia. */
 export const canRetrySearch = (search: LawsuitSearch) =>
@@ -117,7 +123,7 @@ export const canPauseSearch = (search: LawsuitSearch) =>
 export const canResumeSearch = (search: LawsuitSearch) => canManageSearch(search) && isPaused(search);
 
 /** A busca (ou a coleta do vínculo, ou a importação automática) ainda está em execução no servidor. */
-export const isSearchPending = (search: LawsuitSearch) =>
+export const isSearchPending = (search: SearchState) =>
   !isSuspended(search) &&
   !isPaused(search) &&
   (!!search.autoImportPending ||
@@ -132,9 +138,9 @@ const ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000;
 /**
  * Situação das buscas: em andamento (alguma busca na fila, em execução ou importando), ou, entre as concluídas nas
  * últimas 24 horas, encontradas, encontradas e com falhas ou só com falhas. Sincronizações de monitoramento (links) não
- * contam. Usa a mesma lista da tela de resultados. Colore o ponto do botão Monitor de buscas, no cabeçalho.
+ * contam. Colore o ponto do botão Monitor de buscas, no cabeçalho.
  */
-export function searchActivity(items: LawsuitSearch[], now = Date.now()): SearchActivity {
+export function searchActivity(items: SearchState[], now = Date.now()): SearchActivity {
   const searches = items.filter((s) => !isLink(s));
   if (searches.some(isSearchPending)) return 'running';
   const recent = searches.filter(
@@ -148,12 +154,11 @@ export function searchActivity(items: LawsuitSearch[], now = Date.now()): Search
 export function useSearchActivity(enabled: boolean) {
   const q = useQuery({
     queryKey: [...SEARCH_KEY, 'activity'],
-    queryFn: ({ signal }) =>
-      api.get<{ items: LawsuitSearch[] }>('/lawsuit-monitors', { limit: 30 }, { signal }),
+    queryFn: ({ signal }) => api.get<SearchState[]>('/lawsuit-monitors/activity', undefined, { signal }),
     enabled,
-    refetchInterval: (query) => (query.state.data?.items.some(isSearchPending) ? 5000 : 60_000),
+    refetchInterval: (query) => (query.state.data?.some(isSearchPending) ? 5000 : 60_000),
   });
-  return q.data ? searchActivity(q.data.items) : null;
+  return q.data ? searchActivity(q.data) : null;
 }
 
 /** Nome da busca: o número, a inscrição ou o processo vinculado. */

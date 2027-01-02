@@ -24,6 +24,7 @@ for (const width of [390, 1366]) {
       const url = new URL(route.request().url()), path = url.pathname.replace('/api/v1', ''), method = route.request().method();
       if (path === '/events/stream') return route.fulfill({ contentType: 'text/event-stream', body: '' });
       if (path === '/auth/csrf') return route.fulfill({ json: { csrfToken: 'synthetic-search' }, headers: { 'set-cookie': 'orvya_csrf=synthetic-search; Path=/; SameSite=Lax' } });
+      if (path === '/lawsuit-monitors/activity') return route.fulfill({ json: records });
       if (path.startsWith('/lawsuit-monitors/')) {
         const [, , id, action] = path.split('/');
         if (method === 'POST') {

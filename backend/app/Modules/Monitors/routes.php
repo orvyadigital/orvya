@@ -4,6 +4,7 @@ use App\Modules\Monitors\MonitorsController as C;
 use Illuminate\Support\Facades\Route;
 
 Route::get('lawsuit-monitors', [C::class, 'list']);
+Route::get('lawsuit-monitors/activity', [C::class, 'activity']);
 Route::get('lawsuit-monitors/quota', [C::class, 'quota']);
 Route::get('lawsuit-monitors/credits', [C::class, 'quota']);
 Route::post('lawsuit-monitors', [C::class, 'create']);

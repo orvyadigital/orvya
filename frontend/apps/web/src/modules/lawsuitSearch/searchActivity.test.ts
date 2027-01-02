@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { searchActivity, type LawsuitSearch } from './api';
+import { createElement } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api } from '@/lib/api';
+import { searchActivity, useSearchActivity, type LawsuitSearch } from './api';
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const NOW = Date.parse('2026-11-12T15:00:00Z');
 const search = (patch: Partial<LawsuitSearch>): LawsuitSearch => ({
@@ -43,5 +52,19 @@ describe('ponto de situação do Monitor de buscas', () => {
     ).toBeNull();
     expect(searchActivity([search({ status: 'NOT_FOUND' as LawsuitSearch['status'] })], NOW)).toBeNull();
     expect(searchActivity([search({ mode: 'LINK', status: 'FAILED' })], NOW)).toBeNull();
+  });
+
+  it('pede só a situação das buscas, e não a lista com os resultados', async () => {
+    const at = new Date().toISOString();
+    const get = vi.spyOn(api, 'get').mockResolvedValue([
+      { mode: 'CNJ', status: 'FAILED', pausedAt: null, autoImportPending: false, createdAt: at, finishedAt: at },
+    ]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useSearchActivity(true), {
+      wrapper: ({ children }) => createElement(QueryClientProvider, { client }, children),
+    });
+    await waitFor(() => expect(result.current).toBe('failed'));
+    expect(get.mock.calls.map(([path]) => path)).toEqual(['/lawsuit-monitors/activity']);
+    client.clear();
   });
 });

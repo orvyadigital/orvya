@@ -161,6 +161,42 @@ class SearchQueries
         return $modality['group'] === 'NACIONAL' ? $modality['label'] : $modality['group'].' · '.$modality['label'];
     }
 
+    /** Situação como a tela a mostra: a pausa vale mais que a etapa, e `ACTIVE` é o nome antigo de `LINKED`. */
+    private static function status(LawsuitMonitor $row): string
+    {
+        return $row->pausedAt ? 'PAUSED' : ($row->status === 'ACTIVE' ? 'LINKED' : $row->status);
+    }
+
+    /**
+     * Situação e datas das últimas buscas, para o ponto do cabeçalho. Toda página aberta repete esta consulta a cada poucos
+     * segundos: ela não lê os resultados, que podem ter milhares de processos.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function activity(): array
+    {
+        return LawsuitMonitor::query()->orderByDesc('createdAt')->orderByDesc('id')->limit(30)
+            ->get(['mode', 'status', 'pausedAt', 'autoImportPending', 'createdAt', 'finishedAt'])
+            ->map(static fn (LawsuitMonitor $row) => array_merge($row->toArray(), ['status' => self::status($row)]))->all();
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $results
+     * @return array<string, int>
+     */
+    private static function counts(array $results, bool $autoImport): array
+    {
+        $imported = count(array_filter($results, static fn ($item) => Js::truthy($item['importedMatterId'] ?? null)));
+
+        return [
+            'resultCount' => count($results),
+            'importedCount' => $imported,
+            'importFailedCount' => count(array_filter($results, static fn ($item) => Js::truthy($item['importError'] ?? null))),
+            'importWaitingCount' => $autoImport ? count(array_filter($results, AutoImport::awaitsImport(...))) : 0,
+            'importableCount' => count($results) - $imported,
+        ];
+    }
+
     public function list(array $q): array
     {
         $id = $q['id'] ?? null;
@@ -206,7 +242,13 @@ class SearchQueries
         $total = LawsuitMonitor::query()->where($where)->count();
         $page = Pagination::toPage($rows, $offset, $q['limit'], $total);
         $includeResults = ! empty($q['includeResults']);
-        $parsed = array_map(static fn (LawsuitMonitor $row) => ['row' => $row, 'results' => CourtLink::monitorResults($row->result)], $page['items']);
+        $parsed = array_map(static function (LawsuitMonitor $row) use ($includeResults) {
+            $results = CourtLink::monitorResults($row->result);
+            // Decodificado uma vez só, o resultado sai da linha; na lista, ficam apenas os contadores.
+            $row->offsetUnset('result');
+
+            return ['row' => $row, 'counts' => self::counts($results, $row->autoImport), 'results' => $includeResults ? $results : []];
+        }, $page['items']);
         $courtIds = array_values(array_unique(array_filter(array_map(static fn ($r) => $r->courtId, $page['items']))));
         $courtBy = $courtIds !== [] ? Court::admin()->whereIn('id', $courtIds)->get(['id', 'code', 'name'])->keyBy('id') : collect();
         $matterIds = [];
@@ -230,17 +272,16 @@ class SearchQueries
         $member = Ctx::member();
 
         return [...$page, 'items' => array_map(function ($entry) use ($courtBy, $matterBy, $includeResults, $resultOffset, $resultPage, $member) {
-            ['row' => $row, 'results' => $results] = $entry;
+            ['row' => $row, 'counts' => $counts, 'results' => $results] = $entry;
             $fields = $row->toArray();
-            unset($fields['providerSearchId'], $fields['result'], $fields['parameters'], $fields['withoutParties']);
+            unset($fields['providerSearchId'], $fields['parameters'], $fields['withoutParties']);
             $court = Js::truthy($row->courtId) ? ($courtBy[$row->courtId] ?? null) : null;
-            $imported = static fn ($item) => Js::truthy($item['importedMatterId'] ?? null);
             $isCnj = Js::truthy($row->cnjNumber) && preg_match('/^\d{20}$/D', $row->cnjNumber);
             $hasMatter = Js::truthy($row->matterId) && isset($matterBy[$row->matterId]);
 
             return [
                 ...$fields,
-                'status' => $row->pausedAt ? 'PAUSED' : ($row->status === 'ACTIVE' ? 'LINKED' : $row->status),
+                'status' => self::status($row),
                 'canManage' => Permissions::canDeleteRecord($member, ['createdById' => $row->createdById ?? '']),
                 'canPause' => ! $row->pausedAt && (SearchAttempt::isPending($row->status) || $row->autoImportPending),
                 'canResume' => (bool) $row->pausedAt,
@@ -249,11 +290,7 @@ class SearchQueries
                 'sourceLabel' => $this->sourceLabel($row, $court),
                 'matterId' => $hasMatter ? $row->matterId : null,
                 'matterTitle' => $hasMatter ? $matterBy[$row->matterId] : null,
-                'resultCount' => count($results),
-                'importedCount' => count(array_filter($results, $imported)),
-                'importFailedCount' => count(array_filter($results, static fn ($item) => Js::truthy($item['importError'] ?? null))),
-                'importWaitingCount' => $row->autoImport ? count(array_filter($results, AutoImport::awaitsImport(...))) : 0,
-                'importableCount' => count(array_filter($results, static fn ($item) => ! $imported($item))),
+                ...$counts,
                 'resultNextCursor' => $includeResults ? Pagination::toPage(array_slice($results, $resultOffset, $resultPage + 1), $resultOffset, $resultPage, count($results))['nextCursor'] : null,
                 ...($includeResults ? ['withoutParties' => array_map(Validators::formatCnj(...), $row->withoutParties)] : []),
                 'result' => $includeResults ? array_map(static function ($item, $index) use ($resultOffset, $matterBy) {

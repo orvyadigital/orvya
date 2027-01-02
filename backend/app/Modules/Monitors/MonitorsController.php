@@ -31,6 +31,12 @@ class MonitorsController extends Controller
         return $this->svc->list($this->query(Schemas::listQuery()));
     }
 
+    /** Situação das últimas buscas, para o ponto do Monitor de buscas no cabeçalho. */
+    public function activity()
+    {
+        return $this->svc->activity();
+    }
+
     public function quota()
     {
         return $this->svc->credits();

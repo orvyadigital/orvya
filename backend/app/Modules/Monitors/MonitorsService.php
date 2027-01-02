@@ -49,6 +49,11 @@ class MonitorsService
         return $this->queries->list($q);
     }
 
+    public function activity(): array
+    {
+        return $this->queries->activity();
+    }
+
     public function detail(string $id, ?string $resultCursor = null, int|float|null $resultLimit = null): array
     {
         return $this->queries->detail($id, $resultCursor, $resultLimit);

@@ -340,6 +340,25 @@ class MonitorsTest extends TestCase
         $this->assertSame(0, $client->get('/lawsuit-monitors/quota')->json('active'));
     }
 
+    public function test_ponto_do_cabecalho_recebe_a_situacao_sem_os_resultados(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $other = $this->createTenantWithOwner();
+        $this->seedFound($other['tenant']->id, $other['user']->id, [$this->lawsuit(self::number())]);
+        $at = Carbon::parse('2026-12-01T12:00:00Z');
+        $this->seedFound($tenant->id, $user->id, [$this->lawsuit(self::number(), ['importedMatterId' => 'importado']), $this->lawsuit(self::number())], ['status' => 'ACTIVE', 'createdAt' => $at->copy()->subHour(), 'finishedAt' => $at]);
+        $this->seedFound($tenant->id, $user->id, [], ['status' => 'RUNNING', 'pausedAt' => $at, 'autoImportPending' => true, 'createdAt' => $at]);
+
+        $this->assertSame([
+            ['mode' => 'OAB_BATCH', 'status' => 'PAUSED', 'pausedAt' => '2026-12-01T12:00:00.000Z', 'autoImportPending' => true, 'createdAt' => '2026-12-01T12:00:00.000Z', 'finishedAt' => null],
+            ['mode' => 'OAB_BATCH', 'status' => 'LINKED', 'pausedAt' => null, 'autoImportPending' => false, 'createdAt' => '2026-12-01T11:00:00.000Z', 'finishedAt' => '2026-12-01T12:00:00.000Z'],
+        ], $client->get('/lawsuit-monitors/activity')->json());
+
+        // A lista da tela também não traz os resultados, só os contadores.
+        $row = $client->get('/lawsuit-monitors?mode=BATCH')->json('items.1');
+        $this->assertSame([2, 1, 1, []], [$row['resultCount'], $row['importedCount'], $row['importableCount'], $row['result']]);
+    }
+
     public function test_modalidade_inexistente_invalida_e_desligada(): void
     {
         ['client' => $client] = $this->createTenantWithOwner();
