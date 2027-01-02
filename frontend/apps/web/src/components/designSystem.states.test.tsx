@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ActionChip,
@@ -551,6 +551,37 @@ describe('controles de navegação e de formulário', () => {
     expect(screen.getAllByRole('textbox')).toHaveLength(2);
     fireEvent.click(screen.getAllByRole('button', { name: 'Remover linha' })[0]);
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
+  });
+
+  it('a linha que muda depois de uma espera não desfaz o que mudou nas outras', () => {
+    let answer: (value: string) => void = () => {};
+    function View() {
+      const [rows, setRows] = useState(['1', '2']);
+      return (
+        <RepeatableRows
+          items={rows}
+          onChange={setRows}
+          empty={() => ''}
+          addLabel="Adicionar CEP"
+          render={(item, update, i) => (
+            <TextInput
+              aria-label={`CEP ${i + 1}`}
+              value={item}
+              onFocus={() => (answer = update)}
+              onChange={(e) => update(e.target.value)}
+            />
+          )}
+        />
+      );
+    }
+    render(<View />);
+    fireEvent.focus(screen.getByRole('textbox', { name: 'CEP 1' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'CEP 2' }), { target: { value: '22' } });
+    act(() => answer('11'));
+    expect(screen.getAllByRole<HTMLInputElement>('textbox').map((input) => input.value)).toEqual([
+      '11',
+      '22',
+    ]);
   });
 });
 

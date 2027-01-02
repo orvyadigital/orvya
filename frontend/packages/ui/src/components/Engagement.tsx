@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Plus, Trash2 } from '@orvya/ui/icons';
 import { IconButton } from './Button';
 import { Button } from '@orvya/ui/shadcn/button';
@@ -37,13 +37,16 @@ export function RepeatableRows<T>({
   addLabel: string;
   minRows?: number;
 }) {
+  // A linha que responde depois de uma espera (a busca do CEP) muda a lista de agora, sem desfazer o que mudou nas outras.
+  const latest = useRef({ items, onChange });
+  latest.current = { items, onChange };
+  const update = (i: number, v: T) =>
+    latest.current.onChange(latest.current.items.map((x, j) => (j === i ? v : x)));
   return (
     <div data-slot="repeatable-rows" className="flex flex-col gap-3">
       {items.map((it, i) => (
         <div key={i} className="flex items-end gap-3">
-          <div className="min-w-0 flex-1">
-            {render(it, (v) => onChange(items.map((x, j) => (j === i ? v : x))), i)}
-          </div>
+          <div className="min-w-0 flex-1">{render(it, (v) => update(i, v), i)}</div>
           {items.length > minRows && (
             <IconButton label="Remover linha" onClick={() => onChange(items.filter((_, j) => j !== i))}>
               <Trash2 aria-hidden />
