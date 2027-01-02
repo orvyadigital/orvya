@@ -573,7 +573,7 @@ function ReactivateModal({ t, onClose }: { t: TenantDetail; onClose: () => void 
   const m = useTenantMutation(
     () =>
       api.post(`/superadmin/tenants/${t.id}/reactivate`, {
-        graceDays: Number(grace) || 0,
+        graceDays: Number(grace),
         ...(canceled ? { planCode, cycle } : {}),
       }),
     'Reativando escritório…',
@@ -588,6 +588,7 @@ function ReactivateModal({ t, onClose }: { t: TenantDetail; onClose: () => void 
       confirmLabel="Reativar"
       onConfirm={() => m.mutate(undefined)}
       loading={m.isPending}
+      disabled={!/^\d+$/.test(grace) || Number(grace) > 60}
     >
       {t.subscription?.status === 'TRIAL' && (
         <p className="m-0">
@@ -610,7 +611,7 @@ function ReactivateModal({ t, onClose }: { t: TenantDetail; onClose: () => void 
       <Field
         label="Carência (dias)"
         htmlFor="re-grace"
-        hint="Se houver faturas vencidas, a suspensão automática fica pausada durante a carência."
+        hint="De 0 a 60 dias. Se houver faturas vencidas, a suspensão automática fica pausada durante a carência."
       >
         <TextInput
           id="re-grace"

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -81,6 +81,25 @@ it('reativar diz o que acontece com o teste grátis, a fatura e o cancelamento a
     />,
   );
   expect(screen.getByText(/O cancelamento agendado para 10\/02\/2027 continua valendo/)).toBeTruthy();
+});
+
+it('reativar pede a carência de 0 a 60 dias e não toma o campo em branco por zero', () => {
+  show(
+    <TenantActionModal
+      t={office('SUSPENDED', { status: 'PAST_DUE' })}
+      modal="reactivate"
+      onClose={vi.fn()}
+    />,
+  );
+  const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'Reativar' });
+  for (const [value, blocked] of [
+    ['', true],
+    ['61', true],
+    ['0', false],
+  ] as const) {
+    fireEvent.change(screen.getByLabelText('Carência (dias)'), { target: { value } });
+    expect(confirm.disabled).toBe(blocked);
+  }
 });
 
 it('o escritório cancelado pode receber a contratação de novo', async () => {
