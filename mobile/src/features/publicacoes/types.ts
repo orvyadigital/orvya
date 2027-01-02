@@ -22,7 +22,7 @@ export interface MatterRef {
 export interface Publication {
   id: string;
   source: string;
-  /** Data pura guardada como instante: use sempre `publicationDay`. */
+  /** Data pura guardada como instante: use sempre `publicationDate`. */
   publishedAt: string;
   journal: string | null;
   /** Texto inteiro, às vezes em HTML: use sempre `publicationText`. */

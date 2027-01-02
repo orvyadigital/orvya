@@ -137,6 +137,12 @@ describe('regras', () => {
     expect(publicationDate({ publishedAt: '2026-12-22T01:30:00.000Z' })).toBe('21/12/2026');
   });
 
+  test('a importada à meia-noite UTC é data pura, e o dia não volta', () => {
+    const old = publication({ publishedAt: '2026-11-10T00:00:00.000Z', journal: null });
+    expect(publicationDate(old)).toBe('10/11/2026');
+    expect(originNote(old)).toBe('Criada a partir da publicação de 10/11/2026.');
+  });
+
   test('nomes, observação de origem e quem tratou', () => {
     expect(matterTitle(MATTER)).toBe(
       'Ficha 0012 - 1000123-64.2026.8.26.0100 - Marina Prates x Banco Aurora S.A.',

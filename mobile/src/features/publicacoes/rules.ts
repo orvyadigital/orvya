@@ -1,7 +1,6 @@
-import type { ActivityType } from '@orvya/shared';
+import { publicationDay, type ActivityType } from '@orvya/shared';
 import type { Href } from 'expo-router';
 import type { TabItem } from '@/components/Tabs';
-import { brasiliaParts } from '@/features/atividades/rules';
 import { ApiError } from '@/lib/errors';
 import { date, dateTime, plural } from '@/lib/format';
 import type {
@@ -92,11 +91,6 @@ export function listContextOf(
   };
 }
 
-/**
- * Dia da publicação ('AAAA-MM-DD'). O servidor guarda uma data pura como instante e lê o dia sempre no horário de
- * Brasília; o fuso da pessoa e o do aparelho não entram na conta.
- */
-export const publicationDay = (publishedAt: string) => brasiliaParts(publishedAt).date;
 export const publicationDate = ({ publishedAt }: Pick<Publication, 'publishedAt'>) =>
   date(publicationDay(publishedAt));
 

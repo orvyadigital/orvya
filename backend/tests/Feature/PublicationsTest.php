@@ -601,6 +601,12 @@ class PublicationsTest extends TestCase
         $this->assertCount(4, $byTitle);
         $this->assertSame('2026-12-03T00:00:00.000Z', $byTitle['Avisar o cliente']['dueDate']);
         $this->assertSame($user->id, $byTitle['Avisar o cliente']['responsibleId']);
+
+        // Importação antiga, gravada à meia-noite UTC: vale o dia que a tela mostra, na conta e na observação.
+        $old = Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => 'Importação antiga', 'publishedAt' => Carbon::parse('2026-10-23T00:00:00Z'), 'status' => 'RECEIVED']);
+        $byTitle = collect($c->post("/publications/{$old->id}/assign", ['matterId' => $matter->id, 'workflowId' => $workflow->id])->assertStatus(200)->json('createdActivities'))->keyBy('title');
+        $this->assertSame('2026-10-25T00:00:00.000Z', $byTitle['Avisar o cliente']['dueDate']);
+        $this->assertSame('Criada a partir da publicação de 23/10/2026.', Activity::admin()->find($byTitle['Avisar o cliente']['id'])->description);
     }
 
     public function test_regras_de_sugestao_a_partir_do_texto(): void

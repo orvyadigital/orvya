@@ -5,6 +5,7 @@ import {
   ACTIVITY_TYPE_LABEL,
   ACTIVITY_TYPES,
   mergeSuggestions,
+  publicationDay,
   suggestionDays,
   type ActivityType,
   type PublicationSuggestion,
@@ -144,7 +145,7 @@ export function AssignModal({
   });
 
   // Como no servidor: as etapas partem da data da primeira atividade marcada ou, sem ela, do dia da publicação.
-  const baseDate = rowDay((rows ?? []).find((r) => r.checked)) ?? brasiliaDay(publication.publishedAt);
+  const baseDate = rowDay((rows ?? []).find((r) => r.checked)) ?? publicationDay(publication.publishedAt);
   const preview = useQuery({
     queryKey: ['workflows', 'preview', workflowId, baseDate],
     queryFn: () =>

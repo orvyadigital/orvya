@@ -3,6 +3,16 @@ import type { PublicationSuggestion } from './schemas/publications';
 
 // Leitura das publicações, comum ao app web e ao app móvel.
 
+/**
+ * Dia da publicação ('AAAA-MM-DD'), no horário de Brasília, seja qual for o fuso da pessoa. A que está gravada à meia-noite
+ * UTC é data pura, de importação antiga, e vale como está (PublicationRules::baseDate).
+ */
+export function publicationDay(publishedAt: string): string {
+  const at = new Date(publishedAt);
+  const pure = at.toISOString().slice(11, 19) === '00:00:00';
+  return (pure ? at : new Date(at.getTime() - 3 * 3_600_000)).toISOString().slice(0, 10);
+}
+
 const suggestedDay = (x: PublicationSuggestion) => x.dueDate ?? x.startAt?.slice(0, 10) ?? '';
 
 /** Atos dos prazos sugeridos pelas regras (PublicationRules::DEADLINE_TOPICS). */

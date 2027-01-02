@@ -700,7 +700,7 @@ class PublicationsService
             $first = $toCreate[0] ?? null;
             $activityDate = $first ? ($first['dueDate'] ?? (Js::truthy($first['startAt']) ? self::spDate(Carbon::parse($first['startAt'])) : null)) : null;
             // As mesmas datas da simulação (WorkflowsService::preview), qualquer que seja o tamanho da etapa.
-            $dates = $this->holidays->computeDates($workflow->steps, $activityDate ?? self::spDate($pub->publishedAt));
+            $dates = $this->holidays->computeDates($workflow->steps, $activityDate ?? Dates::toISODate(PublicationRules::baseDate($pub->publishedAt)));
             // Sem pessoa definida na etapa: responsável da primeira atividade, do processo, a equipe dele ou quem trata.
             $default = $first['responsibleId'] ?? $matter->responsibleId;
             $team = ActivityUtils::responsibleUserIds(null, $matter->responsibleTeamId);
@@ -742,7 +742,7 @@ class PublicationsService
             // Primeira publicação tratada do escritório: marco de ativação do funil (depois do commit).
             MarketingEvents::publicationTreated($tenantId, $now);
             $acts = [];
-            $publishedOn = $pub->publishedAt->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y');
+            $publishedOn = PublicationRules::baseDate($pub->publishedAt)->format('d/m/Y');
             foreach ($toCreate as $a) {
                 $startAt = Js::truthy($a['startAt']) ? Carbon::parse($a['startAt'])->utc() : null;
                 // Com horário (audiência, evento), o dia é o de Brasília do início, como em POST /activities (§10.7).
