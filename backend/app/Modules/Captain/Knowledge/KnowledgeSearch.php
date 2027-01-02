@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Busca na base de conhecimento: compara a pergunta de quem fala com as FAQs aprovadas do assistente pela distância de
- * cosseno do pgvector (operador `<=>`, índice HNSW), como o `nearest_neighbors` do Captain do Chatwoot.
+ * cosseno do pgvector (operador `<=>`), como o `nearest_neighbors` do Captain do Chatwoot.
  *
  * `MAX_DISTANCE` corta o que não tem a ver com a pergunta: sem ele a busca sempre devolve as cinco FAQs menos
  * distantes, por distantes que sejam, e o Orvya IA responde com o assunto errado.
@@ -46,7 +46,9 @@ class KnowledgeSearch
             ->where('status', 'APPROVED')
             ->whereNotNull('embedding')
             ->selectRaw('id, question, answer, embedding <=> ?::vector AS distance', [$literal])
-            ->orderByRaw('embedding <=> ?::vector', [$literal])
+            // `+ 0` deixa de fora o índice HNSW: ele traz os vizinhos mais próximos de todos os escritórios, e só depois
+            // viriam os filtros. As FAQs de um assistente são poucas: a distância de todas é conferida.
+            ->orderByRaw('(embedding <=> ?::vector) + 0', [$literal])
             ->limit(max(1, $limit))
             ->get();
 

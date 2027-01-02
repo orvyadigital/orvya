@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
@@ -17,6 +18,7 @@ use App\Modules\Captain\Knowledge\Embeddings;
 use App\Modules\Captain\Knowledge\FakeEmbeddings;
 use App\Modules\Captain\Knowledge\FaqGenerator;
 use App\Modules\Captain\Knowledge\KnowledgeSearch;
+use App\Modules\Captain\Knowledge\ResponseService;
 use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeLlm;
 use App\Modules\Captain\Office\OfficePolicy;
@@ -583,6 +585,33 @@ class CaptainKnowledgeTest extends TestCase
         $this->assertNotEmpty(Ctx::runAsTenant($a['tenant']->id, fn () => $search->search($assistantA, $pergunta)));
         $this->assertSame([], Ctx::runAsTenant($b['tenant']->id, fn () => $search->search($assistantA, $pergunta)));
         $this->assertSame([], Ctx::runAsTenant($b['tenant']->id, fn () => $search->search($assistantB, $pergunta)));
+    }
+
+    public function test_perguntas_iguais_de_outros_escritorios_nao_escondem_a_do_escritorio(): void
+    {
+        $this->enable();
+        $a = $this->createTenantWithOwner();
+        $b = $this->createTenantWithOwner();
+        $assistantA = $a['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $assistantB = $b['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $a['client']->post('/captain/knowledge/assistants/'.$assistantA.'/responses', ['question' => 'Qual o horário de atendimento?', 'answer' => 'Das 9h às 18h.'])->assertStatus(201);
+        // Mais próximas da pergunta e em maior número do que o índice HNSW traz de uma vez (40).
+        $pergunta = 'qual o horário de atendimento';
+        $vector = ResponseService::vectorLiteral($this->embeddings->embedQuery($pergunta));
+        CaptainResponse::insertRows(array_map(static fn (int $i) => [
+            'tenantId' => $b['tenant']->id, 'assistantId' => $assistantB, 'question' => 'Qual o horário de atendimento?', 'answer' => "Resposta $i.",
+            'status' => 'APPROVED', 'embedding' => $vector,
+        ], range(1, 50)), 'admin');
+
+        // Com poucas linhas o banco lê a tabela e ordena; sem essas saídas, ele escolhe o índice, como numa tabela grande.
+        $plans = ['enable_sort', 'enable_seqscan', 'enable_bitmapscan'];
+        array_map(static fn (string $p) => Db::app()->statement("SET $p = off"), $plans);
+        try {
+            $found = Ctx::runAsTenant($a['tenant']->id, static fn () => app(KnowledgeSearch::class)->search($assistantA, $pergunta));
+        } finally {
+            array_map(static fn (string $p) => Db::app()->statement("RESET $p"), $plans);
+        }
+        $this->assertSame(['Das 9h às 18h.'], array_column($found, 'answer'));
     }
 
     public function test_faq_sem_vetor_e_regravada_pelo_job_quando_o_servico_volta(): void
