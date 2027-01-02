@@ -1,4 +1,5 @@
 import { onlineManager, QueryClient } from '@tanstack/react-query';
+import * as device from '@/features/assistente/readFile';
 import { api } from '@/lib/api';
 import { NetworkError } from '@/lib/errors';
 import { pending } from '@/lib/pending';
@@ -61,6 +62,17 @@ test('se a internet cai no meio do envio, tenta de novo com a mesma identificaç
 test('sem a confirmação do WhatsApp, a mensagem não conta como enviada', async () => {
   post.mockResolvedValueOnce({ id: 'm1', status: 'UNCONFIRMED' } as never);
   expect(await send(new QueryClient(), 'c7', text('Oi'))).toBe(false);
+});
+
+test('o arquivo que já saiu do aparelho não é enviado, e o aviso pede para escolher de novo', async () => {
+  const upload = jest.spyOn(api, 'upload');
+  jest.spyOn(device, 'isOnDevice').mockReturnValue(false);
+  const file = { uri: 'file:///foto.jpg', name: 'foto.jpg', mime: 'image/jpeg', size: 1000 };
+  expect(await send(new QueryClient(), 'c8', { kind: 'file', body: 'A fachada.', file })).toBe(false);
+  expect(upload).not.toHaveBeenCalled();
+  expect(waiting('c8')).toMatchObject([
+    { state: 'failed', error: 'O arquivo não está mais no aparelho. Escolha de novo.' },
+  ]);
 });
 
 test('num grupo, envia quem foi marcado; sem ninguém, o campo nem vai', async () => {

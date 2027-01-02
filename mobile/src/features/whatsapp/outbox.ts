@@ -1,7 +1,8 @@
 import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useSyncExternalStore } from 'react';
+import { isOnDevice } from '@/features/assistente/readFile';
 import { api } from '@/lib/api';
-import { errorMessage, isStale, NetworkError, StaleSessionError } from '@/lib/errors';
+import { ApiError, errorMessage, isStale, NetworkError, StaleSessionError } from '@/lib/errors';
 import { appendFile, waitingFile, type PickedFile } from '@/lib/files';
 import { pending } from '@/lib/pending';
 import { session } from '@/lib/session';
@@ -37,6 +38,10 @@ const NONE: Outgoing[] = [];
 
 const LEFT = 'Você saiu do escritório antes do envio.';
 const CLOSED = 'O app fechou antes do envio.';
+const MISSING = {
+  file: 'O arquivo não está mais no aparelho. Escolha de novo.',
+  voice: 'A gravação não está mais no aparelho. Grave de novo.',
+};
 
 pending.revive<Outgoing>((item) => ({
   ...item,
@@ -88,6 +93,8 @@ function request(conversationId: string, item: Outgoing): Promise<Message> {
         values: item.values,
       });
     default: {
+      // O sistema limpa o cache quando falta espaço, e a leitura que falha no meio do envio pareceria falta de internet.
+      if (!isOnDevice(item.file.uri)) throw new ApiError(0, 'FILE_MISSING', MISSING[item.kind]);
       const form = new FormData();
       appendFile(form, 'file', item.file);
       form.append('clientId', clientId);
