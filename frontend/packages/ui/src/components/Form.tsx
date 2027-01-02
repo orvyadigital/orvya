@@ -273,6 +273,13 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     placeholder === undefined
       ? options
       : [{ value: '', label: placeholder }, ...options.filter((option) => option.value !== '')];
+  // Valor fora das opções (quem saiu da equipe, um plano arquivado): sem ele no `<select>`, o navegador mostraria a
+  // primeira como se fosse a escolhida, e escolher justamente ela não mudaria nada. Assim, o campo fica em branco.
+  const unlisted =
+    placeholder === undefined &&
+    typeof rest.value === 'string' &&
+    rest.value !== '' &&
+    !options.some((option) => option.value === rest.value);
   return (
     <div
       data-slot="select"
@@ -281,6 +288,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     >
       <Tooltip content={title}>
         <NativeSelect {...rest} {...aria} ref={ref} className={className}>
+          {unlisted && <NativeSelectOption value={rest.value} hidden />}
           {choices.map((option) => (
             <NativeSelectOption
               key={option.value}

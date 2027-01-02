@@ -193,6 +193,30 @@ describe('Select com o controle nativo, a lista do design system e o contrato de
     expect(control.selectedOptions[0].label).toBe('Água');
   });
 
+  it('valor fora das opções deixa o campo em branco, e escolher a primeira opção vale', async () => {
+    const change = vi.fn();
+    const view = (value: string) => (
+      <Select
+        aria-label="Tipo"
+        value={value}
+        options={options}
+        onChange={(event) => change(event.target.value)}
+      />
+    );
+    const { rerender } = render(view('arquivado'));
+    const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
+    expect(control.selectedOptions[0].label).toBe('');
+    pointerDown(control, 'mouse');
+    fireEvent.mouseDown(control, { button: 0 });
+    const items = within(await screen.findByRole('menu')).getAllByRole('menuitemradio');
+    expect(items.map((item) => item.textContent)).toEqual(['Água', 'Bloqueada', 'Café', 'Contrato']);
+    fireEvent.click(items[0]);
+    expect(change).toHaveBeenCalledExactlyOnceWith('a');
+    rerender(view('a'));
+    expect(control.options.length).toBe(options.length);
+    expect(control.selectedOptions[0].label).toBe('Água');
+  });
+
   it('dentro dos filtros, o seletor é o próprio <select> do painel', async () => {
     render(
       <FilterButton

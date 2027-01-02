@@ -87,6 +87,21 @@ it('editar mantém o andamento compartilhado com o cliente', async () => {
   await waitFor(() => expect(onClose).toHaveBeenCalled());
 });
 
+it('quem saiu da equipe continua no campo Responsável até alguém escolher outro nome', async () => {
+  const { put } = edit({ ...movement(false), responsibleId: 'saiu', responsibleName: 'Quem Saiu' });
+  const field = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Responsável' });
+  await within(field).findByRole('option', { name: 'Pessoa Teste' });
+  expect(field.selectedOptions[0].label).toBe('Quem Saiu');
+  fireEvent.change(field, { target: { value: 'u1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/matters/m1/movements/mv1',
+      expect.objectContaining({ responsibleId: 'u1' }),
+    ),
+  );
+});
+
 function Editor({ m }: { m: Movement }) {
   const { edit: open, modal } = useMovementActions(() => {});
   return (

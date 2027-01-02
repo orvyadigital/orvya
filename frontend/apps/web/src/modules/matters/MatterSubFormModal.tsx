@@ -78,6 +78,15 @@ export function MovementModal({
 
   const editor = useEditorGuard({ matter, html, responsibleId, day, time, shareWithClient }, busy);
   const requestClose = () => editor.close(onClose);
+  // Quem já responde pelo andamento continua entre as opções, mesmo depois de sair da equipe.
+  const people = members
+    .filter((m) => m.status === 'ACTIVE' || m.userId === movement?.responsibleId)
+    .map((m) => ({ value: m.userId, label: m.name }));
+  if (movement?.responsibleId && !people.some((person) => person.value === movement.responsibleId))
+    people.unshift({
+      value: movement.responsibleId,
+      label: movement.responsibleName ?? 'Responsável atual',
+    });
   const flight = useSingleFlight();
   const save = () =>
     flight(async () => {
@@ -177,9 +186,7 @@ export function MovementModal({
               id="mv-resp"
               value={responsibleId}
               onChange={(e) => setResponsibleId(e.target.value)}
-              options={members
-                .filter((m) => m.status === 'ACTIVE')
-                .map((m) => ({ value: m.userId, label: m.name }))}
+              options={people}
             />
           </Field>
           <Field label="Data e hora" required error={errors.date || errors.time}>
