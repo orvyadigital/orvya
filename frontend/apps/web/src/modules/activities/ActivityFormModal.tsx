@@ -151,6 +151,7 @@ function ActivityForm({
   const [showParticipants, setShowParticipants] = useState((existing?.participantIds.length ?? 0) > 0);
   const [recurrenceOpen, setRecurrenceOpen] = useState(false);
   const [newList, setNewList] = useState<string | null>(null);
+  const [creatingList, setCreatingList] = useState(false);
   const [scopeAsk, setScopeAsk] = useState<null | {
     answer: (scope: 'this' | 'following' | null) => void;
     seriesOnly: boolean;
@@ -457,16 +458,23 @@ function ActivityForm({
     return submit(event);
   };
 
-  const createList = async () => {
-    if (!newList?.trim()) return setNewList(null);
-    try {
-      const l = await api.post<{ id: string }>('/task-lists', { name: newList.trim() });
-      await lists.refetch();
-      setValue('taskListId', l.id, { shouldDirty: true });
-      setNewList(null);
-    } catch (e) {
-      applyApiErrors(e, null, toast);
-    }
+  const runCreateList = useSingleFlight();
+  const createList = () => {
+    const name = newList?.trim();
+    if (!name) return setNewList(null);
+    return runCreateList(async () => {
+      setCreatingList(true);
+      try {
+        const l = await api.post<{ id: string }>('/task-lists', { name });
+        await lists.refetch();
+        setValue('taskListId', l.id, { shouldDirty: true });
+        setNewList(null);
+      } catch (e) {
+        applyApiErrors(e, null, toast);
+      } finally {
+        setCreatingList(false);
+      }
+    });
   };
 
   // A tarefa delegada fica na lista de quem a criou, que não vem entre as da pessoa: sem a opção, o campo mostraria outra.
@@ -778,6 +786,7 @@ function ActivityForm({
                           placeholder="Nome da lista"
                           value={newList}
                           maxLength={60}
+                          disabled={creatingList}
                           onChange={(e) => setNewList(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
@@ -786,10 +795,15 @@ function ActivityForm({
                             }
                           }}
                         />
-                        <Button size="sm" variant="link" onClick={createList}>
+                        <Button size="sm" variant="link" loading={creatingList} onClick={createList}>
                           Criar
                         </Button>
-                        <Button size="sm" variant="link" onClick={() => setNewList(null)}>
+                        <Button
+                          size="sm"
+                          variant="link"
+                          disabled={creatingList}
+                          onClick={() => setNewList(null)}
+                        >
                           Cancelar
                         </Button>
                       </div>

@@ -266,6 +266,37 @@ it('tarefa nova salva as observações com as quebras de linha', async () => {
   );
 });
 
+it('"Criar nova lista" cria uma lista só, mesmo com dois cliques ou Enter repetido', async () => {
+  const entries = [{ id: 'list', name: 'Minha lista', isDefault: true }];
+  const get = vi.mocked(api.get).getMockImplementation()!;
+  vi.mocked(api.get).mockImplementation(async (url, ...rest) =>
+    url === '/task-lists' ? ([...entries] as never) : get(url, ...rest),
+  );
+  let finish!: () => void;
+  vi.mocked(api.post).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = () => {
+          entries.push({ id: 'new-list', name: 'Audiências', isDefault: false });
+          resolve({ id: 'new-list' } as never);
+        };
+      }),
+  );
+  open('TASK');
+  fireEvent.click(await screen.findByRole('button', { name: 'Criar nova lista' }));
+  const name = screen.getByRole('textbox', { name: 'Nome da nova lista' });
+  fireEvent.change(name, { target: { value: 'Audiências' } });
+  const create = screen.getByRole<HTMLButtonElement>('button', { name: 'Criar' });
+  fireEvent.click(create);
+  fireEvent.click(create);
+  fireEvent.keyDown(name, { key: 'Enter' });
+  expect(create.disabled).toBe(true);
+  finish();
+  const list = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Lista de tarefas' });
+  await waitFor(() => expect(list.value).toBe('new-list'));
+  expect(vi.mocked(api.post).mock.calls).toEqual([['/task-lists', { name: 'Audiências' }]]);
+});
+
 it('editar tarefa carrega e grava as observações', async () => {
   const existing = {
     id: 'task-1',

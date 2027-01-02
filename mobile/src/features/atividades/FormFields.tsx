@@ -127,6 +127,7 @@ export function TaskListField({
   /** Sem as listas não há o que escolher, e a tarefa não pode ser salva. */
   const failed = !lists.data && lists.isError;
   const create = async () => {
+    if (saving) return;
     setSaving(true);
     try {
       const list = await api.post<{ id: string }>('/task-lists', { name: name.trim() });
