@@ -32,6 +32,7 @@ import { ACCESS_PROFILE_LABEL, ACCESS_PROFILES, type AccessProfile } from '@orvy
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, useRefreshMe } from '@/lib/auth';
 import { date, plural } from '@/lib/format';
+import { changedFields } from '@/lib/forms';
 import { suggest } from '@/lib/lookups';
 import { cn } from '@orvya/ui/lib/utils';
 import { PROFILE_INFO } from './profiles';
@@ -631,7 +632,7 @@ function MemberModal({ member, onClose }: { member: Member | null; onClose: () =
         canAccessHonoraries: hon,
       };
       return member
-        ? api.patch(`/office/members/${member.id}`, flags)
+        ? api.patch(`/office/members/${member.id}`, changedFields(flags, member))
         : api.post('/office/members', { name, email, ...flags });
     },
     onMutate: () => toast.loading(member ? 'Salvando usuário…' : 'Enviando convite…'),

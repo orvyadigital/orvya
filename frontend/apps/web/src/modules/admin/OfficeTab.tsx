@@ -1,5 +1,5 @@
 import { SettingsSave, SettingsSection, useFormSource } from '@/components/SettingsSection';
-import { useEditorGuard } from '@/lib/useEditorGuard';
+import { contentSignature, useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useRef, useState, useId } from 'react';
 import { Input as FileInput } from '@orvya/ui/shadcn/input';
@@ -273,6 +273,19 @@ function DangerZone({ office: o }: { office?: Office }) {
 
 type OfficeFV = z.input<typeof officeSchema> & { areasText?: string };
 
+/**
+ * O PUT /office troca todos os dados: o campo que a pessoa não mudou, e outro administrador gravou com o formulário
+ * aberto, vai como está agora. Com o valor da abertura, salvar desfaria a alteração dele.
+ */
+function withNewerFields(body: object, opened: object, now: object) {
+  const [mine, before, current] = [body, opened, now] as Record<string, unknown>[];
+  const same = (a: unknown, b: unknown) => contentSignature(a) === contentSignature(b);
+  const newer = Object.keys(mine).filter(
+    (key) => same(mine[key], before[key]) && !same(current[key], before[key]),
+  );
+  return { ...mine, ...Object.fromEntries(newer.map((key) => [key, current[key]])) };
+}
+
 function OfficeForm({
   office,
   hasLogo,
@@ -320,9 +333,9 @@ function OfficeForm({
     },
   });
   const save = useMutation({
-    mutationFn: (v: OfficeFV) => {
+    mutationFn: async (v: OfficeFV) => {
       const hasAddr = Object.entries(addr).some(([k, x]) => k !== 'country' && x.trim());
-      return api.put('/office', {
+      const body = {
         ...v,
         address: hasAddr ? { type: 'BUSINESS', ...addr } : null,
         practiceAreas: areas
@@ -333,7 +346,8 @@ function OfficeForm({
           ? { deadlineRecessSuspension: suspension }
           : {}),
         ...(typeof office.consultationWaitDays === 'number' ? { consultationWaitDays: waitDaysValue } : {}),
-      });
+      };
+      return api.put('/office', withNewerFields(body, office, await api.get<Office>('/office')));
     },
     onMutate: () => toast.loading('Salvando dados do escritório…'),
     onSuccess: (_r, _v, id) => {

@@ -213,9 +213,20 @@ function TeamModal({ team, onClose }: { team: Team | null; onClose: () => void }
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = useMutation({
-    mutationFn: () => {
-      const body = { name, memberIds: members.map((m) => m.id) };
-      return team ? api.put(`/office/teams/${team.id}`, body) : api.post('/office/teams', body);
+    mutationFn: async () => {
+      const ids = members.map((m) => m.id);
+      if (!team) return api.post('/office/teams', { name, memberIds: ids });
+      // O PUT troca a equipe inteira: o que mudou aqui é aplicado à equipe como está agora, para não trazer de volta quem
+      // outro administrador retirou com a janela aberta.
+      const now = await api.get<Team>(`/office/teams/${team.id}`);
+      const opened = team.members.map((m) => m.userId);
+      const removed = opened.filter((id) => !ids.includes(id));
+      const added = ids.filter((id) => !opened.includes(id));
+      const kept = now.members.map((m) => m.userId).filter((id) => !removed.includes(id));
+      return api.put(`/office/teams/${team.id}`, {
+        name: name === team.name ? now.name : name,
+        memberIds: [...new Set([...kept, ...added])],
+      });
     },
     onMutate: () => toast.loading('Salvando equipe…'),
     onSuccess: (_r, _v, id) => {

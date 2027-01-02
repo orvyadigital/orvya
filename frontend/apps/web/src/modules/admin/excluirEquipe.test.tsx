@@ -62,6 +62,31 @@ it('excluir a equipe diz quem perde o acesso e a quê', async () => {
   await waitFor(() => expect(remove).toHaveBeenCalledExactlyOnceWith('/office/teams/civel'));
 });
 
+it('salvar a equipe não desfaz o que outro administrador mudou nela com a janela aberta', async () => {
+  open();
+  fireEvent.click(within(await rowOf('Família')).getByRole('button', { name: 'Editar equipe' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Editar equipe' });
+  // Nesse meio-tempo, a equipe mudou de nome, perdeu a Ana e ganhou o Caio.
+  const now = {
+    ...familia,
+    name: 'Família e Sucessões',
+    members: [
+      { userId: 'b', name: 'Bia' },
+      { userId: 'c', name: 'Caio' },
+    ],
+  };
+  vi.mocked(api.get).mockImplementation(async (path) => (path === '/office/teams' ? [now] : now) as never);
+  const put = vi.spyOn(api, 'put').mockResolvedValue(undefined);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Remover Bia' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledExactlyOnceWith('/office/teams/familia', {
+      name: 'Família e Sucessões',
+      memberIds: ['c'],
+    }),
+  );
+});
+
 it('no lote, a confirmação soma o que as equipes escolhidas davam a ver', async () => {
   const remove = open();
   await rowOf('Cível');

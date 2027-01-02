@@ -90,6 +90,18 @@ it('mostra os acessos extras embaixo do perfil, sem colunas de Sim/Não espremen
   expect(await screen.findByText('2 de 5 usuários')).toBeTruthy();
 });
 
+it('editar envia só a permissão mudada: as outras podem ter sido alteradas por outro administrador', async () => {
+  open();
+  const patch = vi.spyOn(api, 'patch').mockResolvedValue(undefined);
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Editar usuário' });
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: /Acesso ao módulo financeiro/ }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(patch).toHaveBeenCalledExactlyOnceWith('/office/members/membership', { canAccessFinancial: true }),
+  );
+});
+
 it('cancelar a confirmação mantém o usuário', async () => {
   const remove = open();
   fireEvent.click(await screen.findByRole('button', { name: 'Excluir usuário' }));

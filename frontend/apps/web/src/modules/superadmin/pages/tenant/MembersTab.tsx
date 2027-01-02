@@ -21,6 +21,7 @@ import {
 import { AddButton } from '@/components/AddButton';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
+import { changedFields } from '@/lib/forms';
 import { ErrorCard, StatusBadge, useSaPerms, type AdminPage } from '../../ui';
 import type { MemberRow, TenantDetail } from '../../components/TenantActionModal';
 import { PROFILE_LABEL } from '../../format';
@@ -276,7 +277,7 @@ function EditMemberModal({ t, m, onClose }: { t: TenantDetail; m: MemberRow; onC
     canAccessHonoraries: m.canAccessHonoraries,
   });
   const mu = useMutation({
-    mutationFn: () => api.patch(`/superadmin/tenants/${t.id}/members/${m.id}`, v),
+    mutationFn: () => api.patch(`/superadmin/tenants/${t.id}/members/${m.id}`, changedFields(v, m)),
     onMutate: () => toast.loading('Salvando perfil do usuário…'),
     onSuccess: (_r, _v, id) => {
       toast.success('Usuário atualizado.', { id });

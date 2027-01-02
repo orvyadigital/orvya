@@ -40,6 +40,7 @@ function open(logo?: boolean) {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return office;
 }
 
 it('com a API anterior (sem hasLogo), a linha do logotipo não aparece', async () => {
@@ -67,6 +68,27 @@ it('os dados são editados na própria página: o Salvar só acende com alteraç
       '/office',
       expect.objectContaining({ name: 'Silva e Souza Advogados' }),
     ]),
+  );
+});
+
+it('salvar não desfaz o que outro administrador gravou com o formulário aberto', async () => {
+  const office = open();
+  const name = await screen.findByDisplayValue('Silva Advogados');
+  vi.mocked(api.get).mockResolvedValue({ ...office, phone: '(41) 3333-4444', practiceAreas: ['Cível'] });
+  const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+  fireEvent.change(name, { target: { value: 'Silva e Souza Advogados' } });
+  const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar' });
+  await waitFor(() => expect(save.disabled).toBe(false));
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledExactlyOnceWith(
+      '/office',
+      expect.objectContaining({
+        name: 'Silva e Souza Advogados',
+        phone: '(41) 3333-4444',
+        practiceAreas: ['Cível'],
+      }),
+    ),
   );
 });
 
