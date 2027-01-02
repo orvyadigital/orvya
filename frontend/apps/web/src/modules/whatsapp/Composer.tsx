@@ -590,7 +590,7 @@ function Box({
               value={text}
               marks={mentions.marks}
               ariaLabel="Mensagem"
-              placeholder="Use Ctrl+K para os comandos ou / para as respostas rápidas"
+              placeholder="Digite / para respostas rápidas"
               aria={{
                 ...(mentions.on ? mentions.aria : quick.aria),
                 'aria-invalid': problem ? 'true' : undefined,
