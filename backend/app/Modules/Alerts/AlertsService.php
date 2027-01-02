@@ -352,12 +352,17 @@ class AlertsService
             $freshIds = array_flip($fresh);
             $alerts = [];
             foreach ($groups as $group) {
-                if (! array_filter($group['movementIds'], static fn ($id) => isset($freshIds[$id]))) {
+                $unread = count(array_filter($group['movementIds'], static fn ($id) => isset($freshIds[$id])));
+                if ($unread === 0) {
                     continue;
                 }
                 $old = $previous->first(static fn ($alert) => $alert->movementGroupKey === $group['key']);
+                // O grupo guarda todos os andamentos já avisados; para quem leu o aviso, só os que chegaram agora são novos.
+                if ($old && ! $old->readAt) {
+                    $unread = min($unread + MovementNotifications::announced($old->title), count($group['movementIds']));
+                }
                 $grouped = array_merge($data, [
-                    'title' => $group['title'],
+                    'title' => MovementNotifications::title($unread),
                     'body' => $group['body'] ?? $data['body'],
                     'link' => $group['link'] ?? $data['link'],
                     'important' => $data['important'] || $group['important'],

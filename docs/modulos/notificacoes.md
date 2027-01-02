@@ -6,6 +6,10 @@ Avisos no sino, por e-mail e no celular. O código fica em `backend/app/Modules/
 
 Gaveta de 478 px à direita, com as abas Não lidas, Todas e Lixeira. O filtro "Tipo" é a categoria do aviso. "Selecionar tudo" vale para a aba e o tipo inteiros, também o que ainda não carregou: a ação vai com `scope`, até o aviso mais novo que a pessoa via, para não alcançar o que chegou depois. A escolha um a um vai com `items`, na versão vista (`createdAt`).
 
+## Andamentos
+
+Cada processo tem um aviso só, que guarda todos os andamentos já avisados, e cada audiência reconhecida tem o dela. O andamento novo devolve o aviso do processo às não lidas, e o título conta só os que a pessoa ainda não leu. Essa conta fica gravada no próprio título (`MovementNotifications::title` e `announced`), de onde o push também a lê.
+
 ## Lixeira
 
 `Alert.trashedAt` é a data em que a pessoa excluiu o aviso; vazio, o aviso está fora da lixeira. Nada é apagado do banco.

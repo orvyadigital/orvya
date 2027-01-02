@@ -172,7 +172,8 @@ class PushTest extends TestCase
         $this->assertArrayHasKey("https://api.sandbox.push.apple.com/3/device/$sandbox", $byUrl);
         $this->assertSame([
             'aps' => [
-                'alert' => ['title' => 'Novo andamento recebido', 'body' => 'Novos andamentos em João Pereira x Banco Horizonte'],
+                // O grupo tem dois andamentos, mas só um por ler: o corpo acompanha o título.
+                'alert' => ['title' => 'Novo andamento recebido', 'body' => 'Novo andamento em João Pereira x Banco Horizonte'],
                 'sound' => 'default',
                 'badge' => 2,
                 'thread-id' => 'MOVEMENT',
@@ -196,6 +197,11 @@ class PushTest extends TestCase
         $this->assertSame(1, openssl_verify("$head.$claims", ApnsDerTest::rawToDer($raw), $public, OPENSSL_ALGO_SHA256));
         // O mesmo JWT serve aos envios seguintes do processo.
         $this->assertSame($fake->sent[0]['headers']['authorization'], $fake->sent[1]['headers']['authorization']);
+
+        $movement->update(['title' => '2 novos andamentos recebidos']);
+        $fake->sent = [];
+        $this->assertSame(2, $this->send($tenant->id, $user->id, [$movement->id])['sent']);
+        $this->assertSame('Novos andamentos em João Pereira x Banco Horizonte', $fake->sent[0]['payload']['aps']['alert']['body']);
 
         // Texto longo é cortado; aviso lido não sai.
         $long = Alert::admin()->create(['tenantId' => $tenant->id, 'userId' => $user->id, 'category' => 'TASK', 'title' => 'Tarefa atribuída', 'body' => str_repeat('palavra ', 60), 'link' => '/app/tasks']);

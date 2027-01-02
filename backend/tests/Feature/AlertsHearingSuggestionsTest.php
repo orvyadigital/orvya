@@ -368,6 +368,30 @@ class AlertsHearingSuggestionsTest extends TestCase
         $this->assertSame([$notice['id'], [$hearing->id], []], [$after['id'], $after['movementIds'], $after['hearingSuggestions']]);
     }
 
+    public function test_o_titulo_conta_so_os_andamentos_que_a_pessoa_ainda_nao_leu(): void
+    {
+        $this->setupScenario();
+        $this->receiveMany(['Conclusos para despacho.', 'Juntada de petição.']);
+        $notice = $this->alerts()['items'][0];
+        $this->assertSame('2 novos andamentos recebidos', $notice['title']);
+        $this->client()->post("/alerts/{$notice['id']}/read");
+        // Os dois já foram lidos: continuam no grupo, mas o novo é um só.
+        $this->receive('Expedição de documento.');
+        $row = $this->alerts()['items'][0];
+        $this->assertSame([$notice['id'], 'Novo andamento recebido', null], [$row['id'], $row['title'], $row['readAt']]);
+        $this->assertCount(3, $row['movementIds']);
+        // Sem ler, os próximos se somam a ele.
+        $this->receiveMany(['Decurso de prazo.', 'Ato ordinatório.']);
+        $row = $this->alerts()['items'][0];
+        $this->assertSame('3 novos andamentos recebidos', $row['title']);
+        $this->assertCount(5, $row['movementIds']);
+        // Lido e marcado de novo como não lido, o aviso volta a valer pelos três.
+        $this->client()->post("/alerts/{$notice['id']}/read");
+        $this->client()->post("/alerts/{$notice['id']}/unread");
+        $this->receive('Remessa dos autos.');
+        $this->assertSame('4 novos andamentos recebidos', $this->alerts()['items'][0]['title']);
+    }
+
     public function test_grava_o_lote_misto_atomicamente_e_publica_somente_apos_o_commit(): void
     {
         $this->setupScenario();
@@ -408,6 +432,7 @@ class AlertsHearingSuggestionsTest extends TestCase
         $list = $this->alerts();
         $this->assertSame([$first['id']], array_column($list['items'], 'id'));
         $this->assertNull($list['items'][0]['readAt']);
+        $this->assertSame('Novo andamento recebido', $list['items'][0]['title']);
     }
 
     public function test_separa_os_avisos_legados_preservando_leitura_importancia_e_tratadas(): void

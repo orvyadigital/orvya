@@ -7,6 +7,18 @@ use App\Core\Shared\CourtHearings;
 /** Grupos de avisos de andamentos (movement-notifications.ts). */
 final class MovementNotifications
 {
+    /** Título do aviso comum, com quantos andamentos a pessoa ainda não leu. */
+    public static function title(int $unread): string
+    {
+        return $unread > 1 ? "$unread novos andamentos recebidos" : 'Novo andamento recebido';
+    }
+
+    /** O caminho de volta: o próprio título guarda quantos estavam por ler quando o aviso foi gravado. */
+    public static function announced(string $title): int
+    {
+        return preg_match('/^(\d+) novos andamentos/', $title, $m) === 1 ? (int) $m[1] : 1;
+    }
+
     /**
      * Recebe os andamentos do mais recente para o mais antigo. A audiência mantém seu próprio aviso, importante,
      * mesmo depois de a sugestão ser tratada, para preservar leitura e vínculo com o texto original.
@@ -44,10 +56,9 @@ final class MovementNotifications
                     break;
                 }
             }
-            $count = count($group['movementIds']);
 
             return $group + [
-                'title' => $count > 1 ? "$count novos andamentos recebidos" : 'Novo andamento recebido',
+                'title' => self::title(count($group['movementIds'])),
                 'body' => $latest ? CourtHearings::courtMovementText($latest['contentHtml']) : null,
                 'link' => $latest ? "/app/matters/$matterId?tab=events&movementId={$latest['id']}" : null,
             ];

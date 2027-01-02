@@ -261,8 +261,7 @@ class PushService
         $body = $alert->body;
         if ($alert->movementMatterId) {
             $title = Matter::admin()->where('id', $alert->movementMatterId)->where('tenantId', $alert->tenantId)->value('title');
-            $count = count($alert->movementIds);
-            $body = $title ? ($count > 1 ? 'Novos andamentos em ' : 'Novo andamento em ').$title : null;
+            $body = $title ? (MovementNotifications::announced($alert->title) > 1 ? 'Novos andamentos em ' : 'Novo andamento em ').$title : null;
         }
         $aps = [
             'alert' => array_filter(['title' => self::cut($alert->title, self::TITLE_MAX), 'body' => $body !== null ? self::cut($body, self::BODY_MAX) : null], static fn ($v) => $v !== null && $v !== ''),
