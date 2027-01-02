@@ -115,6 +115,18 @@ it('desativar em lote soma as atividades e passa todas à pessoa escolhida', asy
     expect(patch).toHaveBeenCalledWith(`/office/members/${id}`, { status: 'INACTIVE', transferTo: 'u-bia' });
 });
 
+it('depois do lote, as listas de responsável deixam de valer, como na ação de uma pessoa só', async () => {
+  open([member('ana', 'Ana'), member('caio', 'Caio')]);
+  await screen.findByText('Ana');
+  const client = clients.at(-1)!;
+  client.setQueryData(['lookups', 'members'], []);
+  fireEvent.click(screen.getAllByRole('checkbox', { name: 'Selecionar todos desta página' })[0]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Desativar usuários' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Desativar 2 usuários' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Desativar' }));
+  await waitFor(() => expect(client.getQueryState(['lookups', 'members'])?.isInvalidated).toBe(true));
+});
+
 it('quem já está desativado mostra as atividades que ficaram e dá para transferir depois', async () => {
   const patch = open([member('ana', 'Ana', { status: 'INACTIVE', openActivities: 2 })]);
   await screen.findByText('2 atividades em aberto');

@@ -252,14 +252,16 @@ function UsersPane() {
   const resend = useResend('members');
   const qc = useQueryClient();
   const toast = useToast();
+  /** Quem saiu ou voltou muda também as listas de responsável, as atividades e os processos. */
+  const refresh = () => {
+    for (const area of ['office', 'lookups', 'activities', 'matters'])
+      void qc.invalidateQueries({ queryKey: [area] });
+  };
   const remove = useMutation({
     mutationFn: (id: string) => api.del(`/office/members/${id}`),
     onSuccess: () => {
       toast.success('Usuário excluído do escritório.');
-      qc.invalidateQueries({ queryKey: ['office'] });
-      qc.invalidateQueries({ queryKey: ['lookups'] });
-      qc.invalidateQueries({ queryKey: ['activities'] });
-      qc.invalidateQueries({ queryKey: ['matters'] });
+      refresh();
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
@@ -306,7 +308,7 @@ function UsersPane() {
       <Table<Member>
         selectionScope={{ dq, activeOnly }}
         onBulkComplete={() => {
-          void qc.invalidateQueries({ queryKey: ['office'] });
+          refresh();
           const done = bulkTransfer.current;
           bulkTransfer.current = null;
           if (!done?.results.length) return;
