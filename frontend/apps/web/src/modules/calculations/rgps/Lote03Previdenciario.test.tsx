@@ -568,6 +568,23 @@ describe('leitura de arquivo', () => {
     expect(screen.queryByText('Arquivo lido e dados importados.')).toBeNull();
   });
 
+  it('o CNIS importado não deixa no cálculo o que o arquivo anterior trouxe sem mostrar na tela', async () => {
+    server.rows.c1 = row({
+      input: benefitsInput({
+        salarios: [{ competencia: '2020-01', valor: 1 }],
+        beneficios: [{ numero: '1' }],
+        descarteManual: { competencias: ['2020-01'] },
+      }),
+    });
+    await read(`${BENEFITS}/c1`, 'Importar CNIS', cnis);
+    expect(await screen.findByDisplayValue('LIDA')).toBeTruthy();
+    await press('Salvar rascunho');
+    await waitFor(() => expect(server.versionsSent).toHaveLength(1));
+    const { periodosContribuicao, salarios, beneficios, descarteManual } = server.rows.c1.input;
+    expect(periodosContribuicao).toHaveLength(1);
+    expect([salarios, beneficios, descarteManual]).toEqual([undefined, undefined, undefined]);
+  });
+
   it.each([
     [BENEFITS, 'Importar CNIS', cnis, 'Substituir os períodos?', 'Substituir'],
     [BENEFITS, 'Abrir arquivo .calc', cnis, 'Abrir o arquivo da Fábrica?', 'Abrir'],

@@ -222,6 +222,10 @@ export default function BenefitsPage() {
     patch({
       periodosContribuicao: (r.periodosContribuicao ?? []).map((p) => ({ ...newPeriod(), ...p })),
       salariosAnoCivil: r.salariosAnoCivil ?? [],
+      // Só o arquivo .calc traz estes, e a tela não os mostra: são do cálculo que o extrato está substituindo.
+      salarios: undefined,
+      beneficios: undefined,
+      descarteManual: undefined,
       dadosSegurado: { ...segurado, nascimento: r.dadosSegurado?.nascimento || segurado.nascimento },
     });
     if (!editor.description && r.dadosSegurado?.nome)
