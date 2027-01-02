@@ -6,12 +6,13 @@ import { useToast } from '@/components/Toast';
 import { isNotFound, isStale } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { useRefreshAreas } from '@/lib/refresh';
+import { session } from '@/lib/session';
 import { conversationServer, KEYS } from './api';
 import { onDevice } from './attachments';
 import { areasOf } from './changes';
 import { LiveConversation } from './conversation';
 import { isAnswering, type Question } from './conversationState';
-import { EMPTY, putBack, useDraft } from './draft';
+import { EMPTY, putBack, returnQuestion, useDraft } from './draft';
 import { assistantError, NO_ANSWER, stoppedText } from './errors';
 import { pendingOf } from './message';
 import { pageOf, type Subject } from './open';
@@ -43,11 +44,19 @@ export function useConversation(initialId: string | null, subject: Subject | nul
   const [deep, setDeep] = useState(false);
 
   useEffect(() => {
+    let closed = false;
+    const generation = session.generation();
     const invalidate = (queryKey: readonly unknown[]) => void client.invalidateQueries({ queryKey });
-    return conversation.connect({
+    const disconnect = conversation.connect({
       refused: (error, question) => {
-        if (question) setDraft((current) => putBack(question, current));
-        if (error && !isStale(error)) toast.error(assistantError(error));
+        // Quem saiu da conta ou trocou de escritório não tem mais esta caixa nem por que ser avisado.
+        if (closed && generation !== session.generation()) return;
+        let description: string | undefined;
+        if (question && closed) {
+          returnQuestion(client, conversation.getState().id, question);
+          description = 'A pergunta ao Orvya IA voltou para a caixa da conversa.';
+        } else if (question) setDraft((current) => putBack(question, current));
+        if (error && !isStale(error)) toast.error(assistantError(error), { description });
       },
       changed: () => {
         invalidate(KEYS.chats);
@@ -64,6 +73,10 @@ export function useConversation(initialId: string | null, subject: Subject | nul
         void refresh(...areasOf(tool));
       },
     });
+    return () => {
+      closed = true;
+      disconnect();
+    };
   }, [conversation, client, toast, refresh, setDraft]);
 
   const detail = useQuery<Conversation | null>({

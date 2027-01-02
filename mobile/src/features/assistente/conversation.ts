@@ -386,16 +386,12 @@ export class LiveConversation {
 
   private async broken(run: Run, error?: unknown) {
     const { asked, stream } = run;
-    if (this.run !== run) {
-      // Fora desta conversa e recusada antes de começar: ninguém mais avisaria a pessoa.
-      if (!stream.started && error instanceof ApiError) this.events?.refused(error);
-      return;
-    }
+    // A pessoa já saiu: a resposta que começou segue no servidor, mas a pergunta que ele não recebeu precisa voltar.
+    if (this.run !== run && (stream.started || stream.finished)) return;
     if (error instanceof ApiError) return this.refuse(run, error);
     if (stream.started || !asked) return this.lose(run);
     const found = await this.find(run, asked).catch(() => undefined);
-    if (this.run !== run) return;
-    if (found) return this.adopt(run, found);
+    if (found) return this.run === run ? this.adopt(run, found) : this.events?.changed();
     // Sem internet nem para conferir: se a pessoa mandar a mesma pergunta, a conferência vem antes.
     if (found === undefined) this.unsure = run;
     this.refuse(run, run.stopWanted ? undefined : error);

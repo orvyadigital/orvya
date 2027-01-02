@@ -608,13 +608,35 @@ describe('sair da conversa', () => {
     expect(server.stop).not.toHaveBeenCalled();
   });
 
-  test('a recusa que chega depois da saída ainda é contada à pessoa', async () => {
+  test('a recusa que chega depois da saída ainda é contada à pessoa e devolve a pergunta', async () => {
     const refusal = new ApiError(402, 'PLAN_LIMIT_REACHED', 'Sem créditos');
     const { disconnect, events, send } = open(null, [refusal]);
-    send();
+    const asked = ask();
+    send(asked);
     disconnect();
     await settle();
-    expect(events.refused).toHaveBeenCalledWith(refusal);
+    expect(events.refused).toHaveBeenCalledWith(refusal, asked);
+  });
+
+  test('se a rede falha depois da saída, só volta a pergunta que o servidor não recebeu', async () => {
+    const failure = new TypeError('Network request failed');
+    const stored = [ASKED, answer('Feito.')];
+    const asked = ask('E amanhã?');
+    const leave = async (found: Message[]) => {
+      const { live, server, disconnect, events, send } = open('c1', [failure]);
+      live.receive(conversation(stored));
+      let check!: (found: Conversation) => void;
+      server.load.mockReturnValueOnce(new Promise((resolve) => (check = resolve)));
+      send(asked);
+      await settle();
+      // A pessoa pode sair também durante a conferência.
+      disconnect();
+      check(conversation(found));
+      await settle();
+      return events.refused.mock.calls;
+    };
+    expect(await leave(stored)).toEqual([[failure, asked]]);
+    expect(await leave([...stored, question('E amanhã?', { id: 'p2' })])).toEqual([]);
   });
 
   test('os arquivos enviados nesta tela continuam com a miniatura', async () => {

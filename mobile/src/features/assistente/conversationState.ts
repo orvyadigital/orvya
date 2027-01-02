@@ -29,7 +29,7 @@ export const isAnswering = ({ link, messages }: Pick<ConversationState, 'link' |
   link !== 'idle' || messages.some((message) => message.status === 'STREAMING');
 
 export interface ConversationEvents {
-  /** A pergunta não começou a ser respondida e volta para a caixa; sem pergunta, só o motivo. */
+  /** A pergunta não começou a ser respondida e volta para a caixa, mesmo com a tela fechada; sem ela, só o motivo. */
   refused: (error: unknown, question?: Question) => void;
   /** A lista de conversas e o saldo de créditos mudaram. */
   changed: () => void;

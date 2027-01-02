@@ -1,5 +1,5 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Question } from './conversationState';
 import type { Mention } from './types';
 
@@ -49,32 +49,55 @@ export function putBack(returned: Question, current: Question): Question {
   };
 }
 
+interface Drafts {
+  kept: Map<string, Question>;
+  /** As caixas abertas agora, da mais antiga à que está na tela. */
+  open: Set<{ key: string; setDraft: Dispatch<SetStateAction<Question>> }>;
+}
+
 /**
  * Rascunhos por conversa. Ficam na memória, junto das consultas da sessão: somem ao sair da conta ou trocar de escritório,
  * e nada do que foi escrito vai para o disco.
  */
-const drafts = new WeakMap<QueryClient, Map<string, Question>>();
+const drafts = new WeakMap<QueryClient, Drafts>();
 const NEW = 'nova';
+
+function draftsOf(client: QueryClient): Drafts {
+  const found: Drafts = drafts.get(client) ?? { kept: new Map(), open: new Set() };
+  drafts.set(client, found);
+  return found;
+}
+
+/** A pergunta não foi aceita depois de a pessoa sair: volta para a caixa da conversa, já reaberta ou não. */
+export function returnQuestion(client: QueryClient, chatId: string | null, question: Question) {
+  const { kept, open } = draftsOf(client);
+  const key = chatId ?? NEW;
+  const box = [...open].findLast((other) => other.key === key);
+  if (box) box.setDraft((current) => putBack(question, current));
+  else kept.set(key, putBack(question, kept.get(key) ?? EMPTY));
+}
 
 /** O que está na caixa. Volta quando a pessoa reabre a conversa; `initial` abre uma conversa nova já preenchida. */
 export function useDraft(chatId: string | null, initial: Question | null) {
   const client = useQueryClient();
-  const [stored] = useState(() => {
-    const found = drafts.get(client) ?? new Map<string, Question>();
-    drafts.set(client, found);
-    return found;
-  });
-  const [draft, setDraft] = useState(() => initial ?? stored.get(chatId ?? NEW) ?? EMPTY);
+  const [{ kept, open }] = useState(() => draftsOf(client));
+  const [draft, setDraft] = useState(() => initial ?? kept.get(chatId ?? NEW) ?? EMPTY);
   // A conversa aberta a partir de um registro não deixa rascunho para a próxima conversa nova.
   const key = chatId ?? (initial ? null : NEW);
   const previous = useRef(key);
   useEffect(() => {
     // A conversa nova começou: o que está na caixa agora é dela.
-    if (previous.current && previous.current !== key) stored.delete(previous.current);
+    if (previous.current && previous.current !== key) kept.delete(previous.current);
     previous.current = key;
     if (!key) return;
-    if (isBlank(draft)) stored.delete(key);
-    else stored.set(key, draft);
-  }, [key, draft, stored]);
+    if (isBlank(draft)) kept.delete(key);
+    else kept.set(key, draft);
+  }, [key, draft, kept]);
+  useEffect(() => {
+    if (!key) return;
+    const box = { key, setDraft };
+    open.add(box);
+    return () => void open.delete(box);
+  }, [key, open]);
   return [draft, setDraft] as const;
 }

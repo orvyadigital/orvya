@@ -202,6 +202,31 @@ describe('resposta que segue no servidor', () => {
     expect(server.sent(SEND)).toHaveLength(1);
   });
 
+  test.each([
+    ['depois', true],
+    ['antes', false],
+  ])('o envio que falha depois da saída volta para a caixa, reaberta %s da falha', async (_, late) => {
+    let drop!: (error: Error) => void;
+    await openAssistant('/assistente/c1', {
+      'GET /captain/chats/c1': conversation([ASKED, answer('Dois prazos.')]),
+      [SEND]: () => new Promise((_resolve, reject) => (drop = reject)),
+    });
+    await screen.findByText('Dois prazos.');
+    await type('E amanhã?');
+    await press('Enviar');
+    await waitFor(() => expect(server.sent(SEND)).toHaveLength(1));
+    expect(messageBox().props.value).toBe('');
+    await act(async () => router.replace('/perfil'));
+    const reopen = () => act(async () => router.replace('/assistente/c1' as Href));
+    if (!late) await reopen();
+    await act(async () => drop(new TypeError('Network request failed')));
+    expect(await screen.findByText('A pergunta ao Orvya IA voltou para a caixa da conversa.')).toBeTruthy();
+    if (late) await reopen();
+    await screen.findByText('Dois prazos.');
+    expect(messageBox().props.value).toBe('E amanhã?');
+    expect(server.sent(SEND)).toHaveLength(1);
+  });
+
   test('sair no meio não interrompe: quem volta encontra a resposta', async () => {
     const { finishOnServer } = await askHalfway();
     await act(async () => router.replace('/perfil'));
