@@ -57,6 +57,20 @@ class RobustezReviewTest extends TestCase
         $this->assertSame([null, ''], [$after['ctx'], $after['db']], 'contexto do worker alterado depois dos jobs');
     }
 
+    public function test_consulta_repetida_depois_de_uma_queda_do_banco_continua_no_escritorio(): void
+    {
+        $read = static fn (string $tenantId) => Ctx::runAsTenant($tenantId, static fn () => Db::app()->selectOne("SELECT pg_backend_pid() AS pid, current_setting('app.tenant_id', true) AS tenant"));
+        $last = $read('tenant-A');
+        // O mesmo escritório da consulta anterior e, depois, outro: nesse, é o set_config que encontra a conexão caída.
+        foreach (['tenant-A', 'tenant-B'] as $tenantId) {
+            $this->assertTrue(Db::owner()->selectOne('SELECT pg_terminate_backend(?, 5000) AS ended', [$last->pid])->ended);
+            $next = $read($tenantId);
+            $this->assertNotSame($last->pid, $next->pid);
+            $this->assertSame($tenantId, $next->tenant);
+            $last = $next;
+        }
+    }
+
     /** N+1: o número de consultas da listagem de contatos não deve crescer com a quantidade de linhas. */
     public function test_listagem_de_contatos_sem_n_mais_1(): void
     {

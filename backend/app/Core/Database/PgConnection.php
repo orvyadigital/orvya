@@ -23,9 +23,21 @@ class PgConnection extends PostgresConnection
     protected function run($query, $bindings, Closure $callback)
     {
         $this->assertDatabaseAvailable((string) $query);
-        $this->applyTenantContext();
 
         return parent::run($query, $bindings, $callback);
+    }
+
+    /**
+     * O escritório é aplicado a cada tentativa, e não só uma vez por consulta: depois de uma queda do banco, o Laravel repete
+     * a consulta numa conexão nova, em que o RLS, sem o escritório, esconde todas as linhas em vez de dar erro.
+     */
+    protected function runQueryCallback($query, $bindings, Closure $callback)
+    {
+        return parent::runQueryCallback($query, $bindings, function ($query, $bindings) use ($callback) {
+            $this->applyTenantContext();
+
+            return $callback($query, $bindings);
+        });
     }
 
     /**
