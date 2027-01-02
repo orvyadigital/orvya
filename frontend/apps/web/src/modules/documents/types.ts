@@ -9,6 +9,8 @@ export interface DocumentItem {
   templateId: string | null;
   template: { id: string; title: string } | null;
   contentHtml?: string | null;
+  /** Texto aberto (só no documento em texto): volta no `If-Match` da edição. */
+  version?: string | null;
   matterId: string | null;
   matter: { id: string; title: string; type?: string } | null;
   consultationId: string | null;
@@ -36,6 +38,8 @@ export interface DocumentTemplate {
   id: string;
   title: string;
   contentHtml: string;
+  /** Conteúdo aberto: volta no `If-Match` da edição. */
+  version?: string;
   fileName: string;
   storageKey?: string | null;
   sourceName?: string | null;

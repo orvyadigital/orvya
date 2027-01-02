@@ -302,6 +302,29 @@ class DocumentsTest extends TestCase
         $this->assertSame(1, AuditLog::admin()->where('tenantId', $tenant->id)->where('action', 'documentTemplate.delete')->where('entityId', $id)->count());
     }
 
+    /** Duas pessoas com o mesmo texto aberto: a segunda gravação não apaga a primeira. */
+    public function test_documento_e_modelo_em_texto_nao_entram_por_cima_da_versao_nova(): void
+    {
+        ['client' => $c] = $this->createTenantWithOwner();
+        $doc = $c->post('/documents/draft', ['description' => 'Minuta', 'contentHtml' => '<p>Cláusula</p>'])->assertStatus(201)->json();
+        $url = "/documents/{$doc['id']}";
+        $opened = ['If-Match' => $doc['version']];
+        // Trocar só o nome não muda o texto: quem está escrevendo continua podendo salvar.
+        $c->put($url, ['description' => 'Minuta revista'])->assertOk()->assertJsonPath('version', $doc['version']);
+        $saved = $c->put($url, ['contentHtml' => '<p>Cláusula corrigida</p>'], $opened)->assertOk()->json();
+        $c->put($url, ['contentHtml' => '<p>Outro parágrafo</p>'], $opened)->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        $this->assertSame('<p>Cláusula corrigida</p>', $c->get($url)->json('contentHtml'));
+        $c->put($url, ['contentHtml' => '<p>Outro parágrafo</p>'], ['If-Match' => $saved['version']])->assertOk();
+        $c->put($url, ['contentHtml' => '<p>Sem versão</p>'])->assertOk();
+
+        $template = $c->post('/document-templates', ['title' => 'Recibo', 'contentHtml' => '<p>Recebi</p>'])->assertStatus(201)->json('id');
+        $opened = ['If-Match' => $c->get('/document-templates')->json('0.version')];
+        $c->post('/document-templates/order', ['ids' => [$template]])->assertStatus(201);
+        $c->put("/document-templates/$template", ['title' => 'Recibo', 'contentHtml' => '<p>Recebi de</p>'], $opened)->assertOk();
+        $c->put("/document-templates/$template", ['title' => 'Recibo simples', 'contentHtml' => '<p>Recebi</p>'], $opened)->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        $this->assertSame('<p>Recebi de</p>', $c->get("/document-templates/$template")->json('contentHtml'));
+    }
+
     public function test_isolamento_documento_e_modelo_de_outro_escritorio(): void
     {
         ['client' => $a] = $this->createTenantWithOwner();

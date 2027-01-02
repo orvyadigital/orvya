@@ -1,15 +1,25 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import type { QuickAddKind } from '@/app/quickAdd';
 import DocumentFormModal from './DocumentFormModal';
 
 vi.mock('@/lib/auth', async (original) => ({
   ...(await original<object>()),
   useMe: () => ({ user: { id: 'u1', name: 'Ana Souza' } }),
+}));
+vi.mock('@orvya/ui', async (original) => ({
+  ...(await original<object>()),
+  RichTextEditor: (props: { value: string; onChange: (html: string) => void; ariaLabel: string }) => (
+    <textarea
+      aria-label={props.ariaLabel}
+      value={props.value}
+      onChange={(e) => props.onChange(e.target.value)}
+    />
+  ),
 }));
 afterEach(() => {
   cleanup();
@@ -98,4 +108,46 @@ it('salvar de novo depois de baixar não devolve o vínculo que outra pessoa tro
     { description: 'Contrato assinado' },
     { description: 'Contrato' },
   ]);
+});
+
+it('o texto não entra por cima do que outra pessoa salvou, e dá para carregar a versão atual', async () => {
+  const text = {
+    ...link,
+    kind: 'STANDARD',
+    url: null,
+    fileName: null,
+    contentHtml: '<p>Texto</p>',
+    version: 'v1',
+  };
+  const put = mount('DOCUMENT_STANDARD', text);
+  put.mockRejectedValueOnce(
+    new ApiError(409, 'VERSION_CONFLICT', 'Este documento foi alterado por outra pessoa.'),
+  );
+  const content = await screen.findByLabelText<HTMLTextAreaElement>('Conteúdo do documento');
+  fireEvent.change(content, { target: { value: '<p>Meu texto</p>' } });
+  const current = { ...text, contentHtml: '<p>Texto da colega</p>', version: 'v2' };
+  vi.mocked(api.get).mockImplementation(async (path) => (path === '/documents/d1' ? current : []) as never);
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+  const dialog = within(await screen.findByRole('dialog', { name: 'Documento alterado por outra pessoa' }));
+  expect(put).toHaveBeenLastCalledWith(
+    '/documents/d1',
+    { contentHtml: '<p>Meu texto</p>' },
+    { 'If-Match': 'v1' },
+  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Carregar a versão atual' }));
+  await waitFor(() => expect(content.value).toBe('<p>Texto da colega</p>'));
+
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Salvar' }).hasAttribute('disabled')).toBe(false),
+  );
+  fireEvent.change(content, { target: { value: '<p>Texto da colega, revisto</p>' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenLastCalledWith(
+      '/documents/d1',
+      { contentHtml: '<p>Texto da colega, revisto</p>' },
+      { 'If-Match': 'v2' },
+    ),
+  );
 });

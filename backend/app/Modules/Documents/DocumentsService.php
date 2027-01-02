@@ -139,7 +139,7 @@ class DocumentsService
                 'sizeBytes' => $r->sizeBytes === null ? null : (int) $r->sizeBytes,
                 'templateId' => $r->templateId,
                 'template' => $template ? ['id' => $template->id, 'title' => $template->title] : null,
-                ...($withContent ? ['contentHtml' => $r->contentHtml] : []),
+                ...($withContent ? ['contentHtml' => $r->contentHtml, 'version' => self::version($r)] : []),
                 'matterId' => $r->matterId,
                 'matter' => $r->matter ? ['id' => $r->matter->id, 'title' => $r->matter->title, 'type' => $r->matter->type] : null,
                 'consultationId' => $r->consultationId,
@@ -218,6 +218,15 @@ class DocumentsService
     public function get(string $id): array
     {
         return $this->decorate([$this->find($id)], true)[0];
+    }
+
+    /**
+     * O texto aberto no editor, só no documento padrão sem arquivo. Nome, vínculo e compartilhamento não entram: mudam um
+     * a um e não são motivo para recusar o texto.
+     */
+    private static function version(Document $document): ?string
+    {
+        return $document->kind === 'STANDARD' && ! Js::truthy($document->storageKey) ? md5((string) $document->contentHtml) : null;
     }
 
     /** @param list<UploadFile> $files */
@@ -634,7 +643,8 @@ class DocumentsService
         return $copy->id;
     }
 
-    public function update(string $id, array $input): array
+    /** `$ifMatch`: a `version` do texto aberto; sem ela, salva sem conferir. */
+    public function update(string $id, array $input, ?string $ifMatch = null): array
     {
         $document = $this->find($id);
         if (! $this->canEdit($document)) {
@@ -663,7 +673,17 @@ class DocumentsService
         if (Js::truthy($input['responsibleId'] ?? null)) {
             $data['responsibleId'] = $input['responsibleId'];
         }
-        self::persist($document, $data);
+        Db::tx(static function () use ($document, $data, $input, $ifMatch) {
+            if (array_key_exists('contentHtml', $input)) {
+                // Travado até gravar: de duas edições ao mesmo tempo, a segunda recebe o aviso.
+                $current = Document::query()->whereKey($document->id)->lockForUpdate()->firstOrFail();
+                $expected = trim((string) preg_replace('~^W/~', '', (string) $ifMatch), '"');
+                if ($expected !== '' && $expected !== self::version($current)) {
+                    throw Errors::conflict('VERSION_CONFLICT', 'Este documento foi alterado por outra pessoa enquanto você editava. Carregue a versão atual e refaça a sua alteração.');
+                }
+            }
+            self::persist($document, $data);
+        });
         $document->load(self::MATTER);
 
         return $this->decorate([$document], true)[0];

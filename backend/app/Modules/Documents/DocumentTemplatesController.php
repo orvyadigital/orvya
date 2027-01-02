@@ -115,9 +115,10 @@ class DocumentTemplatesController extends Controller
         return $this->templates->create($this->body(Schemas::documentTemplate()));
     }
 
-    public function update(string $id)
+    /** `If-Match` leva a `version` do modelo aberto, como no documento em texto. */
+    public function update(Request $request, string $id)
     {
-        return $this->templates->update($id, $this->body(Schemas::documentTemplate()));
+        return $this->templates->update($id, $this->body(Schemas::documentTemplate()), $request->header('if-match'));
     }
 
     #[HttpCode(204)]

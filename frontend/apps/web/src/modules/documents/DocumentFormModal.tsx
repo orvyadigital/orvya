@@ -16,6 +16,7 @@ import {
   Spinner,
   Textarea,
   TextInput,
+  useConfirm,
   useToast,
   type AcOption,
 } from '@orvya/ui';
@@ -29,7 +30,7 @@ import {
   UPLOAD_MAX_FILE_BYTES,
 } from '@orvya/shared';
 import type { QuickAddProps } from '@/app/quickAdd';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { useMembers } from '@/lib/lookups';
 import { LinkFields, linkIds, linkOption, useContextLinks } from '../billing/shared';
 import { changedFields, useFormErrors } from '@/lib/forms';
@@ -50,6 +51,7 @@ export default function DocumentFormModal(props: QuickAddProps) {
 }
 function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
   const toast = useToast();
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const editId = context.editId;
   const defaults = useContextLinks(context);
@@ -82,9 +84,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
     enabled: !!editId,
   });
 
-  useEffect(() => {
-    const d = existing.data;
-    if (!d || editor.dirty) return;
+  const fill = (d: DocumentItem) => {
     editor.hydrate();
     opened.current = d;
     setKind(
@@ -101,6 +101,9 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
     const m = members.find((x) => x.userId === d.responsibleId);
     setResponsible({ id: d.responsibleId, label: m?.name ?? '' });
     if (d.kind === 'STANDARD' && !d.fileName) setHtml(d.contentHtml ?? '');
+  };
+  useEffect(() => {
+    if (existing.data && !editor.dirty) fill(existing.data);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing.data]);
 
@@ -194,11 +197,35 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
     if (!body) return false;
     saving(message);
     const changes = changedFields(body, opened.current);
-    await api.put(`/documents/${editId}`, changes);
+    // O texto leva a versão aberta: se alguém o salvou depois, a gravação é recusada em vez de passar por cima.
+    const text = 'contentHtml' in changes;
+    const { version } = opened.current;
+    const saved = await api.put<DocumentItem>(
+      `/documents/${editId}`,
+      changes,
+      text && version ? { 'If-Match': version } : undefined,
+    );
     // A próxima gravação (baixar de novo, por exemplo) parte do que ficou salvo agora. Não da resposta: o que outra
-    // pessoa mudou voltaria como alteração daqui.
-    opened.current = { ...opened.current, ...changes } as Partial<DocumentItem>;
+    // pessoa mudou voltaria como alteração daqui. Dela só vem a versão do texto, e só quando o texto é o daqui.
+    opened.current = {
+      ...opened.current,
+      ...changes,
+      ...(text && { version: saved.version }),
+    } as Partial<DocumentItem>;
     return true;
+  };
+  const standardError = async (e: unknown) => {
+    apiError(e, toastId);
+    if (!(e instanceof ApiError) || e.code !== 'VERSION_CONFLICT') return;
+    const reload = await confirm({
+      title: 'Documento alterado por outra pessoa',
+      message:
+        'Alguém salvou este documento enquanto você editava. Carregar a versão atual descarta o que você digitou aqui.',
+      confirmLabel: 'Carregar a versão atual',
+      cancelLabel: 'Continuar editando',
+    });
+    const fresh = reload ? (await existing.refetch()).data : undefined;
+    if (fresh) fill(fresh);
   };
 
   const saveStandard = useMutation({
@@ -209,7 +236,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
       editor.commit();
       onClose();
     },
-    onError: (e) => apiError(e, toastId),
+    onError: standardError,
   });
   const download = useMutation({
     mutationFn: async (format: 'pdf' | 'docx') => {
@@ -225,7 +252,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
     onSuccess: (downloaded) => {
       if (downloaded) toast.success('Documento salvo e download iniciado.', { id: toastId });
     },
-    onError: (e) => apiError(e, toastId),
+    onError: standardError,
   });
 
   const editor = useEditorGuard(

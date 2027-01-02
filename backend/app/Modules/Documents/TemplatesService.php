@@ -4,6 +4,7 @@ namespace App\Modules\Documents;
 
 use App\Core\Context\Ctx;
 use App\Core\Database\Casts\JsonValue;
+use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Http\Http;
 use App\Core\Http\UploadFile;
@@ -109,7 +110,13 @@ class TemplatesService
         $authorIds = array_values(array_unique(array_filter($rows->pluck('authorId')->all(), Js::truthy(...))));
         $names = $authorIds !== [] ? User::admin()->whereIn('id', $authorIds)->pluck('name', 'id')->all() : [];
 
-        return $rows->map(static fn (DocumentTemplate $r) => $r->toArray() + ['authorName' => Js::truthy($r->authorId) ? ($names[$r->authorId] ?? null) : 'Orvya'])->all();
+        return $rows->map(static fn (DocumentTemplate $r) => $r->toArray() + ['version' => self::version($r), 'authorName' => Js::truthy($r->authorId) ? ($names[$r->authorId] ?? null) : 'Orvya'])->all();
+    }
+
+    /** O que o editor de texto do modelo grava. A ordem na lista também muda o `updatedAt`, mas não recusa a edição. */
+    private static function version(DocumentTemplate $template): string
+    {
+        return md5((string) json_encode([$template->title, $template->contentHtml]));
     }
 
     public function get(string $id): DocumentTemplate
@@ -131,12 +138,21 @@ class TemplatesService
         return $template;
     }
 
-    public function update(string $id, array $input): DocumentTemplate
+    /** `$ifMatch`: a `version` que a pessoa abriu; sem ela, salva sem conferir. */
+    public function update(string $id, array $input, ?string $ifMatch = null): DocumentTemplate
     {
         $this->assertAdmin();
         $template = $this->get($id);
         $previous = $template->title;
-        self::persist($template, ['title' => $input['title'], 'contentHtml' => Sanitize::cleanHtml($input['contentHtml'])]);
+        Db::tx(static function () use ($template, $input, $ifMatch) {
+            // Travado até gravar: de duas edições ao mesmo tempo, a segunda recebe o aviso.
+            $current = DocumentTemplate::query()->whereKey($template->id)->lockForUpdate()->firstOrFail();
+            $expected = trim((string) preg_replace('~^W/~', '', (string) $ifMatch), '"');
+            if ($expected !== '' && $expected !== self::version($current)) {
+                throw Errors::conflict('VERSION_CONFLICT', 'Este modelo foi alterado por outra pessoa enquanto você editava. Carregue a versão atual e refaça a sua alteração.');
+            }
+            self::persist($template, ['title' => $input['title'], 'contentHtml' => Sanitize::cleanHtml($input['contentHtml'])]);
+        });
         $this->audit->log(['action' => 'documentTemplate.update', 'entity' => 'DocumentTemplate', 'entityId' => $id, 'before' => ['title' => $previous], 'after' => ['title' => $template->title]]);
 
         return $template;

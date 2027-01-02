@@ -22,7 +22,7 @@ import {
   RowMenu,
 } from '@orvya/ui';
 import { documentTemplateSchema } from '@orvya/shared';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
 import { useFormErrors } from '@/lib/forms';
@@ -38,9 +38,19 @@ async function insertVariable(key: string, toast: ReturnType<typeof useToast>) {
   await copyText(text, toast, `Variável ${text} copiada. Cole no texto do modelo.`);
 }
 
-function TemplateEditor({ template, onClose }: { template: DocumentTemplate | null; onClose: () => void }) {
+function TemplateEditor({
+  template,
+  onReload,
+  onClose,
+}: {
+  template: DocumentTemplate | null;
+  /** Troca o modelo aberto pela versão atual. */
+  onReload: () => Promise<void>;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
   const toast = useToast();
+  const confirm = useConfirm();
   const [title, setTitle] = useState(template?.title ?? '');
   const [html, setHtml] = useState(template?.contentHtml ?? '');
   const { errors, validate, apiError, clear } = useFormErrors();
@@ -58,7 +68,11 @@ function TemplateEditor({ template, onClose }: { template: DocumentTemplate | nu
       if (!body) return null;
       toast.loading('Salvando modelo…', { id: toastId });
       await (template
-        ? api.put(`/document-templates/${template.id}`, body)
+        ? api.put(
+            `/document-templates/${template.id}`,
+            body,
+            template.version ? { 'If-Match': template.version } : undefined,
+          )
         : api.post('/document-templates', body));
       return true;
     },
@@ -69,7 +83,18 @@ function TemplateEditor({ template, onClose }: { template: DocumentTemplate | nu
       editor.commit();
       onClose();
     },
-    onError: (e) => apiError(e, toastId),
+    onError: async (e) => {
+      apiError(e, toastId);
+      if (!(e instanceof ApiError) || e.code !== 'VERSION_CONFLICT') return;
+      const reload = await confirm({
+        title: 'Modelo alterado por outra pessoa',
+        message:
+          'Alguém salvou este modelo enquanto você editava. Carregar a versão atual descarta o que você digitou aqui.',
+        confirmLabel: 'Carregar a versão atual',
+        cancelLabel: 'Continuar editando',
+      });
+      if (reload) await onReload();
+    },
   });
   const editor = useEditorGuard({ title, html }, save.isPending);
   const requestClose = () => editor.close(onClose);
@@ -283,7 +308,15 @@ export default function TemplatesPage() {
       />
       {editing !== undefined &&
         (editing && !editing.storageKey ? (
-          <TemplateEditor template={editing} onClose={() => setEditing(undefined)} />
+          <TemplateEditor
+            key={editing.version}
+            template={editing}
+            onReload={async () => {
+              const fresh = (await list.refetch()).data?.find((t) => t.id === editing.id);
+              if (fresh) setEditing(fresh);
+            }}
+            onClose={() => setEditing(undefined)}
+          />
         ) : (
           <DocxTemplateEditor template={editing} onClose={() => setEditing(undefined)} />
         ))}

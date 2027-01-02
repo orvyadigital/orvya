@@ -64,9 +64,10 @@ class DocumentsController extends Controller
         return $this->docs->replaceFile($id, $file, $this->body(Schemas::documentUpdate(), $request));
     }
 
-    public function update(string $id)
+    /** `If-Match` leva a `version` do texto aberto: se alguém o salvou depois, responde 409 em vez de sobrescrever. */
+    public function update(Request $request, string $id)
     {
-        return $this->docs->update($id, $this->body(Schemas::documentUpdate()));
+        return $this->docs->update($id, $this->body(Schemas::documentUpdate()), $request->header('if-match'));
     }
 
     #[HttpCode(204)]
