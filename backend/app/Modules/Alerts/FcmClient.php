@@ -17,7 +17,11 @@ class FcmClient
         return (bool) config('orvya.fcm.project') && (bool) config('orvya.fcm.email') && (bool) config('orvya.fcm.private_key');
     }
 
-    /** @param array{alertId: string, tenantId: string, userId: string} $data */
+    /**
+     * Devolve `sent` ou `removed` (token que não existe mais). Qualquer outra recusa lança erro, com o status HTTP no código.
+     *
+     * @param  array{alertId: string, tenantId: string, userId: string}  $data
+     */
     public function send(string $token, array $data): string
     {
         $project = rawurlencode((string) config('orvya.fcm.project'));
@@ -39,7 +43,7 @@ class FcmClient
             $this->accessToken = null;
         }
         // Nada do corpo da resposta (pode conter o token do dispositivo) entra no log do job.
-        throw new RuntimeException('FCM recusou o envio (HTTP '.$response->status().').');
+        throw new RuntimeException('FCM recusou o envio (HTTP '.$response->status().').', $response->status());
     }
 
     private function bearer(): string

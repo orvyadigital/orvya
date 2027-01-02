@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
+use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SessionService;
 use App\Models\Alert;
@@ -22,6 +23,7 @@ use App\Modules\Alerts\PushService;
 use App\Modules\Financial\BillsService;
 use App\Modules\Matters\MattersService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Tests\ApiClient;
 use Tests\TestCase;
@@ -327,6 +329,48 @@ class PushTest extends TestCase
         } finally {
             $this->assertTrue(PushDevice::admin()->where('token', $ok)->exists());
         }
+    }
+
+    /** Um iPhone e um Android da mesma pessoa, com o FCM respondendo os status de `$statuses`, um por envio. @param list<int> $statuses */
+    private function iphoneAndAndroid(array $statuses): array
+    {
+        $fake = $this->apns();
+        config(['orvya.fcm.project' => 'orvya-teste', 'orvya.fcm.email' => 'push@orvya-teste.exemplo', 'orvya.fcm.private_key' => $this->pem]);
+        $fcm = Http::sequence();
+        foreach ($statuses as $status) {
+            $fcm->push($status === 200 ? ['name' => 'projects/orvya-teste/messages/1'] : ['error' => ['code' => $status]], $status);
+        }
+        Http::fake(['oauth2.googleapis.com/*' => Http::response(['access_token' => 'acesso', 'expires_in' => 3600]), 'fcm.googleapis.com/*' => $fcm]);
+        ['client' => $owner, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $this->register($owner);
+        $this->clientFor($user->id, $tenant->id)->post('/me/devices', ['platform' => 'ANDROID', 'environment' => 'production', 'token' => 'Android:'.self::token()])->assertNoContent();
+        $alert = Alert::admin()->create(['tenantId' => $tenant->id, 'userId' => $user->id, 'category' => 'OTHER', 'title' => 'Aviso']);
+
+        return [$fake, ['tenantId' => $tenant->id, 'userId' => $user->id, 'alertIds' => [$alert->id]]];
+    }
+
+    public function test_recusa_definitiva_do_android_nao_volta_a_fila(): void
+    {
+        [$fake, $data] = $this->iphoneAndAndroid([403, 400]);
+        $this->assertSame(['sent' => 1, 'removed' => 0], app(JobsService::class)->runNow(PushService::JOB, $data));
+        $this->assertSame(['sent' => 1, 'removed' => 0], app(JobsService::class)->runNow(PushService::JOB, $data));
+        $this->assertCount(2, $fake->sent);
+        // O aparelho fica: quem opera vê a recusa no Super Admin e decide.
+        $this->assertSame(1, PushDevice::admin()->where('userId', $data['userId'])->where('platform', 'ANDROID')->count());
+    }
+
+    public function test_nova_tentativa_so_avisa_o_aparelho_que_falhou(): void
+    {
+        [$fake, $data] = $this->iphoneAndAndroid([503, 200]);
+        $attempt = static fn (int $made) => app(PushService::class)->sendJob($data, new JobHandle('push-1', PushService::JOB, $data, $made, 5));
+        try {
+            $attempt(0);
+            $this->fail('503 deveria voltar à fila');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('FCM', $e->getMessage());
+        }
+        $this->assertSame(['sent' => 1, 'removed' => 0], $attempt(1));
+        $this->assertCount(1, $fake->sent, 'o iPhone já tinha recebido');
     }
 
     public function test_sem_chave_o_push_fica_desligado_e_com_chave_so_enfileira_depois_do_commit(): void

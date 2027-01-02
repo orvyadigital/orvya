@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
+use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\MailService;
 use App\Core\Shared\NotificationPrefs;
@@ -16,6 +17,7 @@ use App\Models\PushDevice;
 use App\Models\UserPreference;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -141,12 +143,13 @@ class PushService
 
     /**
      * Job `push.alert.send`. Envia só o aviso que ainda existe e não foi lido, para vínculo ativo com acesso ao registro e
-     * com a preferência ligada na área de notificações e no celular.
+     * com a preferência ligada na área de notificações e no celular. Falha passageira repete o job, e só para o aparelho
+     * que falhou: cada push toca no aparelho.
      *
      * @param  array{tenantId: string, userId: string, alertIds: list<string>, prefKey?: string, matterId?: string, activityId?: string, documentId?: string, consultationId?: string}  $data
      * @return array{sent: int, removed: int}
      */
-    public function sendJob(array $data): array
+    public function sendJob(array $data, ?JobHandle $job = null): array
     {
         $result = ['sent' => 0, 'removed' => 0];
         $tenantId = (string) $data['tenantId'];
@@ -171,6 +174,8 @@ class PushService
         $access = [];
         $retry = null;
         $badge = null;
+        $doneKey = 'push:done:'.($job->id ?? 'manual');
+        $done = (array) Cache::get($doneKey, []);
         foreach ($alerts as $alert) {
             $prefKey = $data['prefKey'] ?? ($alert->movementMatterId ? 'movements' : null);
             if ($prefKey !== null && (! NotificationPrefs::inAppEnabled($prefs, $prefKey) || ! NotificationPrefs::pushEnabled($prefs, $prefKey))) {
@@ -188,6 +193,10 @@ class PushService
             $badge ??= $this->unreadCount($userId);
             $payload = $this->payload($alert, $badge);
             foreach ($devices as $index => $device) {
+                $pair = "{$alert->id}:{$device->id}";
+                if (isset($done[$pair])) {
+                    continue;
+                }
                 if ($device->platform === 'ANDROID') {
                     $fcm = app(FcmClient::class);
                     if (! $fcm->configured() || ! $device->session()->where('tenantId', $tenantId)->whereNull('revokedAt')->where('expiresAt', '>', Carbon::now())->exists()) {
@@ -200,8 +209,15 @@ class PushService
                             $devices->forget($index);
                         }
                         $result[$outcome]++;
-                    } catch (Throwable) {
-                        $retry = 'Falha no envio pelo FCM.';
+                        $done[$pair] = true;
+                    } catch (Throwable $e) {
+                        // 400 e 403 recusam este aparelho de vez (token inválido ou de outro projeto): repetir não resolve.
+                        if (in_array($e->getCode(), [400, 403], true)) {
+                            Log::warning('Push recusado pelo FCM: '.$e->getCode());
+                            $done[$pair] = true;
+                        } else {
+                            $retry = 'Falha no envio pelo FCM.';
+                        }
                     }
 
                     continue;
@@ -209,24 +225,33 @@ class PushService
                 if (! $this->apns->configured()) {
                     continue;
                 }
-                $response = $this->apns->send($device->environment, $device->token, $payload, $alert->id);
+                try {
+                    $response = $this->apns->send($device->environment, $device->token, $payload, $alert->id);
+                } catch (Throwable $e) {
+                    $retry = $e->getMessage();
+
+                    continue;
+                }
                 $status = $response['status'];
+                if ($status === 429 || $status >= 500 || in_array($response['reason'], ['ExpiredProviderToken', 'InvalidProviderToken'], true)) {
+                    $retry = "APNs respondeu $status".($response['reason'] ? " ({$response['reason']})" : '');
+
+                    continue;
+                }
+                $done[$pair] = true;
                 if ($status === 200) {
                     $result['sent']++;
                 } elseif ($status === 410 || ($status === 400 && in_array($response['reason'], ['BadDeviceToken', 'DeviceTokenNotForTopic'], true))) {
                     PushDevice::admin()->where('id', $device->id)->where('token', $device->token)->delete();
                     $devices->forget($index);
                     $result['removed']++;
-                } elseif ($status === 429 || $status >= 500 || in_array($response['reason'], ['ExpiredProviderToken', 'InvalidProviderToken'], true)) {
-                    $retry = "APNs respondeu $status".($response['reason'] ? " ({$response['reason']})" : '');
                 } else {
                     Log::warning("Push recusado pelo APNs: $status ".($response['reason'] ?? ''));
                 }
             }
         }
         if ($retry !== null) {
-            // Nova tentativa do job inteiro: os aparelhos que já receberam ganham o mesmo push, que substitui o anterior
-            // (apns-collapse-id é o id do aviso).
+            Cache::put($doneKey, $done, 3600);
             throw new RuntimeException($retry);
         }
 
