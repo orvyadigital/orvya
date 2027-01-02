@@ -57,12 +57,17 @@ describe('nginx do app', () => {
     expect(block).not.toContain('include');
   });
 
-  it('mantém a API, o Horizon, os assets, o tempo real e o listener interno', () => {
+  it('mantém a API, os assets, o tempo real e o listener interno', () => {
     expect(nginx).toContain('location /api/ {');
-    expect(nginx).toContain('location /horizon {');
     expect(nginx).toContain('location /assets/ {');
     expect(nginx).toContain('location = /api/v1/events/stream {');
     expect(nginx).toContain('listen 8090;');
+  });
+
+  // O painel do Horizon só abre com script escrito na página, que a política do app recusa: as filas se conferem em
+  // Super Admin › Orvya › Sistema.
+  it.each(['default.conf', 'default.hmr.conf'])('%s não leva ao painel do Horizon', (name) => {
+    expect(read(name)).not.toMatch(/location [^{]*horizon/);
   });
 });
 

@@ -31,7 +31,7 @@ O primeiro início cria o `.env` com segredos locais aleatórios, constrói as i
 | Endereço | Conteúdo |
 | --- | --- |
 | http://localhost:8088 | Aplicativo em `/app` (a raiz leva para lá), Super Admin em `/superadmin` e portal do cliente em `/portal` |
-| http://localhost:8088/horizon | Painel das filas (sessão de Super Admin com a área Operação) |
+| http://localhost:8088/superadmin/system | Serviços, filas e tarefas com falha (sessão de Super Admin com a área Operação) |
 | http://localhost:18025 | Mailpit: todos os e-mails enviados (convites, códigos, redefinições) |
 | http://localhost:19001 | Console do MinIO (usuário `orvya`, senha `S3_SECRET_KEY` do `.env`) |
 

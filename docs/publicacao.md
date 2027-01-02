@@ -30,7 +30,7 @@ O agente é instalado uma vez, na pasta da instalação, com `sudo scripts/insta
 - `GET /api/v1/version` mostra a versão e o commit; `GET /api/v1/readyz`, o banco, o Redis e os arquivos.
 - `docker compose ps`: todos os serviços de pé e saudáveis, e o `setup` concluído.
 - O registro de erros dos contêineres (`docker compose logs --since 15m`) e as conexões externas (Super Admin › Integrações).
-- As filas em `/horizon`, sem falhas novas.
+- As filas em Super Admin › Orvya › Sistema: nenhuma falha nova em **Tarefas com falha**.
 - Login, um processo, a agenda e a abertura de um documento.
 
 ## Voltar à versão anterior
