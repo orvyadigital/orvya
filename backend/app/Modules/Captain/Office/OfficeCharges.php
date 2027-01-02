@@ -513,13 +513,13 @@ final class OfficeCharges
         $discountDefault = is_array($settings['discount']) && $billing !== 'CARNET' ? $settings['discount'] : ['value' => 0, 'type' => 'PERCENTAGE', 'dueDateLimitDays' => 0];
         $payload = [
             'accountId' => $account->id, 'contactId' => $contact->id, 'billingType' => $billing,
-            'value' => self::money($in['valor'] ?? null), 'dueDate' => self::str($in, 'vencimento'), 'installmentCount' => $count,
-            'interestPct' => is_numeric($in['jurosPct'] ?? null) ? (float) $in['jurosPct'] : (float) $settings['interestPct'],
-            'fine' => ['type' => self::adjustType($in, 'multaTipo', 'PERCENTAGE'), 'value' => is_numeric($in['multa'] ?? null) ? (float) $in['multa'] : (float) $settings['finePct']],
+            'value' => self::money(self::number($in, 'valor')), 'dueDate' => self::str($in, 'vencimento'), 'installmentCount' => $count,
+            'interestPct' => self::number($in, 'jurosPct') ?? (float) $settings['interestPct'],
+            'fine' => ['type' => self::adjustType($in, 'multaTipo', 'PERCENTAGE'), 'value' => self::number($in, 'multa') ?? (float) $settings['finePct']],
             'discount' => [
                 'type' => self::adjustType($in, 'descontoTipo', (string) ($discountDefault['type'] ?? 'PERCENTAGE')),
-                'value' => is_numeric($in['desconto'] ?? null) ? (float) $in['desconto'] : (float) ($discountDefault['value'] ?? 0),
-                'dueDateLimitDays' => is_numeric($in['descontoDiasAntes'] ?? null) ? (int) $in['descontoDiasAntes'] : (int) ($discountDefault['dueDateLimitDays'] ?? 0),
+                'value' => self::number($in, 'desconto') ?? (float) ($discountDefault['value'] ?? 0),
+                'dueDateLimitDays' => (int) (self::number($in, 'descontoDiasAntes') ?? $discountDefault['dueDateLimitDays'] ?? 0),
             ],
             'description' => self::str($in, 'descricao') !== '' ? mb_substr(self::str($in, 'descricao'), 0, 500) : null,
             'postalService' => ($in['correios'] ?? false) === true,
@@ -654,16 +654,17 @@ final class OfficeCharges
         $fine = (array) ($p['fine'] ?? []);
         $discount = (array) ($p['discount'] ?? []);
         $billing = isset($in['forma']) && isset(self::FORMS[self::str($in, 'forma')]) ? self::FORMS[self::str($in, 'forma')] : (string) ($p['billingType'] ?? 'BOLETO');
+        $value = self::number($in, 'valor');
         $payload = [
             'accountId' => $account->id, 'billingType' => $billing,
-            'value' => is_numeric($in['valor'] ?? null) ? self::money($in['valor']) : TenantChargeFormat::fix2($p['value'] ?? 0),
+            'value' => $value !== null ? self::money($value) : TenantChargeFormat::fix2($p['value'] ?? 0),
             'dueDate' => self::str($in, 'vencimento') !== '' ? self::str($in, 'vencimento') : (string) ($p['dueDate'] ?? ''),
-            'interestPct' => is_numeric($in['jurosPct'] ?? null) ? (float) $in['jurosPct'] : (float) ($p['interest']['value'] ?? 0),
-            'fine' => ['type' => self::adjustType($in, 'multaTipo', (string) ($fine['type'] ?? 'PERCENTAGE')), 'value' => is_numeric($in['multa'] ?? null) ? (float) $in['multa'] : (float) ($fine['value'] ?? 0)],
+            'interestPct' => self::number($in, 'jurosPct') ?? (float) ($p['interest']['value'] ?? 0),
+            'fine' => ['type' => self::adjustType($in, 'multaTipo', (string) ($fine['type'] ?? 'PERCENTAGE')), 'value' => self::number($in, 'multa') ?? (float) ($fine['value'] ?? 0)],
             'discount' => [
                 'type' => self::adjustType($in, 'descontoTipo', (string) ($discount['type'] ?? 'PERCENTAGE')),
-                'value' => is_numeric($in['desconto'] ?? null) ? (float) $in['desconto'] : (float) ($discount['value'] ?? 0),
-                'dueDateLimitDays' => is_numeric($in['descontoDiasAntes'] ?? null) ? (int) $in['descontoDiasAntes'] : (int) ($discount['dueDateLimitDays'] ?? 0),
+                'value' => self::number($in, 'desconto') ?? (float) ($discount['value'] ?? 0),
+                'dueDateLimitDays' => (int) (self::number($in, 'descontoDiasAntes') ?? $discount['dueDateLimitDays'] ?? 0),
             ],
             'description' => array_key_exists('descricao', $in) ? (self::str($in, 'descricao') !== '' ? mb_substr(self::str($in, 'descricao'), 0, 500) : null) : ($p['description'] ?? null),
             'postalService' => array_key_exists('correios', $in) ? ($in['correios'] === true) : Js::truthy($p['postalService'] ?? null),
@@ -978,11 +979,12 @@ final class OfficeCharges
         $this->rules->requireInvoices($gw);
         $id = self::str($in, 'id');
         $p = $this->rules->payment($gw, $id);
-        $num = static fn (string $k) => is_numeric($in[$k] ?? null) ? (float) $in[$k] : 0.0;
+        $num = static fn (string $k) => self::number($in, $k) ?? 0.0;
+        $value = self::number($in, 'valor');
         $valid = Controller::validated(ChargeSchemas::chargeInvoice(), [
             'accountId' => $account->id, 'serviceDescription' => self::str($in, 'descricaoServico'), 'observations' => self::str($in, 'observacoes'),
-            'value' => is_numeric($in['valor'] ?? null) ? self::money($in['valor']) : TenantChargeFormat::fix2($p['value'] ?? 0),
-            'deductions' => self::money($in['deducoes'] ?? 0), 'effectiveDate' => self::str($in, 'data') !== '' ? self::str($in, 'data') : TenantChargeFormat::todaySP(),
+            'value' => $value !== null ? self::money($value) : TenantChargeFormat::fix2($p['value'] ?? 0),
+            'deductions' => self::money($num('deducoes')), 'effectiveDate' => self::str($in, 'data') !== '' ? self::str($in, 'data') : TenantChargeFormat::todaySP(),
             'municipalServiceId' => self::str($in, 'servicoMunicipalId') ?: null, 'municipalServiceCode' => self::str($in, 'servicoMunicipalCodigo') ?: null,
             'municipalServiceName' => self::str($in, 'servicoMunicipal'),
             'taxes' => ['retainIss' => ($in['retemIss'] ?? false) === true, 'iss' => $num('iss'), 'pis' => $num('pis'), 'cofins' => $num('cofins'), 'csll' => $num('csll'), 'inss' => $num('inss'), 'ir' => $num('ir')],
@@ -1222,13 +1224,36 @@ final class OfficeCharges
         };
     }
 
-    private static function money(mixed $v): string
+    /**
+     * Um número do pedido, ou null quando ele não veio. O modelo às vezes o manda em texto: valem "1.500,50", "1500,50" e
+     * "1500.50". O que não é claro ("1.500" pode ser mil e quinhentos) volta como erro, e não como outro valor.
+     *
+     * @param  array<string, mixed>  $in
+     */
+    private static function number(array $in, string $key): ?float
     {
-        if (is_string($v)) {
-            $v = str_contains($v, ',') ? str_replace(['.', ','], ['', '.'], $v) : $v;
+        $v = $in[$key] ?? null;
+        if (is_int($v) || is_float($v)) {
+            return (float) $v;
+        }
+        $text = str_replace(['R$', '%', ' ', "\u{A0}"], '', is_string($v) ? $v : '');
+        if ($text === '') {
+            return null;
+        }
+        if (str_contains($text, ',')) {
+            $text = str_replace(['.', ','], ['', '.'], $text);
+        }
+        if (preg_match('/^\d{1,12}(\.\d{1,2})?$/', $text) !== 1) {
+            throw self::no("Número inválido em «{$key}»: mande sem separador de milhar e com ponto nos centavos, como 1500.50.");
         }
 
-        return is_numeric($v) ? number_format((float) $v, 2, '.', '') : '';
+        return (float) $text;
+    }
+
+    /** Valor em reais como o provedor recebe. */
+    private static function money(?float $v): string
+    {
+        return $v !== null ? number_format($v, 2, '.', '') : '';
     }
 
     private static function date(array $in, string $key): ?string

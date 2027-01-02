@@ -77,6 +77,22 @@ class CaptainCobrancasTest extends TestCase
         $this->assertSame(['Desconto' => 'R$ 25,50 até 5 dias antes do vencimento -> R$ 25,50 até 1 dia antes do vencimento'], self::lines($p['card']));
     }
 
+    public function test_valor_em_texto_e_lido_como_se_escreve_ou_recusado(): void
+    {
+        $t = $this->charging();
+        $id = $this->charge($t)['id'];
+        $in = ['contatoId' => $t['contact']->id, 'forma' => 'boleto', 'vencimento' => $t['due']];
+        $this->assertSame('R$ 1.500,50', self::lines($this->card($t['client'], 'criar_cobranca', $in + ['valor' => 'R$ 1.500,50'])['card'])['Valor total']);
+        $this->assertSame('R$ 500,00 -> R$ 1.500,50', self::lines($this->card($t['client'], 'editar_cobranca', ['id' => $id, 'valor' => '1.500,50'])['card'])['Valor']);
+        $this->assertSame('R$ 1.500,50', self::lines($this->card($t['client'], 'emitir_nota_fiscal', ['id' => $id, 'descricaoServico' => 'Honorários', 'servicoMunicipal' => 'Advocacia', 'valor' => '1500,50'])['card'])['Valor']);
+
+        // "1.500" pode ser mil e quinhentos ou um e meio: a cobrança não sai com um nem fica, calada, com o valor de antes.
+        $recusa = 'Número inválido em «valor»: mande sem separador de milhar e com ponto nos centavos, como 1500.50.';
+        $this->assertSame($recusa, $this->refusal($t['client'], 'criar_cobranca', $in + ['valor' => '1.500']));
+        $this->assertSame($recusa, $this->refusal($t['client'], 'editar_cobranca', ['id' => $id, 'valor' => '1.500', 'descricao' => 'Outra']));
+        $this->assertSame(str_replace('valor', 'multa', $recusa), $this->refusal($t['client'], 'editar_cobranca', ['id' => $id, 'multa' => 'dez', 'descricao' => 'Outra']));
+    }
+
     public function test_cartao_de_emissao_mostra_a_descricao_com_as_instrucoes_da_conta(): void
     {
         $t = $this->charging(settings: ['instructions' => 'Não receber após 30 dias.', 'finePct' => 2, 'interestPct' => 1]);
