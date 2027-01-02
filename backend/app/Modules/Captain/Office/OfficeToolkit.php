@@ -144,7 +144,7 @@ trait OfficeToolkit
     private static function requireUnchanged(string $what, Model $row, array $seen, array $own = []): void
     {
         foreach (self::seen($row, array_keys($seen)) as $field => $now) {
-            if ($now !== $seen[$field] && $now !== ($own[$field] ?? $seen[$field])) {
+            if ($now !== $seen[$field] && ! (array_key_exists($field, $own) && $now === $own[$field])) {
                 throw self::no("$what mudou depois do pedido, e nada foi gravado. Consulte de novo e peça a alteração outra vez.");
             }
         }

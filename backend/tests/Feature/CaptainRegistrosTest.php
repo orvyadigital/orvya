@@ -224,6 +224,24 @@ class CaptainRegistrosTest extends TestCase
         $e->update(['documentNumber' => 'NF 12']);
         $this->assertSame(['done', 'done'], array_column($this->answer($t['client'], $p), 'state'));
         $this->assertSame(['150', true, 'NF 12'], [$e->refresh()->value, $e->settled, $e->documentNumber]);
+
+        // Valem também quando um deles alcança os próximos meses ou desfaz a baixa que o outro mostrou.
+        [$january, $february] = [$entry(), $entry()];
+        foreach (['2027-01-10' => $january, '2027-02-10' => $february] as $due => $month) {
+            $month->update(['dueDate' => $due, 'recurringMonthly' => true, 'recurrenceGroupId' => $january->id]);
+        }
+        $p = $this->propose($t['client'], [
+            ['editar_lancamento', ['id' => $january->id, 'valor' => '150', 'alcance' => 'este_e_proximos']],
+            ['mudar_situacao_lancamento', ['id' => $february->id, 'situacao' => 'baixado', 'data' => '2027-01-09']],
+        ]);
+        $this->assertSame(['done', 'done'], array_column($this->answer($t['client'], $p), 'state'));
+        $this->assertSame(['150', true], [$february->refresh()->value, $february->settled]);
+        $p = $this->propose($t['client'], [
+            ['mudar_situacao_lancamento', ['id' => $february->id, 'situacao' => 'em_aberto']],
+            ['excluir_lancamento', ['id' => $february->id]],
+        ]);
+        $this->assertSame(['done', 'done'], array_column($this->answer($t['client'], $p), 'state'));
+        $this->assertNotNull($february->refresh()->deletedAt);
     }
 
     public function test_sem_acesso_ao_financeiro_nao_ha_lancamento(): void

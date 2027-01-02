@@ -344,14 +344,12 @@ final class OfficeFinance
     private function applyEdit(array $input): array
     {
         $e = $this->entry((string) ($input['id'] ?? ''));
-        $seen = (array) ($input['visto'] ?? []);
-        $this->requireSame($e, $seen);
+        $this->requireSame($e, (array) ($input['visto'] ?? []));
         $patch = Controller::validated(Schemas::entryUpdateSchema(), (array) ($input['patch'] ?? []));
         if (Js::truthy($patch['matterId'] ?? null)) {
             self::matterFor((string) $patch['matterId']);
         }
-        $out = $this->entries->update($e->id, $patch);
-        $this->own[$e->id] = self::seen(FinancialEntry::query()->findOrFail($e->id), array_keys($seen)) + ($this->own[$e->id] ?? []);
+        $out = $this->recording($e, fn () => $this->entries->update($e->id, $patch));
 
         return ['ok' => 'Lançamento alterado.', 'id' => $e->id, 'titulo' => $out['description'], 'link' => self::LINK.$e->id];
     }
@@ -403,10 +401,10 @@ final class OfficeFinance
         $this->requireSame($e, (array) ($input['visto'] ?? []));
         if (($input['settle'] ?? null) === true) {
             $b = Controller::validated(Schemas::settleSchema(), ['date' => $input['date'] ?? '', 'accountId' => $input['accountId'] ?? null]);
-            $this->entries->settle($e->id, $b['date'], $b['accountId']);
+            $this->recording($e, fn () => $this->entries->settle($e->id, $b['date'], $b['accountId']));
             $done = $e->direction === 'IN' ? 'Lançamento recebido.' : 'Lançamento pago.';
         } else {
-            $this->entries->unsettle($e->id);
+            $this->recording($e, fn () => $this->entries->unsettle($e->id));
             $done = 'Baixa desfeita.';
         }
 
@@ -458,6 +456,26 @@ final class OfficeFinance
         }
 
         return $e;
+    }
+
+    /**
+     * Grava e guarda em `own` o que mudou no lançamento e nos outros da série dele, que "este e os próximos" alcança.
+     *
+     * @param  callable(): array<string, mixed>  $write
+     * @return array<string, mixed>
+     */
+    private function recording(FinancialEntry $e, callable $write): array
+    {
+        $series = Js::truthy($e->recurrenceGroupId);
+        $before = FinancialEntry::query()->where($series ? 'recurrenceGroupId' : 'id', $series ? $e->recurrenceGroupId : $e->id)->get()->keyBy('id');
+        $out = $write();
+        foreach (FinancialEntry::query()->whereIn('id', $before->keys()->all())->get() as $row) {
+            $now = self::seen($row, array_keys($row->getAttributes()));
+            $was = self::seen($before[$row->id], array_keys($now));
+            $this->own[$row->id] = array_filter($now, static fn ($value, $field) => $value !== $was[$field], ARRAY_FILTER_USE_BOTH) + ($this->own[$row->id] ?? []);
+        }
+
+        return $out;
     }
 
     /** @param array<string, mixed> $seen */
