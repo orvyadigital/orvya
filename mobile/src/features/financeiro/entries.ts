@@ -46,6 +46,8 @@ export interface Entry extends ChargeFields {
   isTransfer: boolean;
   /** Calculado pelo servidor, com o hoje de São Paulo. */
   status: EntryStatus;
+  /** A conta não usa mais o serviço que emitiu a cobrança em aberto: não há como cancelá-la nem reconhecer o pagamento dela. */
+  chargeDetached?: boolean;
 }
 
 /** GET /financial/entries/{id}. */
@@ -91,23 +93,30 @@ export const entryTitle = ({ description }: Pick<Entry, 'description'>) =>
 export const entryDocument = ({ documentNumber }: Pick<Entry, 'documentNumber'>) =>
   documentNumber && !/^[a-z]+-fee:/.test(documentNumber) ? documentNumber : null;
 
+/**
+ * A cobrança impede baixa, exclusão e mudança de valor, vencimento, conta e contato, até ser cancelada. A de um serviço que a
+ * conta não usa mais só avisa, como no servidor: senão o lançamento ficaria sem saída.
+ */
+export const isLockedByCharge = (entry: Entry) => hasActiveCharge(entry) && !entry.chargeDetached;
+
 /** O que a pessoa pode fazer com o lançamento: as recusas do servidor viram ações que não aparecem. */
 export function entryAbilities(entry: Entry, readOnly: boolean) {
   const can = (allowed: boolean) => !readOnly && allowed;
-  const charged = hasActiveCharge(entry);
+  const locked = isLockedByCharge(entry);
   return {
     edit: can(!entry.isTransfer),
-    remove: can(!entry.billId && !charged),
-    settle: can(!entry.isTransfer && !entry.settled && !charged),
+    remove: can(!entry.billId && !locked),
+    settle: can(!entry.isTransfer && !entry.settled && !locked),
     // O valor pago pela cobrança já entrou: reabrir o lançamento só deixaria os dois em desacordo.
     unsettle: can(!entry.isTransfer && entry.settled && !isPaidByCharge(entry)),
     issueCharge: can(
       entry.direction === 'IN' &&
         !entry.settled &&
-        !charged &&
+        !hasActiveCharge(entry) &&
         entry.account.chargeEnabled &&
         !!entry.counterpart,
     ),
-    cancelCharge: can(isOpenCharge(entry)),
+    // A conta que deixou de emitir cobranças também não cancela as antigas.
+    cancelCharge: can(isOpenCharge(entry) && entry.account.chargeEnabled),
   };
 }

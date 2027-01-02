@@ -18,9 +18,9 @@ import { errorMessage } from '@/lib/errors';
 import { useRefreshAreas } from '@/lib/refresh';
 import { size, space } from '@/theme';
 import { accountOptions, categoryOptions, costCenterOptions, type FormLists } from './accounts';
-import { issueCharge } from './ChargeSection';
-import { creationError, hasActiveCharge, isPaidByCharge, neutralError } from './charges';
-import { entryKey, kindLabels, type Direction, type EntryDetail } from './entries';
+import { DetachedChargeNotice, issueCharge } from './ChargeSection';
+import { creationError, isPaidByCharge, neutralError } from './charges';
+import { entryKey, isLockedByCharge, kindLabels, type Direction, type EntryDetail } from './entries';
 import { EntryAttachments, uploadEntryFiles } from './EntryAttachments';
 import {
   CATEGORY_FOR,
@@ -59,7 +59,7 @@ export function EntryForm({
   const { values, errors, set } = form;
   const incoming = direction === 'IN';
   const labels = entryLabels(direction);
-  const charged = !!entry && hasActiveCharge(entry);
+  const charged = !!entry && isLockedByCharge(entry);
   const billed = !!entry?.billId;
   const [expanded, setExpanded] = useState(DETAILS.some((field) => !!initial[field]));
   const showDetails = expanded || DETAILS.some((field) => errors[field]);
@@ -167,6 +167,7 @@ export function EntryForm({
             : 'Este lançamento tem uma cobrança em aberto. Para alterar valor, vencimento, conta, contato ou situação, cancele a cobrança antes.'}
         </Banner>
       )}
+      {entry?.chargeDetached && <DetachedChargeNotice />}
       {!charged && !billed && (
         <Segmented
           accessibilityLabel="Situação"

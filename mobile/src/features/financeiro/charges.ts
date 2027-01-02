@@ -11,6 +11,8 @@ export interface ChargeFields {
   /** Linha digitável. */
   identificationField: string | null;
   pixPayload: string | null;
+  /** Serviço que emitiu a cobrança. */
+  chargeProvider?: string | null;
   /** Fim da validade do Pix. A fatura não o informa. */
   pixExpiresAt?: string | null;
 }
@@ -25,7 +27,7 @@ const PAID = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
 export const hasCharge = (record: ChargeFields) =>
   !!(record.chargeStatus || record.chargeUrl || record.identificationField || record.pixPayload);
 
-/** Há uma cobrança que o servidor protege: ela impede baixa, exclusão e mudança de valor, vencimento, conta e contato. */
+/** Há uma cobrança valendo: o cliente ainda pode pagar por ela, ou já pagou. */
 export const hasActiveCharge = (record: ChargeFields) =>
   !!record.chargeExternalId && !DEAD.includes(record.chargeStatus ?? '');
 

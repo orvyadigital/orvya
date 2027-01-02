@@ -319,6 +319,31 @@ describe('cobrança do cliente', () => {
     expect(server.sent('POST /financial/entries/l-1/charge')[0].body).toEqual({ billingType: 'UNDEFINED' });
   });
 
+  test('a conta que perdeu o serviço da cobrança avisa, e não trava a baixa nem a exclusão', async () => {
+    chooseFromMenus();
+    await open(charged({ account: { ...CHARGING, chargeEnabled: false }, chargeDetached: true }), {
+      'POST /financial/entries/l-1/settle': entry({ settled: true, status: 'settled' }),
+    });
+    expect(await screen.findByText(/não usa mais o serviço que emitiu a cobrança/)).toBeTruthy();
+    // O pagamento dela não será reconhecido, e o servidor não tem como cancelá-la: nenhum dos dois é prometido.
+    expect(screen.queryByText(/Ele será baixado quando o pagamento for confirmado/)).toBeNull();
+    expect(screen.queryByText('Cancelar cobrança')).toBeNull();
+    expect(screen.queryByText('Emitir boleto/Pix')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Mais ações'));
+    expect(openedMenus.map(({ options }) => options)).toEqual([['Histórico', 'Excluir']]);
+    await fireEvent.press(screen.getByText('Marcar como recebida'));
+    await fireEvent.press(await screen.findByText('Confirmar recebimento'));
+    expect(await screen.findByText('Baixa registrada.')).toBeTruthy();
+    expect(server.sent('POST /financial/entries/l-1/settle')).toHaveLength(1);
+  });
+
+  test('a conta que trocou de serviço ainda deixa cancelar a cobrança antiga', async () => {
+    await open(charged({ chargeProvider: 'ASAAS', chargeDetached: true }));
+    expect(await screen.findByText('Cancelar cobrança')).toBeTruthy();
+    expect(screen.getByText('Marcar como recebida')).toBeTruthy();
+    expect(screen.queryByText('Emitir boleto/Pix')).toBeNull();
+  });
+
   test('só volta a oferecer a emissão depois de mostrar a cobrança nova', async () => {
     let arrive = () => {};
     await open(entry({ accountId: BANK.id, account: CHARGING }), {

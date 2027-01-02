@@ -156,6 +156,18 @@ describe('edição', () => {
     expect(screen.getByLabelText('Descrição').props.editable).toBe(true);
   });
 
+  test('se a conta não usa mais o serviço da cobrança, a edição só avisa', async () => {
+    await openEdit(entry({ ...CHARGE, chargeDetached: true }));
+    expect(await screen.findByText(/cancele-o no site do serviço antes de dar a baixa/)).toBeTruthy();
+    expect(screen.queryByText(/^Este lançamento tem uma cobrança em aberto/)).toBeNull();
+    expect(screen.getByLabelText('Situação')).toBeTruthy();
+    for (const label of ['Recebida de, obrigatório', 'A receber em, obrigatório', 'Conta, obrigatório'])
+      expect(screen.getByLabelText(label)).toBeEnabled();
+    await typeIn('Valor', '900,00');
+    await save();
+    await waitFor(() => expect(sent()).toEqual({ value: '900.00', scope: 'this' }));
+  });
+
   test('gerado por fatura: valor, contato e tipo seguem a fatura', async () => {
     await openEdit(entry({ billId: 'f-1', bill: { id: 'f-1', number: 12 } }));
     expect(

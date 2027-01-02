@@ -247,6 +247,18 @@ describe('ações na linha', () => {
     ).toEqual(['Marcar como recebida', 'Editar', 'Excluir']);
   });
 
+  test('a cobrança que a conta não cancela mais não trava a linha, e a baixa avisa', async () => {
+    chooseFromMenus('Marcar como recebida');
+    await open({ 'GET /financial/entries': page([entry({ ...CHARGE, chargeDetached: true })]) });
+    await screen.findByText('Honorários de dezembro');
+    await hold(/^Honorários de dezembro/);
+    expect(openedMenus.map(({ options }) => options)).toEqual([
+      ['Ver cobrança', 'Marcar como recebida', 'Editar', 'Excluir'],
+    ]);
+    expect(await screen.findByText(/O cliente ainda pode pagar o boleto ou Pix antigo/)).toBeTruthy();
+    expect(screen.getByText('Confirmar recebimento')).toBeTruthy();
+  });
+
   test('dá baixa com a data de hoje e a conta do lançamento', async () => {
     chooseFromMenus('Marcar como paga');
     await open({ 'POST /financial/entries/l-3/settle': { ...RENT, settled: true, status: 'settled' } });

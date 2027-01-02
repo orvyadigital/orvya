@@ -7,6 +7,7 @@ import { usePerms } from '@/lib/auth';
 import { ask, confirm } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
 import { date } from '@/lib/format';
+import { DetachedChargeNotice } from './ChargeSection';
 import { hasCharge } from './charges';
 import { entryAbilities, entryKey, entryTitle, settleLabel, type Entry, type EntryDetail } from './entries';
 import { SettleSheet, type SettleValues } from './SettleSheet';
@@ -146,6 +147,7 @@ export function useEntryActions({ onRemoved }: { onRemoved?: () => void } = {}) 
         confirmLabel={settling.direction === 'IN' ? 'Confirmar recebimento' : 'Confirmar pagamento'}
         account={settling.account}
         entry={settling}
+        notice={settling.chargeDetached && <DetachedChargeNotice />}
         onClose={() => setAsking(false)}
         onConfirm={(values) =>
           run({

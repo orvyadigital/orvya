@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { Card, Divider } from '@/components/Card';
 import { Icon } from '@/components/Icon';
 import { MenuRow } from '@/components/Row';
+import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
@@ -208,6 +209,17 @@ export function ChargeSection({
         </View>
       )}
     </Card>
+  );
+}
+
+/** A conta não usa mais o serviço que emitiu a cobrança em aberto: daqui ela não se cancela nem é reconhecida como paga. */
+export function DetachedChargeNotice({ bill }: { bill?: boolean }) {
+  return (
+    <Banner tone="warning">
+      {bill
+        ? 'A conta desta fatura não usa mais o serviço que emitiu a cobrança. O cliente ainda pode pagar o boleto ou Pix antigo: cancele-o no site do serviço antes de marcar como paga.'
+        : 'A conta deste lançamento não usa mais o serviço que emitiu a cobrança. O cliente ainda pode pagar o boleto ou Pix antigo: cancele-o no site do serviço antes de dar a baixa, alterar o valor ou excluir.'}
+    </Banner>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { Button } from '@/components/Button';
 import { useToday } from '@/components/Calendar';
@@ -24,6 +24,7 @@ export function SettleSheet({
   confirmLabel,
   account,
   entry,
+  notice,
   onClose,
   onConfirm,
 }: {
@@ -34,6 +35,8 @@ export function SettleSheet({
   account: Pick<Account, 'id' | 'name'> | null;
   /** Lançamento que recebe o comprovante. */
   entry?: Pick<Entry, 'id' | 'attachments'>;
+  /** O que conferir antes de dar a baixa. */
+  notice?: ReactNode;
   onClose: () => void;
   /** Devolve se gravou; a folha só fecha quando sim. */
   onConfirm: (values: SettleValues) => Promise<boolean>;
@@ -80,6 +83,7 @@ export function SettleSheet({
       }
     >
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.fields}>
+        {notice}
         <DateField
           label="Data"
           required

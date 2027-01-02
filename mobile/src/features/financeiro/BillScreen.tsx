@@ -20,8 +20,16 @@ import { openFile, shareFile } from '@/lib/files';
 import { date } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { space } from '@/theme';
-import { BILL_TONE, billAbilities, billKey, isOpenBill, useBill, type BillDetail } from './bills';
-import { ChargeSection } from './ChargeSection';
+import {
+  BILL_TONE,
+  billAbilities,
+  billKey,
+  hasDetachedCharge,
+  isOpenBill,
+  useBill,
+  type BillDetail,
+} from './bills';
+import { ChargeSection, DetachedChargeNotice } from './ChargeSection';
 import { hasActiveCharge, isOpenCharge } from './charges';
 import { DetailSkeleton } from './DetailSkeleton';
 import { LinkValue } from './LinkValue';
@@ -148,6 +156,7 @@ export function BillScreen() {
           title={`Marcar a fatura nº ${bill.number} como paga`}
           confirmLabel="Marcar como paga"
           account={bill.entry?.account ?? null}
+          notice={hasDetachedCharge(bill) && <DetachedChargeNotice bill />}
           onClose={() => setPaying(false)}
           onConfirm={pay}
         />
@@ -218,11 +227,15 @@ function Content({
           <Text tone="muted">{`Vencimento ${date(bill.dueDate)}`}</Text>
         </View>
       </View>
-      {isOpenBill(bill) && hasActiveCharge(bill) && (
-        <Banner>
-          Esta fatura tem uma cobrança em aberto. Ela será baixada quando o pagamento for confirmado.
-        </Banner>
-      )}
+      {isOpenBill(bill) &&
+        hasActiveCharge(bill) &&
+        (hasDetachedCharge(bill) ? (
+          <DetachedChargeNotice bill />
+        ) : (
+          <Banner>
+            Esta fatura tem uma cobrança em aberto. Ela será baixada quando o pagamento for confirmado.
+          </Banner>
+        ))}
       <Button
         title="Abrir PDF"
         icon="file-pdf"

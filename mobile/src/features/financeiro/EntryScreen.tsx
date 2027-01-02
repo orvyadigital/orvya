@@ -16,8 +16,8 @@ import { date } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { goBack } from '@/lib/navigation';
 import { space } from '@/theme';
-import { ChargeSection } from './ChargeSection';
-import { hasActiveCharge, isOpenCharge } from './charges';
+import { ChargeSection, DetachedChargeNotice } from './ChargeSection';
+import { isOpenCharge } from './charges';
 import { DetailSkeleton } from './DetailSkeleton';
 import { EntryAttachments } from './EntryAttachments';
 import {
@@ -25,6 +25,7 @@ import {
   entryDocument,
   entryStatus,
   entryTitle,
+  isLockedByCharge,
   kindLabels,
   settleLabel,
   useEntry,
@@ -178,7 +179,8 @@ function Content({
           Lançamento gerado por uma fatura. A baixa segue as regras da fatura vinculada.
         </Banner>
       )}
-      {!entry.settled && hasActiveCharge(entry) && (
+      {entry.chargeDetached && <DetachedChargeNotice />}
+      {!entry.settled && isLockedByCharge(entry) && (
         <Banner>
           Este lançamento tem uma cobrança em aberto. Ele será baixado quando o pagamento for confirmado.
         </Banner>

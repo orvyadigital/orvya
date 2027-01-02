@@ -37,7 +37,7 @@ export interface BillDetail extends Bill {
   entry: {
     id: string;
     accountId: string;
-    account: { id: string; name: string; chargeEnabled: boolean };
+    account: { id: string; name: string; chargeEnabled: boolean; chargeProvider?: string | null };
   } | null;
   honoraries: (BillLine & { dueDate: string | null })[];
   expenses: (BillLine & { date: string })[];
@@ -66,16 +66,26 @@ export const BILL_TONE: Record<BillStatus, BadgeTone> = {
 
 export const isOpenBill = ({ status }: Pick<Bill, 'status'>) => status === 'OPEN' || status === 'OVERDUE';
 
+/** As contas mais antigas não guardam o serviço: é o mesmo padrão do servidor. */
+const providerOf = (record: { chargeProvider?: string | null }) => record.chargeProvider ?? 'ASAAS';
+
+/** Cobrança em aberto de um serviço que a conta da fatura não usa mais: a mesma conferência que o servidor faz na baixa. */
+export function hasDetachedCharge(bill: BillDetail) {
+  const account = bill.entry?.account;
+  return isOpenCharge(bill) && !(account?.chargeEnabled && providerOf(account) === providerOf(bill));
+}
+
 /** O que a pessoa pode fazer com a fatura. */
 export function billAbilities(bill: BillDetail, readOnly: boolean) {
   const can = (allowed: boolean) => !readOnly && allowed;
-  // O servidor deixa dar baixa com a cobrança em aberto, e o cliente poderia pagar duas vezes: aqui ela sai antes.
   const free = isOpenBill(bill) && !hasActiveCharge(bill);
+  const issues = !!bill.entry?.account.chargeEnabled;
   return {
-    pay: can(free),
+    // Com a cobrança em aberto o cliente poderia pagar duas vezes: ela sai antes. A que não dá para cancelar por aqui só avisa.
+    pay: can(free || (isOpenBill(bill) && hasDetachedCharge(bill))),
     cancel: can(free),
     reopen: can(bill.status === 'PAID' && !isPaidByCharge(bill)),
-    issueCharge: can(free && !!bill.entry?.account.chargeEnabled),
-    cancelCharge: can(isOpenBill(bill) && isOpenCharge(bill)),
+    issueCharge: can(free && issues),
+    cancelCharge: can(isOpenBill(bill) && isOpenCharge(bill) && issues),
   };
 }

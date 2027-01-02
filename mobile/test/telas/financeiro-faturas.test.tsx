@@ -125,6 +125,12 @@ describe('fatura', () => {
     server.on({ 'GET /financial/bills/f-1': next });
     return next;
   };
+  /** Lançamento da fatura numa conta que emite cobranças. */
+  const CHARGING = {
+    id: 'l-9',
+    accountId: 'a-banco',
+    account: { id: 'a-banco', name: 'Banco Exemplo', chargeEnabled: true },
+  };
   /** Abre o "…", escolhe a opção, se houver uma, e devolve as que estavam nele. */
   const chooseMore = async (...label: string[]) => {
     chooseFromMenus(...label);
@@ -202,7 +208,7 @@ describe('fatura', () => {
   });
 
   test('com cobrança em aberto, a baixa e o cancelamento esperam por ela', async () => {
-    await open(bill({ ...CHARGE }));
+    await open(bill({ ...CHARGE, entry: CHARGING }));
     expect(
       await screen.findByText(
         'Esta fatura tem uma cobrança em aberto. Ela será baixada quando o pagamento for confirmado.',
@@ -211,13 +217,34 @@ describe('fatura', () => {
     expect(screen.queryByText('Marcar como paga')).toBeNull();
     expect(await chooseMore()).toEqual(['Compartilhar PDF', 'PDF separado por tipo']);
     expect(screen.getByLabelText('Copiar linha digitável')).toBeTruthy();
+    expect(screen.getByText('Cancelar cobrança')).toBeTruthy();
+  });
+
+  test.each([
+    ['deixou de emitir cobranças', { chargeEnabled: false }, false],
+    ['trocou de serviço de cobrança', { chargeProvider: 'EFI' }, true],
+  ])('a conta que %s não trava a baixa, e a tela avisa', async (_case, changes, cancelable) => {
+    const account = { ...CHARGING.account, ...changes };
+    await open(bill({ ...CHARGE, chargeProvider: 'ASAAS', entry: { ...CHARGING, account } }), {
+      'POST /financial/bills/f-1/mark-paid': becomes(bill({ status: 'PAID', paidAt: day('2026-12-22') })),
+    });
+    expect(await screen.findByText(/não usa mais o serviço que emitiu a cobrança/)).toBeTruthy();
+    expect(screen.queryByText(/^Esta fatura tem uma cobrança em aberto/)).toBeNull();
+    expect(!!screen.queryByText('Cancelar cobrança')).toBe(cancelable);
+    // Cancelar a fatura o servidor ainda recusa enquanto a cobrança vale.
+    expect(await chooseMore()).toEqual(['Compartilhar PDF', 'PDF separado por tipo']);
+    await fireEvent.press(screen.getByText('Marcar como paga'));
+    expect(await screen.findByText('Marcar a fatura nº 12 como paga')).toBeTruthy();
+    await fireEvent.press(screen.getAllByText('Marcar como paga').at(-1)!);
+    expect(await screen.findByText('Fatura marcada como paga.')).toBeTruthy();
+    expect(server.sent('POST /financial/bills/f-1/mark-paid')[0].body).toEqual({
+      date: '2026-12-22',
+      accountId: 'a-banco',
+    });
   });
 
   test('emite boleto e Pix quando a conta permite', async () => {
-    const account = { id: 'a-banco', name: 'Banco Exemplo', chargeEnabled: true };
-    await open(bill({ entry: { id: 'l-9', accountId: 'a-banco', account } }), {
-      'POST /financial/bills/f-1/charge': {},
-    });
+    await open(bill({ entry: CHARGING }), { 'POST /financial/bills/f-1/charge': {} });
     await fireEvent.press(await screen.findByText('Emitir boleto/Pix'));
     expect(await screen.findByText('Cobrança emitida.')).toBeTruthy();
     expect(server.sent('POST /financial/bills/f-1/charge')[0].body).toEqual({ billingType: 'UNDEFINED' });
