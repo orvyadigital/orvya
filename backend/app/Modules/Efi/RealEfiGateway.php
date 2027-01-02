@@ -61,7 +61,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
         return $this->opts['meta'];
     }
 
-    /** @return array{input: array, value: int, items: list<array>, metadata: array, discount: ?array} */
+    /** @return array{input: array, value: int, items: list<array>, metadata: array, discount: ?array, notice: ?string} */
     private function body(array $input): array
     {
         if (! Js::truthy($input['payer'] ?? null)) {
@@ -89,13 +89,20 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
             $metadata['notification_url'] = $this->opts['notificationUrl'];
         }
         $d = is_array($inputDiscount) && $inputDiscount['value'] > 0 ? $inputDiscount : null;
+        $until = $d !== null ? EfiGateway::addDays($input['dueDate'], -(int) ($d['dueDateLimitDays'] ?? 0)) : null;
+        $notice = null;
+        if ($until !== null && strcmp($until, EfiStatus::todaySP()) < 0) {
+            // O vencimento está mais perto do que o prazo do desconto: ele já não valeria.
+            $notice = 'A cobrança saiu sem o desconto: o prazo dele terminou em '.implode('/', array_reverse(explode('-', $until))).'.';
+            $input['discount'] = $d = null;
+        }
         $discount = $d !== null ? [
             'type' => ($d['type'] ?? null) === 'FIXED' ? 'currency' : 'percentage',
             'value' => ($d['type'] ?? null) === 'FIXED' ? EfiStatus::toCents($d['value']) : EfiStatus::efiPercent($d['value']),
-            'until_date' => EfiGateway::addDays($input['dueDate'], -(int) ($d['dueDateLimitDays'] ?? 0)),
+            'until_date' => $until,
         ] : null;
 
-        return ['input' => $input, 'value' => $value, 'items' => $items, 'metadata' => $metadata, 'discount' => $discount];
+        return ['input' => $input, 'value' => $value, 'items' => $items, 'metadata' => $metadata, 'discount' => $discount, 'notice' => $notice];
     }
 
     private function payerMeta(array $input): array
@@ -186,6 +193,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
     public function createPayment(array $input): array
     {
         $b = $this->body($input);
+        $input = $b['input'];
         $card = ($input['billingType'] ?? null) === 'CREDIT_CARD';
         try {
             if (($input['billingType'] ?? null) === 'CARNET') {
@@ -237,7 +245,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
             ] + ($card ? ['dueDate' => $input['dueDate']] : []);
             $this->meta()->set($id, $meta);
 
-            return EfiGateway::fromEfi(array_merge($data, ['custom_id' => $data['custom_id'] ?? $b['metadata']['custom_id'] ?? null, 'expire_at' => $data['expire_at'] ?? $input['dueDate'], 'total' => $data['total'] ?? $b['value']]), $meta) + self::notice([self::textNotice($input)]);
+            return EfiGateway::fromEfi(array_merge($data, ['custom_id' => $data['custom_id'] ?? $b['metadata']['custom_id'] ?? null, 'expire_at' => $data['expire_at'] ?? $input['dueDate'], 'total' => $data['total'] ?? $b['value']]), $meta) + self::notice([self::textNotice($input), $b['notice']]);
         } catch (EfiUpstreamError $e) {
             // Nunca repete POST às cegas: resposta inconclusiva exige consulta pelo custom_id.
             if (($e->network || $e->ambiguous) && Js::truthy($input['externalReference'] ?? null)) {
@@ -247,7 +255,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
                     $found = null;
                 }
                 if ($found !== null) {
-                    return $found + self::notice([self::textNotice($input)]);
+                    return $found + self::notice([self::textNotice($input), $b['notice']]);
                 }
             }
             throw $e;
