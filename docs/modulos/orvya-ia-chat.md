@@ -23,7 +23,7 @@ A mensagem vai até 8.000 caracteres. O campo não corta: o texto maior fica int
 
 ## Refazer
 
-Só a última resposta é refeita, e nunca a que já gravou uma alteração. O pedido leva `messageId`, a última mensagem gravada que a tela conhece (a resposta ou, se ela não chegou, a pergunta): se a conversa seguiu em outra aba ou no celular, o servidor recusa e a tela relê a conversa. Os apps já instalados não mandam o campo, e para eles vale a última do servidor.
+Só a última resposta é refeita, e nunca a que já gravou uma alteração. O pedido leva `messageId`, a última mensagem gravada que a tela conhece (a resposta ou, se ela não chegou, a pergunta): se a conversa seguiu em outra aba ou no celular, o servidor recusa e a tela relê a conversa. Os apps já instalados não mandam o campo, e para eles vale a última do servidor. A análise profunda fica guardada com a pergunta e vale também para a resposta refeita.
 
 ## Anexos
 

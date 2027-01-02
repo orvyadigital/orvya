@@ -39,7 +39,7 @@ export function useConversation(initialId: string | null, subject: Subject | nul
   const { id, link, messages } = state;
   const answering = isAnswering(state);
   const [draft, setDraft] = useDraft(id, initial);
-  /** A última pergunta pediu análise profunda: o servidor não guarda, e refazer precisa pedir de novo. */
+  /** A última pergunta pediu análise profunda: a API 3.16.0 e anteriores não guardam, e refazer precisa pedir de novo. */
   const [deep, setDeep] = useState(false);
 
   useEffect(() => {

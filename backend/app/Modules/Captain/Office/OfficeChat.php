@@ -662,6 +662,12 @@ class OfficeChat
         return null;
     }
 
+    /** A pergunta pediu análise profunda? Guardada com ela, a escolha vale também ao refazer a resposta. */
+    private static function askedDeep(mixed $parts): bool
+    {
+        return array_filter(is_array($parts) ? $parts : [], static fn ($p) => is_array($p) && ($p['type'] ?? null) === 'deep') !== [];
+    }
+
     /** Consultas que esta pessoa não pode mais fazer: o que elas trouxeram antes também não volta ao modelo. @return list<string> */
     private static function lostTools(): array
     {
@@ -972,6 +978,7 @@ class OfficeChat
                 $this->dropFiles(array_diff(OfficeDocuments::keys($last->proposals), OfficeDocuments::keys($carried['proposals'])));
             }
             $skill = $user->skill;
+            $deep = $deep || self::askedDeep($user->parts);
         } else {
             $files = $this->attachments->parse($in['attachments'] ?? []);
             if ($content === '' && $skill === null && $files === []) {
@@ -989,7 +996,7 @@ class OfficeChat
             $user = CaptainChatMessage::query()->create([
                 'tenantId' => Ctx::tenantId(), 'chatId' => $chat->id, 'role' => 'USER', 'content' => mb_substr($content, 0, 8000),
                 'mentions' => $resolved['mentions'], 'skill' => $skill,
-                'parts' => [...$this->attachments->store(Ctx::tenantId(), $files), ...($page !== null ? [[
+                'parts' => [...$this->attachments->store(Ctx::tenantId(), $files), ...($deep ? [['type' => 'deep']] : []), ...($page !== null ? [[
                     'type' => 'page', 'in' => $in['page'], 'records' => array_map(static fn (array $r) => array_intersect_key($r, ['type' => 1, 'id' => 1, 'label' => 1, 'blocked' => 1]), $page['records']),
                 ]] : [])],
             ]);

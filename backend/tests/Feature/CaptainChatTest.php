@@ -565,6 +565,21 @@ class CaptainChatTest extends TestCase
         $this->assertNotSame('0', $continuation->costUsd);
     }
 
+    public function test_refazer_mantem_a_analise_profunda_que_a_pergunta_pediu(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $send = fn (array $body) => self::events($t['client']->post('/captain/chat/messages', $body));
+        $start = self::last($send(['content' => 'veja o caso', 'deep' => true]), 'start');
+        $this->assertSame([], $start['message']['parts'], 'a escolha guardada não vai à tela');
+        $chatId = $start['chat']['id'];
+        $send(['chatId' => $chatId, 'regenerate' => true]);
+        $send(['chatId' => $chatId, 'content' => 'o que vence hoje?']);
+        $send(['chatId' => $chatId, 'regenerate' => true]);
+        [$standard, $strong] = array_map(static fn (string $r) => OfficePolicy::DEFAULT_ROUTES[$r]['model'], [OfficePolicy::STANDARD, OfficePolicy::STRONG]);
+        $this->assertSame([$strong, $strong, $standard, $standard], array_column($this->llm->calls, 'model'));
+    }
+
     public function test_conversas_demais_ao_mesmo_tempo_recebem_o_aviso_sem_gravar_nada(): void
     {
         $this->enable();
