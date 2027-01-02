@@ -2,9 +2,12 @@
 
 namespace App\Modules\Asaas;
 
+use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Support\Js;
+use App\Models\FinancialAccount;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -50,19 +53,35 @@ class TenantChargeInvoices
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Uma emissão por vez na mesma cobrança: entre conferir as notas que ela já tem e criar outra, ninguém mais emite.
+     *
+     * @return array<string, mixed>
+     */
     public function issueInvoice(string $id, array $input): array
     {
         [$account, $gw] = $this->accounts->credentialed($input['accountId']);
         $this->rules->requireInvoices($gw);
+        $issued = Cache::lock('charges:invoice:'.Ctx::tenantId().":$id", 300)->get(fn () => $this->issue($account, $gw, $id, $input));
+        if (! $issued) {
+            throw Errors::conflict('INVOICE_IN_PROGRESS', 'A nota fiscal desta cobrança já está sendo emitida. Aguarde alguns segundos e confira a cobrança.');
+        }
+
+        return $issued;
+    }
+
+    /** @return array<string, mixed> */
+    private function issue(FinancialAccount $account, object $gw, string $id, array $input): array
+    {
         $p = $this->rules->payment($gw, $id);
         if (in_array($p['status'] ?? null, ['REFUNDED', 'REFUND_REQUESTED', 'REFUND_IN_PROGRESS'], true)) {
             throw Errors::conflict('CHARGE_REFUNDED', 'Cobranças estornadas não podem receber nota fiscal.');
         }
         try {
             $existing = $gw->listInvoices(['payment' => $id]);
-        } catch (Throwable) {
-            $existing = [];
+        } catch (Throwable $e) {
+            // Sem a lista, a cobrança pode já ter nota: emitir outra obrigaria o escritório a cancelá-la na prefeitura.
+            throw Errors::rule('ASAAS_INVOICES_UNAVAILABLE', "Não foi possível conferir se esta cobrança já tem nota fiscal, e nenhuma foi emitida. {$e->getMessage()}");
         }
         foreach ($existing as $i) {
             if (TenantChargeFormat::liveInvoice($i)) {

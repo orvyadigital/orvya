@@ -327,6 +327,74 @@ class AsaasTenantChargesTest extends TestCase
         $this->assertSame('AUTHORIZED', $client->get('/financial/charges?'.self::q($t))->json('items.0.invoice.status'));
     }
 
+    /** Cobrança `pay_1` no provedor de verdade, respondido por um Asaas falso que guarda as notas emitidas em `$issued`. */
+    private function officeWithInvoices(array &$issued, int &$listStatus, ?callable &$afterList): array
+    {
+        $t = $this->setupOffice(false);
+        FinancialAccount::admin()->where('id', $t['account']->id)->update(['chargeEnabled' => true, 'chargeProvider' => 'ASAAS', 'chargeEnvironment' => 'SANDBOX', 'chargeCredentialsEnc' => app(AsaasService::class)->encryptAccountKey($t['account']->id, $t['tenant']->id, '$aact_hmlg_k')]);
+        Http::fake(static function (HttpRequest $q) use (&$issued, &$listStatus, &$afterList) {
+            $path = (string) parse_url($q->url(), PHP_URL_PATH);
+            if ($path === '/v3/payments/pay_1') {
+                return Http::response(['id' => 'pay_1', 'status' => 'PENDING', 'value' => 150, 'dueDate' => '2026-12-01']);
+            }
+            if ($path !== '/v3/invoices') {
+                return Http::response('nao esperado', 500);
+            }
+            if ($q->method() === 'POST') {
+                $issued[] = $invoice = ['id' => 'inv_'.(count($issued) + 1), 'status' => 'SCHEDULED', 'payment' => $q['payment']];
+
+                return Http::response($invoice);
+            }
+            $response = $listStatus === 200 ? Http::response(['data' => $issued, 'hasMore' => false]) : Http::response([], $listStatus);
+            if ($afterList) {
+                [$run, $afterList] = [$afterList, null];
+                $run();
+            }
+
+            return $response;
+        });
+
+        return $t;
+    }
+
+    private static function invoiceBody(array $t): array
+    {
+        return ['accountId' => $t['account']->id, 'serviceDescription' => 'Honorários advocatícios', 'value' => '150.00', 'effectiveDate' => self::todaySP(), 'municipalServiceId' => '1', 'municipalServiceName' => 'Advocacia', 'taxes' => ['iss' => 5]];
+    }
+
+    public function test_nota_fiscal_nao_sai_sem_conferir_as_que_a_cobranca_ja_tem(): void
+    {
+        [$issued, $listStatus, $afterList] = [[], 429, null];
+        $t = $this->officeWithInvoices($issued, $listStatus, $afterList);
+        $r = $t['client']->post('/financial/charges/pay_1/invoice', self::invoiceBody($t))->assertStatus(422);
+        $this->assertSame('ASAAS_INVOICES_UNAVAILABLE', $r->json('error.code'));
+        $this->assertStringContainsString('nenhuma foi emitida', $r->json('error.message'));
+        $this->assertSame([], $issued);
+
+        $listStatus = 200;
+        $t['client']->post('/financial/charges/pay_1/invoice', self::invoiceBody($t))->assertStatus(201);
+        $this->assertCount(1, $issued);
+    }
+
+    public function test_dois_envios_ao_mesmo_tempo_emitem_uma_nota_fiscal(): void
+    {
+        [$issued, $listStatus, $afterList] = [[], 200, null];
+        $t = $this->officeWithInvoices($issued, $listStatus, $afterList);
+        $send = static fn () => $t['client']->post('/financial/charges/pay_1/invoice', self::invoiceBody($t));
+        // O segundo envio chega depois que o primeiro conferiu as notas e antes de ele criar a sua.
+        $second = null;
+        $afterList = static function () use ($send, &$second): void {
+            $second = $send();
+        };
+        $send()->assertStatus(201);
+        $this->assertSame([409, 'INVOICE_IN_PROGRESS'], [$second?->status(), $second?->json('error.code')]);
+        $this->assertCount(1, $issued);
+
+        // Terminada a primeira, o aviso passa a ser o da nota que já existe.
+        $this->assertSame('INVOICE_ALREADY_EXISTS', $send()->assertStatus(409)->json('error.code'));
+        $this->assertCount(1, $issued);
+    }
+
     public function test_isolamento_conta_de_outro_escritorio_404(): void
     {
         $a = $this->setupOffice();
