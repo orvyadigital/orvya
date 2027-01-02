@@ -457,6 +457,26 @@ class ActivitiesTest extends TestCase
         $this->assertNull($updated->alertSentAt);
     }
 
+    public function test_salvar_o_formulario_sem_mudar_a_data_nem_a_antecedencia_nao_repete_o_lembrete(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $day = $this->addDays($this->spToday(), 1);
+        $form = $this->catalogTitle($c, 'HEARING', 'Conciliação') + ['matterId' => $this->newMatter($tenant->id, $user->id)->id, 'responsibleId' => $user->id, 'startAt' => "{$day}T17:00:00.000Z", 'dueDate' => null, 'alertAmount' => 2, 'alertUnit' => 'DAYS'];
+        $id = $c->post('/activities', $form)->assertStatus(201)->json('id');
+        $sent = static fn () => app(ActivityJobsService::class)->internalAlerts(Carbon::now(), $tenant->id)['sent'];
+        $this->assertSame(1, $sent());
+        // O formulário do web manda todos os campos; o mesmo início, com outro fuso, também não é mudança.
+        $c->put("/activities/$id", ['description' => 'Levar a proposta.'] + $form)->assertOk();
+        $c->put("/activities/$id", ['startAt' => "{$day}T14:00:00-03:00"])->assertOk();
+        $this->assertSame(0, $sent());
+        // Outra hora ou outra antecedência: o lembrete vale de novo.
+        foreach ([['startAt' => "{$day}T18:00:00.000Z"], ['alertAmount' => 3]] as $change) {
+            $c->put("/activities/$id", $change)->assertOk();
+            $this->assertSame(1, $sent());
+        }
+        $this->assertSame(3, Alert::admin()->where('tenantId', $tenant->id)->where('activityId', $id)->count());
+    }
+
     public function test_alerta_vencido_sai_mesmo_com_milhares_de_alertas_futuros_e_a_reexecucao_nao_repete(): void
     {
         ['user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();

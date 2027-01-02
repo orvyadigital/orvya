@@ -1255,11 +1255,11 @@ class ActivitiesService
             }
         }
         $data = self::stampDescription($this->dataOf($a->type, $merged), $a);
-        foreach (['startAt', 'dueDate', 'alertAmount', 'alertUnit'] as $k) {
-            if ($changed($k)) {
-                $extra['alertSentAt'] = null;
-                break;
-            }
+        // O lembrete que já saiu só volta a sair se mudar o que fica gravado: o início (ou, sem ele, a data) ou a antecedência.
+        // No evento e na audiência, o formulário do web manda sempre a data vazia.
+        $alertOf = static fn (array $of) => [($of['startAt'] ?? $of['dueDate'])?->getTimestampMs(), $of['alertAmount'], $of['alertUnit']];
+        if ($alertOf($data) !== $alertOf($a->only(['startAt', 'dueDate', 'alertAmount', 'alertUnit']))) {
+            $extra['alertSentAt'] = null;
         }
         $participantsChanged = array_key_exists('participantIds', $patch) && $changed('participantIds');
         // A gravação reescreve a linha a partir da leitura acima: só vale se ninguém a alterou no intervalo
