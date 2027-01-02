@@ -237,14 +237,18 @@ class OverviewService
         }
         $lower = '%'.Db::likeEscape(mb_strtolower($term)).'%';
         $digits = Validators::documentTerm($term);
-        $tenants = Tenant::admin()->where(static function ($w) use ($term, $lower, $digits) {
+        $tenants = Tenant::admin()->whereNull('deletedAt')->where(static function ($w) use ($term, $lower, $digits) {
             self::contains($w, $term);
-            $w->orWhere('slug', 'like', $lower)->orWhere('document', 'like', '%'.($digits !== '' ? $digits : '__').'%');
-        })->limit(5)->get(['id', 'name', 'slug', 'status']);
+            $w->orWhere('slug', 'like', $lower);
+            // Como na lista de escritórios: com menos de 3 dígitos, quase todo documento serviria.
+            if (strlen($digits) >= 3) {
+                $w->orWhere('document', 'like', "%$digits%");
+            }
+        })->orderBy('name')->limit(5)->get(['id', 'name', 'slug', 'status']);
         $users = User::admin()->where(static function ($w) use ($term, $lower) {
             self::contains($w, $term);
             $w->orWhere('email', 'like', $lower);
-        })->limit(5)->get(['id', 'name', 'email']);
+        })->orderBy('name')->limit(5)->get(['id', 'name', 'email']);
         $invoices = PlatformInvoice::admin()->where(static fn ($w) => $w->where('asaasPaymentId', 'like', '%'.Db::likeEscape($term).'%')->orWhere('id', $term))->with('subscription.tenant:id,name')->limit(5)->get();
 
         return ['tenants' => $tenants, 'users' => $users, 'invoices' => $invoices->map(static fn ($i) => ['id' => $i->id, 'asaasPaymentId' => $i->asaasPaymentId, 'tenantName' => $i->subscription->tenant->name, 'value' => (string) $i->value, 'status' => $i->status])->values()->all()];

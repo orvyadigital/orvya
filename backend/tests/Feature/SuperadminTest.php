@@ -422,6 +422,27 @@ class SuperadminTest extends TestCase
         $this->assertStringContainsString($t['tenant']->name, $lines[1]);
     }
 
+    public function test_busca_do_painel_traz_so_os_escritorios_do_termo(): void
+    {
+        ['client' => $client] = $this->createSuperAdmin();
+        // Só letras: os números do termo valem como pedaço de documento.
+        $word = 'Busca '.strtr(self::uid(), '0123456789', 'ghijklmnop');
+        // Com documento, e antes na ordem alfabética: nenhum deles tem o termo no nome.
+        foreach (range(1, 6) as $i) {
+            $this->createTenantWithOwner(['name' => "Alheio $i"])['tenant']->update(['document' => '5299822472'.$i]);
+        }
+        $second = $this->createTenantWithOwner(['name' => "$word Silva 2"])['tenant'];
+        $first = $this->createTenantWithOwner(['name' => "$word Almeida 2"])['tenant'];
+        $this->createTenantWithOwner(['name' => "$word Extinto 2"])['tenant']->update(['deletedAt' => Carbon::now()]);
+        $found = static fn (string $term) => array_column($client->get('/superadmin/search?q='.rawurlencode($term))->assertOk()->json('tenants'), 'id');
+        $this->assertSame([$first->id, $second->id], $found($word));
+        $this->assertSame([$second->id], $found("$word Silva 2"));
+
+        $document = (string) random_int(10_000_000_000, 99_999_999_999);
+        $second->update(['document' => $document]);
+        $this->assertContains($second->id, $found($document));
+    }
+
     public function test_usuarios_link_revogacao_e_auditoria(): void
     {
         $sa = $this->createSuperAdmin();
