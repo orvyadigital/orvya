@@ -162,7 +162,7 @@ class HolidaysService
         foreach (array_slice($parts, 1) as [, $offset]) {
             // "Pinhais da Região Metropolitana de Curitiba" é Pinhais; o traço solto vem de "São Gonçalo- 3ª Vara Cível".
             $city = (string) preg_replace('/\s+d[ao]\s+(?:regiao metropolitana|ilha de sao luis)\b.*$|[\s\-–—.,;:]+$/u', '', substr($name, $offset));
-            if (! preg_match(self::COURT_WORDS, $city)) {
+            if (in_array($city, CourtNames::LEGAL_CITIES, true) || ! preg_match(self::COURT_WORDS, $city)) {
                 return ['uf' => $m[2], 'city' => preg_match('/\bregional\s+d[aeo]s?\s+$/u', substr($name, 0, $offset)) ? null : $city];
             }
         }

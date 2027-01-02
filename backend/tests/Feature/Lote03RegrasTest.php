@@ -381,6 +381,9 @@ class Lote03RegrasTest extends TestCase
             ['SC', 'Florianópolis', '24', ['2ª Vara de Direito Bancário da Região Metropolitana de Florianópolis']],
             ['MA', 'São José de Ribamar', '10', ['1ª Vara Cível do Termo Judiciário de São José de Ribamar da Comarca da Ilha de São Luís']],
             ['RJ', 'São Gonçalo', '19', ['São Gonçalo- 3ª Vara Cível']],
+            // Cidades com palavra de órgão no nome.
+            ['SP', 'Registro', '26', ['1ª Vara Cível da Comarca de Registro']],
+            ['RN', 'João Câmara', '20', ['Vara Única da Comarca de João Câmara']],
             // O Distrito Federal não tem municípios: o feriado vale em todas as circunscrições.
             ['DF', 'Brasília', '07', ['1ª Vara Cível de Taguatinga']],
         ] as [$uf, $city, $tr, $units]) {

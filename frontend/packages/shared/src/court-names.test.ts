@@ -350,6 +350,36 @@ const CASES: [string, string, string, string, string][] = [
     'Vara Judicial de Flores da Cunha/RS',
   ],
   ['Foro de Marília - 3ª Vara Cível', 'Carta Precatória Cível', SP, 'TJSP', '3ª Vara Cível de Marília/SP'],
+  // Cidades com palavra de órgão no nome.
+  [
+    '1ª Vara Cível da Comarca de Registro',
+    'Procedimento Comum Cível',
+    SP,
+    'TJSP',
+    '1ª Vara Cível de Registro/SP',
+  ],
+  ['Foro de Registro - 2ª Vara Cível', 'Carta Precatória Cível', SP, 'TJSP', '2ª Vara Cível de Registro/SP'],
+  [
+    '1ª Vara de Família e Sucessões da Comarca de Juiz de Fora',
+    'Alimentos',
+    MG,
+    'TJMG',
+    '1ª Vara de Família e Sucessões de Juiz de Fora/MG',
+  ],
+  [
+    'Vara Única da Comarca de João Câmara',
+    'Procedimento Comum Cível',
+    '',
+    'TJRN',
+    'Vara Única de João Câmara/RN',
+  ],
+  [
+    'Juizado Especial Cível e Criminal do Núcleo Bandeirante',
+    'Carta Precatória Cível',
+    DF,
+    'TJDFT',
+    'Juizado Especial Cível do Núcleo Bandeirante/DF',
+  ],
   [
     'Foro Central Cível - 25ª Vara Cível',
     'Execução de Título Extrajudicial',

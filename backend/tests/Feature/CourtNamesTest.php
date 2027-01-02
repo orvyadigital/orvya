@@ -106,6 +106,12 @@ class CourtNamesTest extends TestCase
         ['Vara do Jec - Passo Fundo/RS', 'Carta Precatória Cível', self::RS, 'TJRS', 'Juizado Especial Cível de Passo Fundo/RS'],
         ['Vara Judicial - Flores da Cunha/RS', 'Carta Precatória Cível', self::RS, 'TJRS', 'Vara Judicial de Flores da Cunha/RS'],
         ['Foro de Marília - 3ª Vara Cível', 'Carta Precatória Cível', self::SP, 'TJSP', '3ª Vara Cível de Marília/SP'],
+        // Cidades com palavra de órgão no nome.
+        ['1ª Vara Cível da Comarca de Registro', 'Procedimento Comum Cível', self::SP, 'TJSP', '1ª Vara Cível de Registro/SP'],
+        ['Foro de Registro - 2ª Vara Cível', 'Carta Precatória Cível', self::SP, 'TJSP', '2ª Vara Cível de Registro/SP'],
+        ['1ª Vara de Família e Sucessões da Comarca de Juiz de Fora', 'Alimentos', self::MG, 'TJMG', '1ª Vara de Família e Sucessões de Juiz de Fora/MG'],
+        ['Vara Única da Comarca de João Câmara', 'Procedimento Comum Cível', '', 'TJRN', 'Vara Única de João Câmara/RN'],
+        ['Juizado Especial Cível e Criminal do Núcleo Bandeirante', 'Carta Precatória Cível', self::DF, 'TJDFT', 'Juizado Especial Cível do Núcleo Bandeirante/DF'],
         ['Foro Central Cível - 25ª Vara Cível', 'Execução de Título Extrajudicial', self::SP, 'TJSP', '25ª Vara Cível de São Paulo/SP'],
         ['Foro de Limeira - Vara do Juizado Especial Cível e Criminal', 'Carta Precatória Cível', self::SP, 'TJSP', 'Juizado Especial Cível de Limeira/SP'],
         ['1ª Vara Cível - Foro Regional I - Santana', 'Procedimento Comum Cível', self::SP, 'TJSP', '1ª Vara Cível de São Paulo/SP (Foro Regional I - Santana)'],

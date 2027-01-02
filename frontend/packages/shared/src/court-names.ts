@@ -382,6 +382,8 @@ const LEGAL = new RegExp(
     'zona|eleitora\\w*|militar|auditoria|cartorio|oficio|contadoria|protocolo|atendimento|avancad\\w*|posto|instancia|turno|' +
     'sessao|coordenadoria|diretoria)$',
 );
+/** Cidades com uma dessas palavras no nome. */
+const LEGAL_CITIES = new Set(['registro', 'joao camara', 'juiz de fora', 'nucleo bandeirante']);
 
 /** Órgãos de 1º grau com competências: o nome é reescrito pelo vocabulário abaixo. A ordem importa. */
 const HEADS: [RegExp, HeadKind][] = [
@@ -680,6 +682,7 @@ function titleCase(value: string): string {
 /** Trecho de cidade: até sete palavras, só letras, sem palavra de órgão ou de competência. */
 function isCityLike(tokens: readonly string[]): boolean {
   const k = key(join(tokens)).replace(/\/[a-z]{2}$/, '');
+  if (LEGAL_CITIES.has(k)) return true;
   if (!k || tokens.length > 7 || !/^[a-z][a-z'’ -]*$/.test(k)) return false;
   if (/fazenda publica|regiao metropolitana|distrito federal/.test(k)) return false;
   return !k.split(' ').some((word) => LEGAL.test(word));

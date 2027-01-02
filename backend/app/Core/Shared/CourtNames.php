@@ -116,6 +116,9 @@ final class CourtNames
         .'zona|eleitora\w*|militar|auditoria|cartorio|oficio|contadoria|protocolo|atendimento|avancad\w*|posto|instancia|turno|'
         .'sessao|coordenadoria|diretoria)$/';
 
+    /** Cidades com uma dessas palavras no nome. */
+    public const LEGAL_CITIES = ['registro', 'joao camara', 'juiz de fora', 'nucleo bandeirante'];
+
     /** Órgãos de 1º grau com competências: o nome é reescrito pelo vocabulário abaixo. A ordem importa. */
     private const HEADS = [
         ['/^juizado de violencia domestica e familiar contra a mulher(?= |$)/', 'VIOLENCIA'],
@@ -447,6 +450,9 @@ final class CourtNames
     private static function isCityLike(array $tokens): bool
     {
         $k = (string) preg_replace('/\/[a-z]{2}$/', '', self::key(self::join($tokens)));
+        if (in_array($k, self::LEGAL_CITIES, true)) {
+            return true;
+        }
         if ($k === '' || count($tokens) > 7 || ! preg_match('/^[a-z][a-z\'’ -]*$/u', $k)) {
             return false;
         }
