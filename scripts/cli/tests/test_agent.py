@@ -368,6 +368,17 @@ class AgentTest(unittest.TestCase):
             self.assertIn('error', self.peer.ask('commands', items=bad))
         self.assertEqual(items, self.peer.ask('commands'))
 
+    def test_does_not_save_over_commands_that_changed_or_cannot_be_read(self):
+        one, other = ({'name': name, 'command': 'x'} for name in ('Um', 'Outro'))
+        self.assertEqual([one], self.peer.ask('commands', items=[one], before=[]))
+        # Uma tela que ainda não viu o que outra guardou.
+        self.assertIn('mudaram', self.peer.ask('commands', items=[other], before=[])['error'])
+        self.assertEqual([other, one], self.peer.ask('commands', items=[other, one], before=[one]))
+        path = self.write('.config/orvya-cli/comandos.json', b'[{"name"')
+        for message in ({}, {'items': [one]}):
+            self.assertIn('comandos.json', self.peer.ask('commands', **message)['error'])
+        self.assertEqual(b'[{"name"', read(path))
+
     def test_the_history_has_what_was_just_typed(self):
         self.peer.open()
         self.peer.type(1, 'echo do-historico-1\necho do-historico-2\necho do-historico-1\n')

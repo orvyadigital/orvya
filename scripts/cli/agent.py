@@ -666,8 +666,11 @@ def read_commands():
     try:
         with open(commands_file(), encoding='utf-8') as file:
             return clean_commands(json.load(file))
-    except (OSError, ValueError, Refused):
+    except FileNotFoundError:
         return []
+    except (OSError, ValueError, Refused):
+        # Não é o mesmo que nenhum comando: a tela gravaria a lista vazia por cima do que está no arquivo.
+        raise Refused('Os comandos guardados não puderam ser lidos. Confira o arquivo ~/.config/orvya-cli/comandos.json no servidor.') from None
 
 
 def clean_commands(items):
@@ -682,8 +685,12 @@ def clean_commands(items):
     return clean
 
 
-def write_commands(items):
+def write_commands(items, before=None):
+    """Troca a lista inteira. `before`: a que a tela leu; se ela mudou desde então, nada é gravado."""
     items = clean_commands(items)
+    current = read_commands()
+    if before is not None and before != current:
+        raise Refused('Os comandos guardados mudaram em outra tela. Tente de novo.')
     path = commands_file()
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
     temporary = path + '.novo'
@@ -998,7 +1005,7 @@ class Agent:
 
     # ---- comandos guardados e histórico
     def on_commands(self, message):
-        return write_commands(message['items']) if 'items' in message else read_commands()
+        return write_commands(message['items'], message.get('before')) if 'items' in message else read_commands()
 
     async def on_history(self, _):
         return await asyncio.to_thread(read_history)

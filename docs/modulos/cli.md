@@ -103,6 +103,7 @@ Quando a página disser que o servidor está em outra versão, rode o instalador
 | Só atende o endereço do `APP_URL` | Abrir o Super Admin por esse endereço; se ele mudou no `.env`, instalar de novo |
 | Não reconheceu este aplicativo | A chave ou o relógio não confere: instalar de novo |
 | O servidor não abriu o terminal | O root sem senha ou o `su` recusado: `journalctl -u 'orvya-cli*'` |
+| Os comandos guardados não puderam ser lidos | Corrigir `~/.config/orvya-cli/comandos.json`, do root, ou tirá-lo dali para começar outra lista |
 
 ## Testes
 

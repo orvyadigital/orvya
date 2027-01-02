@@ -13,25 +13,47 @@ import { READY } from '../lib/ready';
 import { matches } from '../lib/text';
 import { useCli } from './context';
 
+/** O lugar do comando na lista, pelo conteúdo: ela pode ter sido lida de novo desde que ele apareceu na tela. */
+const placeOf = (list: SavedCommand[], c: SavedCommand) =>
+  list.findIndex((other) => other.name === c.name && other.command === c.command);
+/** A lista com o comando no lugar do antigo; o novo, e o que não está mais nela, entra no começo. */
+function placed(list: SavedCommand[], c: SavedCommand, old: SavedCommand | null): SavedCommand[] {
+  const at = old ? placeOf(list, old) : -1;
+  return at < 0 ? [c, ...list] : list.map((other, i) => (i === at ? c : other));
+}
+function raised(list: SavedCommand[], c: SavedCommand): SavedCommand[] {
+  const at = placeOf(list, c);
+  return at < 1 ? list : [...list.slice(0, at - 1), c, list[at - 1], ...list.slice(at + 1)];
+}
+function without(list: SavedCommand[], c: SavedCommand): SavedCommand[] {
+  const at = placeOf(list, c);
+  return list.filter((_, i) => i !== at);
+}
+
 /** Os comandos guardados no servidor e os prontos do Orvya: um clique escreve no terminal, sem executar; o ▶ executa. */
 export const CliCommands = observer(function CliCommands() {
   const cli = useCli();
   const { connection, keeping, fail } = cli;
+  const { online } = connection.state;
   const formId = useId();
   const [own, setOwn] = useState<SavedCommand[]>([]);
   const [text, setText] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const read = useCallback(async () => {
+    const list = await connection.request<SavedCommand[]>('commands');
+    setOwn(list);
+    setLoaded(true);
+    return list;
+  }, [connection]);
+  // Ao abrir e a cada volta da conexão.
   useEffect(() => {
-    connection
-      .request<SavedCommand[]>('commands')
-      .then((items) => {
-        setOwn(items);
-        setLoaded(true);
-      })
-      .catch(fail);
-  }, [connection, fail]);
-  const save = (items: SavedCommand[]) =>
-    connection.request<SavedCommand[]>('commands', { items }).then(setOwn);
+    if (online) read().catch(fail);
+  }, [online, read, fail]);
+  /** A lista é de todos os que usam a CLI e vai inteira: cada mudança parte da que está no servidor agora. */
+  const change = async (edit: (list: SavedCommand[]) => SavedCommand[]) => {
+    const before = await read();
+    setOwn(await connection.request<SavedCommand[]>('commands', { items: edit(before), before }));
+  };
 
   const groups = [{ group: 'Guardados', items: own }, ...READY].map((g) => ({
     ...g,
@@ -60,18 +82,13 @@ export const CliCommands = observer(function CliCommands() {
     if (!complete || busy) return;
     setBusy(true);
     try {
-      await save(editing ? own.map((c) => (c === editing ? form : c)) : [form, ...own]);
+      await change((list) => placed(list, form, editing));
       setOpen(false);
     } catch (error) {
       fail(error);
     } finally {
       setBusy(false);
     }
-  };
-  const raised = (c: SavedCommand) => {
-    const list = own.filter((other) => other !== c);
-    list.splice(own.indexOf(c) - 1, 0, c);
-    return list;
   };
   const items = (c: SavedCommand): MenuItem[] => {
     const mine = own.includes(c);
@@ -82,7 +99,11 @@ export const CliCommands = observer(function CliCommands() {
       LINE,
       { label: 'Guardar nos meus', action: () => edit(c), hidden: mine },
       { label: 'Editar', action: () => edit(c, c), hidden: !mine },
-      { label: 'Subir', action: () => void save(raised(c)).catch(fail), hidden: !mine || own[0] === c },
+      {
+        label: 'Subir',
+        action: () => void change((list) => raised(list, c)).catch(fail),
+        hidden: !mine || own[0] === c,
+      },
       {
         label: 'Excluir',
         danger: true,
@@ -92,9 +113,7 @@ export const CliCommands = observer(function CliCommands() {
             title: `Excluir ${c.name}?`,
             body: ['O comando sai da lista de todos os que usam a CLI deste servidor.'],
             quote: c.command,
-            answers: [
-              { label: 'Excluir', danger: true, run: () => save(own.filter((other) => other !== c)) },
-            ],
+            answers: [{ label: 'Excluir', danger: true, run: () => change((list) => without(list, c)) }],
           }),
       },
     ];
