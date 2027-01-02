@@ -42,7 +42,7 @@ As rotinas são declaradas com `cron()` no `*Module.php` de cada módulo, no fus
 
 ## Tempo real
 
-`GET /api/v1/events/stream` vai ao relay em Node, que assina o Redis e repassa os eventos às abas abertas. Se o relay não responder, o nginx volta ao stream em PHP, num pool separado.
+`GET /api/v1/events/stream` vai ao relay em Node, que assina o Redis e repassa os eventos às abas abertas. Cada pessoa tem até 30 conexões ao mesmo tempo em cada escritório; a que passa disso tenta de novo em 10 a 20 segundos. Se o relay não responder, o nginx volta ao stream em PHP, num pool separado.
 
 O canal só avisa que algo mudou e não repete o que se perdeu. Na abertura da conexão e na volta de uma queda do Redis, o evento `ready` manda a tela reler, inclusive a conversa de WhatsApp aberta.
 

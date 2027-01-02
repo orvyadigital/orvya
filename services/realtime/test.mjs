@@ -256,6 +256,28 @@ test('relay cheio: 200 com retry de 10 a 20 s, como o pool PHP, em vez do 503', 
   }
 });
 
+test('a conta que passa do limite dela recebe retry, e as outras entram', async () => {
+  const relay = await startRelay({ MAX_STREAMS_PER_USER: '2', HEARTBEAT_MS: '60000' });
+  try {
+    const until = (b) => b.includes('"fim"');
+    const open = [openStream(relay.port, { until }), openStream(relay.port, { until })];
+    const streams = async () => (await (await fetch(`http://127.0.0.1:${relay.port}/healthz`)).json()).streams;
+    for (let i = 0; i < 100 && (await streams()) < 2; i++) await new Promise((r) => setTimeout(r, 20));
+    const extra = await openStream(relay.port);
+    assert.equal(extra.status, 200);
+    const ms = Number(/^retry: (\d+)\n\n$/.exec(extra.body)?.[1]);
+    assert.ok(ms >= 10000 && ms <= 20000, extra.body);
+
+    relay.php.state.authorize = { status: 200, body: { ...IDENTITY, userId: 'u2', sessionId: 's2', channel: 'events:t1:u2' } };
+    const other = await openStream(relay.port, { until: (b) => b.includes('event: ready') });
+    assert.match(other.body, /event: ready/);
+    relay.redis.publish('p:events:t1:u1', '{"type":"alert.created","payload":{"title":"fim"}}');
+    assert.ok((await Promise.all(open)).every(({ body }) => until(body)), 'as que já estavam abertas continuam');
+  } finally {
+    relay.stop();
+  }
+});
+
 test('conexão fechada durante a autorização não fica presa nem conta no limite', async () => {
   const relay = await startRelay({ MAX_STREAMS: '1', HEARTBEAT_MS: '60000' });
   try {

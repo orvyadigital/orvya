@@ -20,6 +20,7 @@ const REDIS_PASSWORD = process.env.REDIS_PASSWORD ?? '';
 const PREFIX = process.env.REDIS_PREFIX ?? 'orvya_php:';
 const HEARTBEAT_MS = Number(process.env.HEARTBEAT_MS ?? 25000);
 const MAX_STREAMS = Number(process.env.MAX_STREAMS ?? 5000);
+const MAX_STREAMS_PER_USER = Number(process.env.MAX_STREAMS_PER_USER ?? 30); // uma por aba ou aparelho
 const AUTH_TIMEOUT_MS = 10000;
 
 const log = (msg) => process.stdout.write(`${new Date().toISOString()} realtime ${msg}\n`);
@@ -190,6 +191,8 @@ async function stream(req, res) {
   const identity = await auth.json();
   // A aba fechou durante a autorização: o `close` já passou, e ninguém devolveria a vaga nem a assinatura.
   if (res.destroyed) return;
+  // As vagas são de todos: a conta que já tem muitas conexões abertas espera uma delas fechar.
+  if ((listeners.get(PREFIX + identity.channel)?.size ?? 0) >= MAX_STREAMS_PER_USER) return retryLater(res);
   active++;
   res.writeHead(200, SSE_HEADERS);
   res.write(preamble());
