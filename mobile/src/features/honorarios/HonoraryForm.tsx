@@ -14,6 +14,7 @@ import {
   honoraryChanges,
   honoraryProblems,
   honoraryValuesOf,
+  linkRequired,
   MAX_LINES,
   nextInstallment,
   problemLabels,
@@ -41,11 +42,12 @@ export function HonoraryForm({ honorary, success = false }: { honorary?: Honorar
         },
   );
   const { values, errors, set, setLine, errorOf } = form;
+  const saved = honorary && form.opened;
   const single = values.items.length === 1;
 
   const submit = () =>
     form.submit(
-      () => honoraryProblems(values, honorary && form.opened),
+      () => honoraryProblems(values, saved),
       () =>
         save(
           () =>
@@ -78,7 +80,12 @@ export function HonoraryForm({ honorary, success = false }: { honorary?: Honorar
           ]}
         />
       )}
-      <LinksFields values={values} errors={errors} onChange={form.setLinks} linkRequired />
+      <LinksFields
+        values={values}
+        errors={errors}
+        onChange={form.setLinks}
+        linkRequired={linkRequired(saved)}
+      />
       {values.success ? (
         <>
           <TextField

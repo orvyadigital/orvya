@@ -198,6 +198,18 @@ describe('editar', () => {
     expect(server.sent('PUT /honoraries/h-1')[0].body).toEqual({ value: '1750.00' });
   });
 
+  test('o honorário antigo sem processo nem atendimento continua editável', async () => {
+    const old = honorary({ matterId: null, matter: null });
+    await open('/honorarios/h-1/editar?tipo=honorario', {
+      'GET /honoraries/h-1': old,
+      'PUT /honoraries/h-1': old,
+    });
+    await fireEvent.changeText(await screen.findByLabelText('Descrição'), 'Honorários finais');
+    await save();
+    await waitFor(() => expect(server.sent('PUT /honoraries/h-1')).toHaveLength(1));
+    expect(server.sent('PUT /honoraries/h-1')[0].body).toEqual({ description: 'Honorários finais' });
+  });
+
   test('o honorário por êxito mantém o próprio formulário', async () => {
     await open('/honorarios/h-2/editar?tipo=honorario', {
       'GET /honoraries/h-2': SUCCESS,

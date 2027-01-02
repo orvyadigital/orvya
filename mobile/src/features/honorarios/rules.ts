@@ -143,11 +143,15 @@ export const expenseBody = (values: ExpenseValues) => ({
   ...linksBody(values),
 });
 
+/** O honorário antigo, salvo sem processo nem atendimento, continua editável, como no servidor. */
+export const linkRequired = (saved?: HonoraryValues) => !saved || !!saved.link;
+
 /** `saved`: na edição, o honorário como estava ao abrir o formulário. */
 export function honoraryProblems(values: HonoraryValues, saved?: HonoraryValues) {
   const problems = problemsOf(honoraryCreateSchema.safeParse(honoraryBody(values)));
   // O schema só confere estes campos depois que os outros passam; aqui a pessoa vê de uma vez tudo o que falta.
   if (!values.link) problems.matterId ??= 'Obrigatório';
+  if (!linkRequired(saved)) delete problems.matterId;
   if (values.success && !values.successPct.trim()) problems.successPct ??= 'Obrigatório';
   if (values.success && Number.isNaN(pctNumber(values.successPct)))
     problems.successPct = 'Percentual inválido';

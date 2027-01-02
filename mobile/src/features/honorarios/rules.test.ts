@@ -105,6 +105,13 @@ describe('conferência', () => {
     });
   });
 
+  test('o honorário antigo sem vínculo continua editável, e o vínculo que havia não se apaga', () => {
+    const unlinked = values({ link: null });
+    expect(honoraryProblems(unlinked, unlinked)).toEqual({});
+    expect(honoraryProblems(unlinked, values())).toEqual({ matterId: 'Obrigatório' });
+    expect(honoraryProblems(unlinked)).toEqual({ matterId: 'Obrigatório' });
+  });
+
   test('a despesa não precisa de processo', () => {
     expect(expenseProblems({ ...expenseValuesOf(expense()), link: null })).toEqual({});
   });
