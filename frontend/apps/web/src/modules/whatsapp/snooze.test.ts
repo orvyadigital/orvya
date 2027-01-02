@@ -32,6 +32,13 @@ it('entende o prazo, o dia e a hora escritos', () => {
   expect(parse('20/03/2027')).toEqual(date(2027, 3, 20));
 });
 
+it('um mês a partir do dia 31 cai no último dia do mês seguinte', () => {
+  const lastDay = date(2027, 1, 31, 15);
+  expect(snoozeOptions(lastDay)[4]!.at).toEqual(date(2027, 2, 28));
+  expect(parseSnooze('1 mês', lastDay)).toEqual(date(2027, 2, 28));
+  expect(parseSnooze('2 meses', lastDay)).toEqual(date(2027, 3, 31));
+});
+
 it('recusa o que já passou, o que passa de um ano e o que não existe', () => {
   for (const text of ['', 'logo mais', 'hoje', 'hoje 10h', '31/02', '20/03/2030', 'amanhã 25h', '900 dias'])
     expect(parse(text), text).toBeNull();

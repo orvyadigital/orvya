@@ -13,6 +13,12 @@ const DAYS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabad
 const at = (base: Date, days: number, hours = MORNING, minutes = 0) =>
   new Date(base.getFullYear(), base.getMonth(), base.getDate() + days, hours, minutes);
 
+/** O mesmo dia, meses à frente. Sem esse dia no mês, o último dele: de 31/01, um mês é 28/02. */
+const inMonths = (now: Date, months: number) => {
+  const last = new Date(now.getFullYear(), now.getMonth() + months + 1, 0).getDate();
+  return new Date(now.getFullYear(), now.getMonth() + months, Math.min(now.getDate(), last), MORNING);
+};
+
 /** Dias até a próxima vez daquele dia da semana, nunca hoje. */
 const until = (now: Date, weekday: number) => (weekday - now.getDay() + 7) % 7 || 7;
 
@@ -21,7 +27,7 @@ export const snoozeOptions = (now = new Date()): SnoozeOption[] => [
   { label: 'Amanhã', at: at(now, 1) },
   { label: 'Segunda-feira', at: at(now, until(now, 1)) },
   { label: 'Em uma semana', at: at(now, 7) },
-  { label: 'Em um mês', at: new Date(now.getFullYear(), now.getMonth() + 1, now.getDate(), MORNING) },
+  { label: 'Em um mês', at: inMonths(now, 1) },
 ];
 
 /** "2 horas", "30 min", "3 dias", "amanhã 14h", "sexta", "15/01 às 10:30" ou "16h"; `null` se não der para entender. */
@@ -40,7 +46,7 @@ export function parseSnooze(text: string, now = new Date()): Date | null {
       : unit.startsWith('h')
         ? new Date(now.getTime() + n * 3_600_000)
         : unit.startsWith('mes')
-          ? new Date(now.getFullYear(), now.getMonth() + n, now.getDate(), MORNING)
+          ? inMonths(now, n)
           : at(now, unit.startsWith('semana') ? n * 7 : n);
     return future(date, now);
   }
