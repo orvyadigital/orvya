@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useMemo, type ReactNode } from 'react';
 import { splitMentions } from './mentions';
 import { formatBlocks, type TextPart } from './richText';
 
@@ -33,7 +33,8 @@ const marked = (text: string, mentions: string[]): ReactNode =>
 
 /** Texto da mensagem como o WhatsApp mostra: formatação, listas, citação e links. */
 export function FormattedText({ text, mentions }: { text: string; mentions?: string[] }) {
-  return formatBlocks(text).map(({ quote, parts }, n) => {
+  const blocks = useMemo(() => formatBlocks(text), [text]);
+  return blocks.map(({ quote, parts }, n) => {
     const inside = parts.map((part, i) => <Part key={i} part={part} mentions={mentions} />);
     return (
       <span key={n} className={quote ? 'wa-cited' : undefined}>

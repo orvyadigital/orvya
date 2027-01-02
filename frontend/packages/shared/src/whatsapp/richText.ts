@@ -24,9 +24,10 @@ function scan(text: string): Span[] {
   for (const m of text.matchAll(INLINE)) {
     const from = m.index;
     if (m[1]) {
-      // A pontuação do fim da frase não faz parte do endereço.
-      const href = m[1].replace(/[.,;:!?)\]]+$/, '');
-      spans.push({ from, to: from + href.length, sign: 0, href });
+      // A pontuação do fim da frase não faz parte do endereço. Sai do fim para trás, numa passada só.
+      let end = m[1].length;
+      while ('.,;:!?)]'.includes(m[1][end - 1])) end--;
+      spans.push({ from, to: from + end, sign: 0, href: m[1].slice(0, end) });
     } else if (m[2]) spans.push({ from, to: from + m[0].length, sign: 3, style: 'code' });
     else if (!WORD_END.test(text.slice(Math.max(0, from - 2), from)))
       spans.push({

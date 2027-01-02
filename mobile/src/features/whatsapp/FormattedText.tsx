@@ -1,5 +1,5 @@
 import { formatBlocks, type TextStyle as Mark } from '@orvya/shared/whatsapp';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type TextStyle } from 'react-native';
 import { Text } from '@/components/Text';
 import { openExternalLink } from '@/lib/links';
@@ -30,7 +30,8 @@ export function FormattedText({
   /** Só o começo, numa linha: dentro de um botão, um endereço não abre. */
   line?: boolean;
 }) {
-  const blocks = formatBlocks(text).slice(0, line ? 1 : undefined);
+  const all = useMemo(() => formatBlocks(text), [text]);
+  const blocks = line ? all.slice(0, 1) : all;
   return blocks.map(({ quote, parts }, index) => {
     const content = (
       <Text variant="input" tone={quote || muted ? 'muted' : 'default'} numberOfLines={line ? 1 : undefined}>

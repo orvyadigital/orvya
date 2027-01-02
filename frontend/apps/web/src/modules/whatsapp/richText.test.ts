@@ -33,6 +33,11 @@ it('o endereço não leva a pontuação da frase', () => {
     { text: '.' },
   ]);
   expect(formatText('javascript:alert(1)')).toEqual([{ text: 'javascript:alert(1)' }]);
+  // Nem uma mensagem inteira de sinais demora.
+  const long = `http://a${'.'.repeat(60_000)}b`;
+  const start = performance.now();
+  expect(formatText(`${long}.`)).toEqual([{ text: long, href: long }, { text: '.' }]);
+  expect(performance.now() - start).toBeLessThan(1000);
 });
 
 it('separa a citação e põe o ponto nos itens', () => {
