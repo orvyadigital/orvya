@@ -219,7 +219,8 @@ export function ConversationList({
           </Choice>
         </div>
       )}
-      <div className={cn('min-h-0 flex-1 overflow-auto', !state.table && 'px-2')}>
+      {/* O respiro em cima e embaixo deixa inteiros o contorno e a sombra do cartão aberto na ponta da lista. */}
+      <div className={cn('min-h-0 flex-1 overflow-auto', !state.table && 'px-2 pt-1 pb-2')}>
         {!state.table && <PushInvite />}
         {body}
         {list.hasNextPage && (
