@@ -146,4 +146,13 @@ class CalcIndependentTest extends TestCase
         $factorExcess = self::halfEven(bcmul('18', '100000000', 0), bcmul('100', '365', 0));
         $this->assertSame(self::money(self::halfEven(bcmul('3650000', $factorExcess, 0), '100000000')), $result['items'][0]['interest']);
     }
+
+    public function test_sem_data_informada_os_12_por_cento_comecam_na_vigencia_do_codigo_civil(): void
+    {
+        $input = Validate::validateInput(self::input(['updateDate' => '2003-01-13', 'items' => [self::item('36500', '2003-01-10')], 'interest' => ['kind' => 'LEGAL_RATE_12_6', 'cutover12Date' => '']]));
+        $this->assertSame(['kind' => 'LEGAL_RATE_12_6', 'cutover12Date' => '2003-01-11', 'legalRateStartDate' => '2024-08-30'], $input['interest']);
+        $result = Calculate::calculate($input, new InMemoryProvider(['TAXA_LEGAL' => ['periodicity' => 'MONTHLY', 'firstDate' => '2024-08-30', 'coveredThrough' => '2024-08-30', 'values' => []]]));
+        // 10/01 a 6%/365 (6,00), 11/01 e 12/01 a 12%/365 (12,00 cada).
+        $this->assertSame('30.00', $result['items'][0]['interest']);
+    }
 }

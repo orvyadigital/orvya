@@ -14,7 +14,7 @@ final class Interest
 
     public const RATE_6_12_FIRST_DATE = '1964-10-01';
 
-    public const DEFAULT_CUTOVER_12 = '2003-02-12'; // DV-12
+    public const DEFAULT_CUTOVER_12 = '2003-01-11'; // vigência do Código Civil de 2002 (art. 2.044)
 
     public const DEFAULT_LEGAL_RATE_START = '2024-08-30';
 

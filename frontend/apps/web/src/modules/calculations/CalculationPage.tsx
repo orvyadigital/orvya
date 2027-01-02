@@ -43,6 +43,7 @@ import type {
 import type { ComputeResponse } from '@orvya/shared/calc/contracts';
 import { defaultInput } from '@orvya/shared/calc/presentation/defaults';
 import { currencySymbol } from '@orvya/shared/calc/engine/currency';
+import { DEFAULT_CUTOVER_12, DEFAULT_LEGAL_RATE_START } from '@orvya/shared/calc/engine/interest';
 import { INDEX_CODES } from '@orvya/shared/calc/engine/types';
 import {
   INDEX_LABELS,
@@ -492,7 +493,7 @@ function InterestCard({ input, change }: SectionProps) {
         kind === 'COUNTING'
           ? { kind, ratePct: '1', period: 'MONTH', compound: false, proRata: true }
           : kind === 'LEGAL_RATE_12_6'
-            ? { kind, cutover12Date: '2003-02-12', legalRateStartDate: '2024-08-30' }
+            ? { kind, cutover12Date: DEFAULT_CUTOVER_12, legalRateStartDate: DEFAULT_LEGAL_RATE_START }
             : ({ kind } as InterestRule),
     });
   return (
@@ -533,14 +534,14 @@ function InterestCard({ input, change }: SectionProps) {
               <Field label="Início dos juros de 12%" htmlFor="calc-cutover">
                 <DateInput
                   id="calc-cutover"
-                  value={interest.cutover12Date ?? '2003-02-12'}
+                  value={interest.cutover12Date ?? DEFAULT_CUTOVER_12}
                   onChange={(value) => change({ interest: { ...interest, cutover12Date: value ?? '' } })}
                 />
               </Field>
               <Field label="Início da Taxa Legal" htmlFor="calc-legal">
                 <DateInput
                   id="calc-legal"
-                  value={interest.legalRateStartDate ?? '2024-08-30'}
+                  value={interest.legalRateStartDate ?? DEFAULT_LEGAL_RATE_START}
                   onChange={(value) => change({ interest: { ...interest, legalRateStartDate: value ?? '' } })}
                 />
               </Field>

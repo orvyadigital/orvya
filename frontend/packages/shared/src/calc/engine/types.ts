@@ -67,7 +67,7 @@ export type InterestRule =
       proRata: boolean;
     }
   | { kind: 'LEGAL_RATE_TEMA1368' }
-  // datas padrão: cutover12Date = 2003-02-12; legalRateStartDate = 2024-08-30
+  // datas padrão: cutover12Date = 2003-01-11; legalRateStartDate = 2024-08-30
   | {
       kind: 'LEGAL_RATE_12_6';
       cutover12Date?: LocalDate;

@@ -110,6 +110,15 @@ describe('componentes compartilhados do formulário', () => {
   });
 });
 
+describe('juros de 6% e 12%', () => {
+  it('sugere o início dos 12% na vigência do Código Civil de 2002', async () => {
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('Modalidade'), { target: { value: 'LEGAL_RATE_12_6' } });
+    expect((screen.getByLabelText('Início dos juros de 12%') as HTMLInputElement).value).toBe('11/01/2003');
+    expect((screen.getByLabelText('Início da Taxa Legal') as HTMLInputElement).value).toBe('30/08/2024');
+  });
+});
+
 describe('textos do servidor e datas', () => {
   it('mostra a cobertura da série em dd/mm/aaaa', async () => {
     renderPage();

@@ -19,7 +19,7 @@ import type { IndexProvider } from './provider';
 
 export const TEMA1368_FIRST_DATE: LocalDate = '1995-03-01'; // DV-04
 export const RATE_6_12_FIRST_DATE: LocalDate = '1964-10-01';
-export const DEFAULT_CUTOVER_12: LocalDate = '2003-02-12'; // DV-12
+export const DEFAULT_CUTOVER_12: LocalDate = '2003-01-11'; // vigência do Código Civil de 2002 (art. 2.044)
 export const DEFAULT_LEGAL_RATE_START: LocalDate = '2024-08-30';
 export const SAVINGS_FIRST_DATE: LocalDate = '1991-02-01'; // DV-06
 export const SAVINGS_NEW_RULE_DATE: LocalDate = '2012-05-04';

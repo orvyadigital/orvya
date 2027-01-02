@@ -111,16 +111,14 @@ export function validateInput(raw: unknown): CalculationInput {
       fail('INVALID_FIELD', { field });
       return undefined;
     };
-    const cutover12Date = opt(ri.cutover12Date, 'interest.cutover12Date');
-    const legalRateStartDate = opt(ri.legalRateStartDate, 'interest.legalRateStartDate');
-    if ((cutover12Date ?? DEFAULT_CUTOVER_12) >= (legalRateStartDate ?? DEFAULT_LEGAL_RATE_START)) {
+    const cutover12Date = opt(ri.cutover12Date, 'interest.cutover12Date') ?? DEFAULT_CUTOVER_12;
+    const legalRateStartDate =
+      opt(ri.legalRateStartDate, 'interest.legalRateStartDate') ?? DEFAULT_LEGAL_RATE_START;
+    if (cutover12Date >= legalRateStartDate) {
       fail('INVALID_FIELD', { field: 'interest.cutover12Date' }); // 12% precisa começar antes da Taxa Legal
     }
-    interest = {
-      kind,
-      ...(cutover12Date ? { cutover12Date } : {}),
-      ...(legalRateStartDate ? { legalRateStartDate } : {}),
-    };
+    // As datas ficam na regra mesmo quando são as padrão: o cálculo salvo não muda se o padrão mudar.
+    interest = { kind, cutover12Date, legalRateStartDate };
   } else {
     interest = { kind } as InterestRule;
   }

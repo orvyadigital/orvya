@@ -92,10 +92,25 @@ class CalculationsService
         ], $i['items']);
     }
 
+    /**
+     * Cálculo gravado sem o início dos juros de 12% é de quando o padrão era 12/02/2003: segue com a data com que foi feito.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    private static function withSavedCutover(array $input): array
+    {
+        if (($input['interest']['kind'] ?? null) === 'LEGAL_RATE_12_6') {
+            $input['interest'] += ['cutover12Date' => '2003-02-12'];
+        }
+
+        return $input;
+    }
+
     /** @return array<string, mixed> */
     private static function inputOf(DebtCalculation $r): array
     {
-        return Validate::validateInput([
+        return Validate::validateInput(self::withSavedCutover([
             'description' => $r->description,
             'updateDate' => Dates::dbDateToKey($r->updateDate),
             'index' => $r->indexCode,
@@ -113,7 +128,7 @@ class CalculationsService
                 'description' => $i->description,
                 'kind' => $i->kind,
             ])->all(),
-        ]);
+        ]));
     }
 
     /** Só o que entra na conta e na memória, com os valores nas duas casas em que voltam do banco. @param array<string, mixed> $input @return array<string, mixed> */
@@ -298,7 +313,7 @@ class CalculationsService
         $r = DebtCalculationResult::query()->where('calculationId', $row->id)->orderByDesc('computedAt')->orderByDesc('id')->first();
 
         return $r === null ? null : [
-            'input' => ['description' => $row->description] + $r->inputSnapshot,
+            'input' => self::withSavedCutover(['description' => $row->description] + $r->inputSnapshot),
             'result' => $r->resultJson,
             'computedAt' => Dates::iso($r->computedAt),
             'indexVersions' => $r->indexVersions,

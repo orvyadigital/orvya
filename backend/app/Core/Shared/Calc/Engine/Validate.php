@@ -169,14 +169,13 @@ final class Validate
 
                 return null;
             };
-            $cutover12Date = $opt($ri['cutover12Date'] ?? null, 'interest.cutover12Date');
-            $legalRateStartDate = $opt($ri['legalRateStartDate'] ?? null, 'interest.legalRateStartDate');
-            if (strcmp($cutover12Date ?? Interest::DEFAULT_CUTOVER_12, $legalRateStartDate ?? Interest::DEFAULT_LEGAL_RATE_START) >= 0) {
+            $cutover12Date = $opt($ri['cutover12Date'] ?? null, 'interest.cutover12Date') ?? Interest::DEFAULT_CUTOVER_12;
+            $legalRateStartDate = $opt($ri['legalRateStartDate'] ?? null, 'interest.legalRateStartDate') ?? Interest::DEFAULT_LEGAL_RATE_START;
+            if (strcmp($cutover12Date, $legalRateStartDate) >= 0) {
                 $fail('INVALID_FIELD', ['field' => 'interest.cutover12Date']); // 12% precisa começar antes da Taxa Legal
             }
-            $interest = ['kind' => $kind]
-                + ($cutover12Date !== null ? ['cutover12Date' => $cutover12Date] : [])
-                + ($legalRateStartDate !== null ? ['legalRateStartDate' => $legalRateStartDate] : []);
+            // As datas ficam na regra mesmo quando são as padrão: o cálculo salvo não muda se o padrão mudar.
+            $interest = ['kind' => $kind, 'cutover12Date' => $cutover12Date, 'legalRateStartDate' => $legalRateStartDate];
         } else {
             $interest = ['kind' => $kind];
         }

@@ -125,4 +125,31 @@ describe('independent arithmetic and civil-date oracle', () => {
     const factorExcess = halfEven(18n * 100000000n, 100n * 365n);
     expect(result.items[0].interest).toBe(money(halfEven(3650000n * factorExcess, 100000000n)));
   });
+  it('starts the 12% rate with the 2002 Civil Code when no date is given', () => {
+    const valid = validateInput(
+      input({
+        updateDate: '2003-01-13',
+        items: [item('36500', '2003-01-10')],
+        interest: { kind: 'LEGAL_RATE_12_6', cutover12Date: '' },
+      }),
+    );
+    expect(valid.interest).toEqual({
+      kind: 'LEGAL_RATE_12_6',
+      cutover12Date: '2003-01-11',
+      legalRateStartDate: '2024-08-30',
+    });
+    const result = calculate(
+      valid,
+      new InMemoryProvider({
+        TAXA_LEGAL: {
+          periodicity: 'MONTHLY',
+          firstDate: '2024-08-30',
+          coveredThrough: '2024-08-30',
+          values: {},
+        },
+      }),
+    );
+    // 10/01 at 6%/365 (6.00), 11/01 and 12/01 at 12%/365 (12.00 each).
+    expect(result.items[0].interest).toBe('30.00');
+  });
 });

@@ -4035,7 +4035,7 @@
       }
     },
     {
-      "name": "transicao-2003-02-11",
+      "name": "transicao-2003-01-10",
       "input": {
         "description": "Paridade com origem",
         "updateDate": "2024-10-01",
@@ -4049,7 +4049,7 @@
         "items": [
           {
             "seq": 1,
-            "date": "2003-02-11",
+            "date": "2003-01-10",
             "value": "1000.01",
             "interestFrom": null,
             "description": "Parcela",
@@ -4069,7 +4069,7 @@
         "items": [
           {
             "seq": 1,
-            "date": "2003-02-11",
+            "date": "2003-01-10",
             "description": "Parcela",
             "value": "1000.01",
             "isPayment": false,
@@ -4078,48 +4078,48 @@
             "updatedValue": "1000.01",
             "competenceFrom": null,
             "competenceTo": null,
-            "interestFrom": "2003-02-11",
+            "interestFrom": "2003-01-10",
             "interestTo": "2024-10-01",
-            "interestDays": 7903,
-            "interestMonths": 260,
-            "interestFactor": "3.58538422",
-            "interest": "2585.41",
+            "interestDays": 7935,
+            "interestMonths": 261,
+            "interestFactor": "3.59590477",
+            "interest": "2595.93",
             "penalty": "0",
             "penaltyDisplay": "0.00",
-            "total": "3585.42",
-            "totalDisplay": "3585.42"
+            "total": "3595.94",
+            "totalDisplay": "3595.94"
           }
         ],
         "costs": [],
         "columnTotals": {
           "value": "1000.01",
           "updatedValue": "1000.01",
-          "interest": "2585.41",
+          "interest": "2595.93",
           "penalty": "0",
           "penaltyDisplay": "0.00",
-          "total": "3585.42",
-          "totalDisplay": "3585.42"
+          "total": "3595.94",
+          "totalDisplay": "3595.94"
         },
         "summary": {
-          "subtotal": "3585.42",
-          "subtotalDisplay": "3585.42",
+          "subtotal": "3595.94",
+          "subtotalDisplay": "3595.94",
           "attorneyFee": "0.00",
-          "subtotalAfterFees": "3585.42",
-          "subtotalAfterFeesDisplay": "3585.42",
+          "subtotalAfterFees": "3595.94",
+          "subtotalAfterFeesDisplay": "3595.94",
           "art523Fine": "0.00",
           "art523Fees": "0.00",
-          "subtotalAfter523": "3585.42",
-          "subtotalAfter523Display": "3585.42",
+          "subtotalAfter523": "3595.94",
+          "subtotalAfter523Display": "3595.94",
           "costsTotal": "0.00",
           "freeField": null,
-          "grandTotal": "3585.42",
-          "grandTotalDisplay": "3585.42"
+          "grandTotal": "3595.94",
+          "grandTotalDisplay": "3595.94"
         },
         "warnings": []
       }
     },
     {
-      "name": "transicao-2003-02-12",
+      "name": "transicao-2003-01-11",
       "input": {
         "description": "Paridade com origem",
         "updateDate": "2024-10-01",
@@ -4133,7 +4133,7 @@
         "items": [
           {
             "seq": 1,
-            "date": "2003-02-12",
+            "date": "2003-01-11",
             "value": "1000.01",
             "interestFrom": null,
             "description": "Parcela",
@@ -4153,7 +4153,7 @@
         "items": [
           {
             "seq": 1,
-            "date": "2003-02-12",
+            "date": "2003-01-11",
             "description": "Parcela",
             "value": "1000.01",
             "isPayment": false,
@@ -4162,48 +4162,48 @@
             "updatedValue": "1000.01",
             "competenceFrom": null,
             "competenceTo": null,
-            "interestFrom": "2003-02-12",
+            "interestFrom": "2003-01-11",
             "interestTo": "2024-10-01",
-            "interestDays": 7902,
-            "interestMonths": 260,
-            "interestFactor": "3.58521984",
-            "interest": "2585.25",
+            "interestDays": 7934,
+            "interestMonths": 261,
+            "interestFactor": "3.59574039",
+            "interest": "2595.77",
             "penalty": "0",
             "penaltyDisplay": "0.00",
-            "total": "3585.26",
-            "totalDisplay": "3585.26"
+            "total": "3595.78",
+            "totalDisplay": "3595.78"
           }
         ],
         "costs": [],
         "columnTotals": {
           "value": "1000.01",
           "updatedValue": "1000.01",
-          "interest": "2585.25",
+          "interest": "2595.77",
           "penalty": "0",
           "penaltyDisplay": "0.00",
-          "total": "3585.26",
-          "totalDisplay": "3585.26"
+          "total": "3595.78",
+          "totalDisplay": "3595.78"
         },
         "summary": {
-          "subtotal": "3585.26",
-          "subtotalDisplay": "3585.26",
+          "subtotal": "3595.78",
+          "subtotalDisplay": "3595.78",
           "attorneyFee": "0.00",
-          "subtotalAfterFees": "3585.26",
-          "subtotalAfterFeesDisplay": "3585.26",
+          "subtotalAfterFees": "3595.78",
+          "subtotalAfterFeesDisplay": "3595.78",
           "art523Fine": "0.00",
           "art523Fees": "0.00",
-          "subtotalAfter523": "3585.26",
-          "subtotalAfter523Display": "3585.26",
+          "subtotalAfter523": "3595.78",
+          "subtotalAfter523Display": "3595.78",
           "costsTotal": "0.00",
           "freeField": null,
-          "grandTotal": "3585.26",
-          "grandTotalDisplay": "3585.26"
+          "grandTotal": "3595.78",
+          "grandTotalDisplay": "3595.78"
         },
         "warnings": []
       }
     },
     {
-      "name": "transicao-2003-02-13",
+      "name": "transicao-2003-01-12",
       "input": {
         "description": "Paridade com origem",
         "updateDate": "2024-10-01",
@@ -4217,7 +4217,7 @@
         "items": [
           {
             "seq": 1,
-            "date": "2003-02-13",
+            "date": "2003-01-12",
             "value": "1000.01",
             "interestFrom": null,
             "description": "Parcela",
@@ -4237,7 +4237,7 @@
         "items": [
           {
             "seq": 1,
-            "date": "2003-02-13",
+            "date": "2003-01-12",
             "description": "Parcela",
             "value": "1000.01",
             "isPayment": false,
@@ -4246,42 +4246,42 @@
             "updatedValue": "1000.01",
             "competenceFrom": null,
             "competenceTo": null,
-            "interestFrom": "2003-02-13",
+            "interestFrom": "2003-01-12",
             "interestTo": "2024-10-01",
-            "interestDays": 7901,
-            "interestMonths": 260,
-            "interestFactor": "3.58489107",
-            "interest": "2584.92",
+            "interestDays": 7933,
+            "interestMonths": 261,
+            "interestFactor": "3.59541162",
+            "interest": "2595.44",
             "penalty": "0",
             "penaltyDisplay": "0.00",
-            "total": "3584.93",
-            "totalDisplay": "3584.93"
+            "total": "3595.45",
+            "totalDisplay": "3595.45"
           }
         ],
         "costs": [],
         "columnTotals": {
           "value": "1000.01",
           "updatedValue": "1000.01",
-          "interest": "2584.92",
+          "interest": "2595.44",
           "penalty": "0",
           "penaltyDisplay": "0.00",
-          "total": "3584.93",
-          "totalDisplay": "3584.93"
+          "total": "3595.45",
+          "totalDisplay": "3595.45"
         },
         "summary": {
-          "subtotal": "3584.93",
-          "subtotalDisplay": "3584.93",
+          "subtotal": "3595.45",
+          "subtotalDisplay": "3595.45",
           "attorneyFee": "0.00",
-          "subtotalAfterFees": "3584.93",
-          "subtotalAfterFeesDisplay": "3584.93",
+          "subtotalAfterFees": "3595.45",
+          "subtotalAfterFeesDisplay": "3595.45",
           "art523Fine": "0.00",
           "art523Fees": "0.00",
-          "subtotalAfter523": "3584.93",
-          "subtotalAfter523Display": "3584.93",
+          "subtotalAfter523": "3595.45",
+          "subtotalAfter523Display": "3595.45",
           "costsTotal": "0.00",
           "freeField": null,
-          "grandTotal": "3584.93",
-          "grandTotalDisplay": "3584.93"
+          "grandTotal": "3595.45",
+          "grandTotalDisplay": "3595.45"
         },
         "warnings": []
       }

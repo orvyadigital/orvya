@@ -303,6 +303,23 @@ class CalculationsTest extends TestCase
         $this->assertTrue($rejected, 'snapshot deveria ser imutável no banco');
     }
 
+    public function test_calculo_gravado_sem_o_inicio_dos_12_por_cento_segue_com_a_data_com_que_foi_feito(): void
+    {
+        $c = $this->a['client'];
+        $id = $this->createCalc(self::input(['interest' => ['kind' => 'LEGAL_RATE_12_6', 'cutover12Date' => '']]));
+        $this->assertSame('2003-01-11', $c->get("/calculations/$id")->json('input.interest.cutover12Date'));
+
+        // Antes, a data apagada na tela não ia para o banco, e a conta saía com 12/02/2003.
+        $rule = ['kind' => 'LEGAL_RATE_12_6', 'legalRateStartDate' => '2024-08-30'];
+        DebtCalculation::admin()->findOrFail($id)->update(['interestRule' => $rule, 'status' => 'COMPUTED']);
+        DebtCalculationResult::admin()->create(['tenantId' => $this->a['tenant']->id, 'calculationId' => $id, 'engineVersion' => 'teste', 'inputSnapshot' => ['interest' => $rule], 'resultJson' => ['v' => 1], 'indexVersions' => ['v' => 1], 'grandTotal' => '1000', 'grandTotalDisplay' => '1000.00']);
+        $saved = $c->get("/calculations/$id");
+        $this->assertSame('2003-02-12', $saved->json('input.interest.cutover12Date'));
+        $this->assertSame('2003-02-12', $saved->json('lastResult.input.interest.cutover12Date'));
+        $this->assertSame(200, $c->put("/calculations/$id", ['input' => $saved->json('input')])->status());
+        $this->assertSame('COMPUTED', $c->get("/calculations/$id")->json('status'));
+    }
+
     public function test_recusa_edicao_de_versao_antiga_sem_apagar_alteracoes(): void
     {
         $c = $this->a['client'];
