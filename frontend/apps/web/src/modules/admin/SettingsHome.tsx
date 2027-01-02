@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '@orvya/ui/lib/utils';
+import { SettingsSearch } from './SettingsSearch';
 import { useSettingsGroups, type SettingsGroup, type SettingsTone } from './adminTabs';
 
 const TONES: Record<SettingsTone, string> = {
@@ -10,14 +11,16 @@ const TONES: Record<SettingsTone, string> = {
   neutral: 'bg-muted text-foreground',
 };
 
-/** Início das Configurações (02/01/2027, pedido do dono, como na Intercom): um cartão por página, nos grupos do menu. */
+/** Início das Configurações (02/01/2027, pedido do dono, como na Intercom): a pesquisa e um cartão por página, nos grupos do menu. */
 export default function SettingsHome() {
   const groups = useSettingsGroups();
   return (
     <div className="@container/settings flex flex-col gap-8">
-      {groups.map((group) => (
-        <Group key={group.key} group={group} />
-      ))}
+      <SettingsSearch groups={groups}>
+        {groups.map((group) => (
+          <Group key={group.key} group={group} />
+        ))}
+      </SettingsSearch>
     </div>
   );
 }

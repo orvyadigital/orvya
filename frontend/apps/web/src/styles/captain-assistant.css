@@ -345,7 +345,7 @@
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   overflow-y: auto;
   padding: 12px;
 }
@@ -374,11 +374,11 @@
 /* Itens e conversas do menu no desenho do menu lateral do app (23/12/2026, pedido do dono): o item usa a classe de lá
    (sidebarNavigationItemClass); a conversa repete as medidas e as cores. */
 .captain-breeze-nav-item {
-  font-size: 14px !important;
+  font-size: 13px !important;
   font-weight: 500 !important;
 }
 .captain-breeze-recent {
-  font-size: 14px !important;
+  font-size: 13px !important;
   font-weight: 400 !important;
 }
 .captain-breeze-recent {
@@ -389,9 +389,9 @@
   height: 32px;
   padding: 0 8px 0 12px;
   border: 0;
-  border-radius: var(--rhea-radius);
+  border-radius: 8px;
   background: transparent;
-  color: var(--sidebar-foreground);
+  color: var(--side-ink);
   text-align: left;
   cursor: pointer;
 }
@@ -399,14 +399,14 @@
    no ⋯ ou com o menu dele aberto) e o botão não ganha fundo próprio. A conversa aberta fica em branco com sombra, como no menu. */
 .captain-breeze-recent-row:is(:hover, :has([aria-expanded='true'])) > .captain-breeze-recent,
 .captain-breeze-recent:hover {
-  background: var(--sidebar-accent);
-  color: var(--sidebar-accent-foreground);
+  background: var(--side-hover);
+  color: var(--side-ink);
 }
 .captain-breeze-recent-row > .captain-breeze-recent[aria-current='page'],
 .captain-breeze-recent-row:is(:hover, :has([aria-expanded='true']))
   > .captain-breeze-recent[aria-current='page'] {
   background: var(--sidebar-current);
-  box-shadow: var(--rhea-shadow-current);
+  box-shadow: var(--side-current-shadow);
 }
 
 /* Linhas de conversa, no menu e na lista Conversas (23/12/2026, pedido do dono): em repouso o título usa a linha toda e o

@@ -55,7 +55,7 @@ export function InboxNav({
   const other = state.tagId || state.assignedToId || state.teamId || state.connectionId;
   const numbers = summary.connections.length > 1 ? summary.connections : [];
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="side-nav-strong flex min-h-0 flex-1 flex-col">
       <header className="wa-bar">
         <h1 className="wa-title wa-title-boxes">Caixa de entrada</h1>
         {onNew && (
@@ -75,8 +75,8 @@ export function InboxNav({
           </IconButton>
         )}
       </header>
-      <nav aria-label="Caixas" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2">
-        <button type="button" className={BOX} onClick={onSearch}>
+      <nav aria-label="Caixas" className="side-nav-list">
+        <button type="button" className={`${BOX} mb-2`} onClick={onSearch}>
           <Icon name="search" aria-hidden />
           <span className="min-w-0 flex-1 truncate">Pesquisar</span>
         </button>
@@ -146,7 +146,7 @@ export function InboxNav({
           ))}
         </Section>
       </nav>
-      <footer className="shrink-0 p-2">
+      <footer className="side-nav-foot">
         <Dropdown
           trigger={(p) => (
             <button
@@ -157,10 +157,10 @@ export function InboxNav({
                 else if (menuRef) menuRef.current = node;
               }}
               type="button"
-              className={BOX}
+              className="side-nav-manage"
             >
-              <Icon name="cog" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">Gerenciar</span>
+              <Icon name="list" aria-hidden />
+              <span>Gerenciar</span>
             </button>
           )}
           items={[
@@ -202,7 +202,7 @@ function BoxItem({
     <button type="button" className={BOX} aria-current={current || undefined} onClick={onClick}>
       {icon}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {!!count && <Counter value={count} className="shrink-0" />}
+      {count !== undefined && <Counter value={count} className="shrink-0" />}
     </button>
   );
 }
@@ -223,7 +223,7 @@ function Section({
   const listId = `wa-section-${id}`;
   if (hidden) return null;
   return (
-    <section aria-label={title} className="shrink-0 pt-3">
+    <section aria-label={title} className="shrink-0 pt-3 pb-1">
       <button
         type="button"
         className="sidebar-nav-label w-full cursor-pointer justify-between"
@@ -234,7 +234,7 @@ function Section({
         {title}
         <Icon name={open ? 'angle-down' : 'angle-right'} className="size-4" aria-hidden />
       </button>
-      <div id={listId} hidden={!open} className={open ? 'flex flex-col gap-0.5' : undefined}>
+      <div id={listId} hidden={!open} className={open ? 'mt-2 ml-1 flex flex-col gap-1' : undefined}>
         {children}
       </div>
     </section>

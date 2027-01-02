@@ -4,8 +4,8 @@ Tudo o que se configura no Orvya fica em `/app/config`, num menu só, na organiz
 
 ## Como é
 
-- **Início** (`SettingsHome.tsx`): um cartão por configuração, nos mesmos grupos do menu.
-- **Menu secundário**: pesquisa, Início e grupos que abrem os itens no próprio lugar. O grupo da página aberta já vem aberto. O botão do cabeçalho recolhe o menu, e a escolha fica lembrada no navegador; abaixo de 1024 px, ele abre o menu numa gaveta. O alfinete de cada item o fixa no menu principal.
+- **Início** (`SettingsHome.tsx`): a pesquisa das configurações e um cartão por configuração, nos mesmos grupos do menu.
+- **Menu secundário**: Início e grupos que abrem os itens no próprio lugar. O grupo da página aberta já vem aberto. O botão do cabeçalho recolhe o menu, e a escolha fica lembrada no navegador; abaixo de 1024 px, ele abre o menu numa gaveta. O alfinete de cada item o fixa no menu principal.
 - **Página**: o título e as ações ficam no cabeçalho, preso no alto. Os formulários são cartões com a explicação à esquerda e os campos à direita; o Salvar fica no cabeçalho, apagado enquanto nada muda.
 - **Nos módulos**, a engrenagem ("Gerenciar") leva às configurações do assunto.
 

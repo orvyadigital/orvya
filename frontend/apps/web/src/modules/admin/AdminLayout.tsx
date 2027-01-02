@@ -1,16 +1,14 @@
 import { useEffect, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Icon } from '@orvya/ui';
 import { SideNavGroup, SideNavLayout, SideNavLink, SideNavList } from '@/components/SideNav';
 import { configKey, pinItem, placeItem } from '@/layouts/navLayout';
 import { useNavLayout } from '@/layouts/useNavLayout';
 import { usePerms } from '@/lib/auth';
-import { SettingsSearch } from './SettingsSearch';
 import { SETTINGS_HOME, findSetting, useSettingsGroups, type SettingsGroup } from './adminTabs';
 
 /**
- * Moldura das Configurações (02/01/2027, pedido do dono, no método da Intercom): à esquerda, a pesquisa, o Início e os grupos,
- * que abrem os itens no próprio lugar; à direita, a página, com o título e a ação principal no cabeçalho. O item aberto vem do
+ * Moldura das Configurações (02/01/2027, pedido do dono, no método da Intercom): à esquerda, o Início e os grupos, que
+ * abrem os itens no próprio lugar; à direita, a página, com o título e a ação principal no cabeçalho. O item aberto vem do
  * endereço. Vale também para as páginas de outros módulos; quem chega por eles e não acessa a configuração vê só a página.
  */
 export function AdminLayout({
@@ -36,11 +34,7 @@ export function AdminLayout({
     <SideNavLayout
       id="settings"
       menuTitle="Configurações"
-      menu={
-        <SettingsSearch groups={groups}>
-          <SettingsNav groups={groups} current={current?.key} home={home} />
-        </SettingsSearch>
-      }
+      menu={<SettingsNav groups={groups} current={current?.key} home={home} />}
       title={title ?? current?.label ?? (home ? 'Início' : 'Configurações')}
     >
       {children}
@@ -61,7 +55,7 @@ function SettingsNav({
   const [nav, saveNav] = useNavLayout();
   return (
     <SideNavList id="settings" label="Seções das configurações">
-      <SideNavLink to={SETTINGS_HOME} label="Início" icon={<Icon name="home" aria-hidden />} current={home} />
+      <SideNavLink to={SETTINGS_HOME} label="Início" current={home} />
       {groups.map((group) => (
         <SideNavGroup
           key={group.key}

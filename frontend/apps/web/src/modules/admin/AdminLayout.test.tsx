@@ -2,9 +2,11 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
+import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import { AdminLayout } from './AdminLayout';
+import SettingsHome from './SettingsHome';
 
 const access = vi.hoisted(() => ({ admin: true }));
 vi.mock('@/lib/auth', async (original) => ({
@@ -24,7 +26,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(path: string) {
+function open(path: string, page: ReactNode = <p>Conteúdo</p>) {
   vi.spyOn(api, 'get').mockResolvedValue({} as never);
   const Address = () => {
     const { pathname, hash } = useLocation();
@@ -34,9 +36,7 @@ function open(path: string) {
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <FeedbackProvider>
         <MemoryRouter initialEntries={[path]}>
-          <AdminLayout>
-            <p>Conteúdo</p>
-          </AdminLayout>
+          <AdminLayout>{page}</AdminLayout>
           <Address />
         </MemoryRouter>
       </FeedbackProvider>
@@ -71,11 +71,17 @@ it('o botão do cabeçalho recolhe o menu e o mostra de novo', () => {
   expect(screen.getByRole('navigation', { name: 'Seções das configurações' })).toBeTruthy();
 });
 
-it('a pesquisa acha a configuração sem acento e leva direto à seção', () => {
-  open('/app/config/teams');
+it('a pesquisa do Início acha a configuração sem acento e leva direto à seção', () => {
+  open('/app/config', <SettingsHome />);
   const search = screen.getByRole('searchbox', { name: 'Pesquisar configurações' });
   fireEvent.change(search, { target: { value: 'fuso horario' } });
   expect(screen.getByRole('link', { name: /^Fuso horário/ })).toBeTruthy();
+  fireEvent.change(search, { target: { value: 'cobrancas' } });
+  expect(
+    within(screen.getByRole('list', { name: 'Configurações encontradas' }))
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href')),
+  ).toEqual(expect.arrayContaining(['/app/integrations/asaas', '/app/integrations/efi']));
   fireEvent.change(search, { target: { value: 'limpar os dados' } });
   fireEvent.keyDown(search, { key: 'Enter' });
   expect(screen.getByText('/app/config/office#perigo')).toBeTruthy();
@@ -88,6 +94,10 @@ it('quem não administra o escritório vê só o que pode mudar', () => {
   open('/app/profile/identification');
   expect(menu().getByRole('link', { name: 'Meu perfil' }).getAttribute('aria-current')).toBe('page');
   expect(menu().queryByRole('button', { name: 'Escritório' })).toBeNull();
+  // A pesquisa fica só no Início, e não no menu.
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  cleanup();
+  open('/app/config', <SettingsHome />);
   fireEvent.change(screen.getByRole('searchbox', { name: 'Pesquisar configurações' }), {
     target: { value: 'logotipo' },
   });

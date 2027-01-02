@@ -39,7 +39,7 @@
 }
 @media (min-width: 1024px) {
   .wa-nav {
-    flex: 0 0 220px;
+    flex: 0 0 236px;
   }
   /* Largura ajustável (ListResizer.tsx, de 260 a 480 px): a lista encolhe até 260 px antes de a conversa perder os 380. */
   .wa-list {
@@ -117,9 +117,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Na coluna das caixas, de 220 px, o nome inteiro cabe ao lado do "+" em 18 px. */
+/* O nome das caixas alinha com os ícones dos itens, a 24 px da borda. */
 .wa-title-boxes {
-  font-size: 18px;
+  padding-left: 12px;
+  letter-spacing: -0.4px;
 }
 /* Gaveta com as caixas ou os detalhes: os dois já têm o próprio botão de fechar. */
 .wa-drawer [data-modal-close] {

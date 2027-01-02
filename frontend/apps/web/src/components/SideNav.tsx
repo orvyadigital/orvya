@@ -19,7 +19,8 @@ const openGroups = new Map<string, boolean>();
 const scrolls = new Map<string, number>();
 
 /**
- * Página com menu secundário (02/01/2027, pedido do dono, no método da Intercom): dois blocos, o menu, preso, e a página. O
+ * Página com menu secundário (02/01/2027, pedido do dono, no método e nas medidas da Intercom: `.side-nav`, em app-rhea.css):
+ * dois blocos, o menu, preso, e a página. O
  * cabeçalho da página, de 64 px e preso, traz o botão que recolhe o menu (lembrado neste navegador), o título e as ações
  * (`SettingsActions`). Em tela estreita, o mesmo botão abre o menu numa gaveta.
  */
@@ -56,11 +57,9 @@ export function SideNavLayout({
         {open && (
           <div
             key="menu"
-            className="app-block sticky top-(--side-top) flex h-(--side-height) w-55 shrink-0 flex-col px-2 pb-2"
+            className="app-block side-nav sticky top-(--side-top) flex h-(--side-height) w-57.5 shrink-0 flex-col overflow-hidden"
           >
-            <h2 className="m-0 flex h-16 shrink-0 items-center px-2.5 text-xl leading-7 font-semibold">
-              {menuTitle}
-            </h2>
+            <h2 className="side-nav-title">{menuTitle}</h2>
             {menu}
           </div>
         )}
@@ -102,9 +101,9 @@ export function SideNavLayout({
       </div>
       {!wide && (
         <Sheet open={drawer} onOpenChange={setDrawer}>
-          <SheetContent side="left" aria-describedby={undefined} className="w-72 gap-0 px-2 pb-2">
-            <SheetHeader className="flex h-16 shrink-0 justify-center px-2.5 py-0">
-              <SheetTitle className="text-xl leading-7 font-semibold">{menuTitle}</SheetTitle>
+          <SheetContent side="left" aria-describedby={undefined} className="side-nav w-72 gap-0 p-0">
+            <SheetHeader className="shrink-0 p-0">
+              <SheetTitle className="side-nav-title">{menuTitle}</SheetTitle>
             </SheetHeader>
             {menu}
           </SheetContent>
@@ -123,7 +122,7 @@ export function SideNavList({ id, label, children }: { id: string; label: string
         if (node) node.scrollTop = scrolls.get(id) ?? 0;
       }}
       onScroll={(event) => scrolls.set(id, event.currentTarget.scrollTop)}
-      className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto"
+      className="side-nav-list"
     >
       {children}
     </nav>
@@ -149,7 +148,7 @@ export function SideNavGroup({
   }, [current]);
   const listId = `side-nav-${id}`;
   return (
-    <section aria-label={label} className="shrink-0 pt-1">
+    <section aria-label={label} className="shrink-0 pt-2">
       <button
         type="button"
         className="sidebar-nav-label w-full cursor-pointer justify-between"
@@ -163,12 +162,7 @@ export function SideNavGroup({
         <span className="min-w-0 truncate">{label}</span>
         <Icon name={open ? 'angle-down' : 'angle-right'} className="size-4 shrink-0" aria-hidden />
       </button>
-      <ul
-        id={listId}
-        aria-label={label}
-        hidden={!open}
-        className={cn('m-0 list-none p-0', open && 'flex flex-col gap-0.5')}
-      >
+      <ul id={listId} aria-label={label} hidden={!open} className="m-0 list-none p-0">
         {children}
       </ul>
     </section>
@@ -180,7 +174,7 @@ export interface SideNavPin {
   toggle: () => void;
 }
 
-/** Item do menu, no desenho dos itens do menu principal (app-rhea.css). Com `pin`, pode ser fixado nele. */
+/** Item do menu (app-rhea.css). Sem `icon`, é um item solto, no peso dos títulos dos grupos. Com `pin`, pode ser fixado no menu principal. */
 export function SideNavLink({
   to,
   label,
@@ -190,21 +184,21 @@ export function SideNavLink({
 }: {
   to: string;
   label: string;
-  icon: ReactNode;
+  icon?: ReactNode;
   current: boolean;
   pin?: SideNavPin;
 }) {
   const action = pin?.pinned ? `Desafixar ${label} do menu principal` : `Fixar ${label} no menu principal`;
   return (
-    <div className="group/side relative">
+    <div className="side-nav-row group/side relative">
       <Link
         to={to}
         aria-current={current ? 'page' : undefined}
         className={cn(
           sidebarNavigationItemClass,
           'no-underline',
+          !icon && 'side-nav-top',
           pin && 'group-focus-within/side:pr-8! group-hover/side:pr-8! pointer-coarse:pr-8!',
-          !current && 'group-hover/side:bg-sidebar-accent!',
         )}
       >
         {icon}

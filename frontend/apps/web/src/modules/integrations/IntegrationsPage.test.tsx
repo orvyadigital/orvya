@@ -132,20 +132,6 @@ describe('integrações do escritório', () => {
     );
   });
 
-  it('a pesquisa de configurações leva direto à integração', async () => {
-    access.financial = true;
-    renderPage('/app/integrations', [account]);
-    fireEvent.change(await screen.findByRole('searchbox', { name: 'Pesquisar configurações' }), {
-      target: { value: 'cobrancas' },
-    });
-    const found = screen.getByRole('list', { name: 'Configurações encontradas' });
-    expect(
-      within(found)
-        .getAllByRole('link')
-        .map((link) => link.getAttribute('href')),
-    ).toEqual(expect.arrayContaining(['/app/integrations/asaas', '/app/integrations/efi']));
-  });
-
   it('sem acesso ao financeiro, não pede as contas (evita o 403) e esconde Asaas e Efí Bank', async () => {
     access.admin = false;
     const get = renderPage();

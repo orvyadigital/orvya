@@ -45,7 +45,7 @@ function findSettings(groups: SettingsGroup[], term: string): Found[] {
     .slice(0, LIMIT);
 }
 
-/** Pesquisa de configurações: com um termo, os resultados entram no lugar do menu e levam direto à configuração. */
+/** Pesquisa de configurações: com um termo, os resultados entram no lugar dos cartões do Início e levam direto à configuração. */
 export function SettingsSearch({ groups, children }: { groups: SettingsGroup[]; children: ReactNode }) {
   const navigate = useNavigate();
   const [term, setTerm] = useState('');
@@ -57,7 +57,7 @@ export function SettingsSearch({ groups, children }: { groups: SettingsGroup[]; 
         onChange={setTerm}
         inputLabel="Pesquisar configurações"
         placeholder="Pesquisar configurações"
-        className="mb-2 w-full shrink-0"
+        className="w-full max-w-md"
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || !found.length) return;
           event.preventDefault();
@@ -68,16 +68,13 @@ export function SettingsSearch({ groups, children }: { groups: SettingsGroup[]; 
       {!term.trim() ? (
         children
       ) : found.length ? (
-        <ul
-          aria-label="Configurações encontradas"
-          className="m-0 flex min-h-0 flex-1 list-none flex-col gap-0.5 overflow-y-auto p-0"
-        >
+        <ul aria-label="Configurações encontradas" className="m-0 grid max-w-2xl list-none gap-0.5 p-0">
           {found.map((entry) => (
             <li key={entry.key}>
               <Link
                 to={entry.to}
                 onClick={() => setTerm('')}
-                className="block rounded-(--rhea-radius) px-2.5 py-1.5 text-sidebar-foreground no-underline outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                className="block rounded-lg px-3 py-2 text-foreground no-underline outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="block text-sm font-medium">{entry.label}</span>
                 <span className="block text-xs text-muted-foreground">{entry.place}</span>
@@ -86,7 +83,7 @@ export function SettingsSearch({ groups, children }: { groups: SettingsGroup[]; 
           ))}
         </ul>
       ) : (
-        <p role="status" className="m-0 px-2.5 py-2 text-sm text-muted-foreground">
+        <p role="status" className="m-0 text-sm text-muted-foreground">
           Nenhuma configuração encontrada.
         </p>
       )}
