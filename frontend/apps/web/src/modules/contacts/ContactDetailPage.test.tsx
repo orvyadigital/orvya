@@ -164,7 +164,7 @@ it('a Visão geral mostra a linha do tempo e o que está em aberto, e filtra por
   );
 });
 
-it('a ficha tem o cartão do contato, o essencial do cadastro e o que está em aberto, que começa escondido', async () => {
+it('a ficha tem o cabeçalho do contato, os detalhes e o que está em aberto, que começa escondido', async () => {
   features.contactOverview = true;
   const get = renderTab('matters', (url) =>
     url === '/contacts/c1/peek'
@@ -177,12 +177,15 @@ it('a ficha tem o cartão do contato, o essencial do cadastro e o que está em a
       : { items: [], nextCursor: null, total: 0 },
   );
   expect(await screen.findByRole('heading', { level: 1, name: 'Ana' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Ações' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Adicionar ao contato' })).toBeTruthy();
-  const about = screen.getByRole('button', { name: 'Sobre este contato' });
-  expect(about.getAttribute('aria-expanded')).toBe('true');
-  fireEvent.click(about);
-  expect(about.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.getByRole('button', { name: 'Mais ações do contato' })).toBeTruthy();
+  const details = screen.getByRole('region', { name: 'Detalhes' });
+  expect(within(details).getByText('CPF')).toBeTruthy();
+  expect(within(details).getByRole('link', { name: 'Ver cadastro completo' }).getAttribute('href')).toBe(
+    '/app/contacts/c1/data',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
+  expect(await screen.findByRole('menuitem', { name: 'Tarefa' })).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
   expect(screen.queryByRole('region', { name: 'Processos' })).toBeNull();
   expect(get).not.toHaveBeenCalledWith('/contacts/c1/peek', undefined, expect.anything());
   fireEvent.click(screen.getByRole('button', { name: 'Mostrar o que está em aberto' }));
@@ -199,4 +202,12 @@ it('numa API sem a Visão geral, a ficha abre no Cadastro', async () => {
   expect(await screen.findByText('Identificação')).toBeTruthy();
   expect(screen.queryByText('Visão geral')).toBeNull();
   expect(get).not.toHaveBeenCalledWith('/contacts/c1/timeline', expect.anything(), expect.anything());
+});
+
+it('o botão da ficha escolhe o assunto do meio, com a quantidade de cada um', async () => {
+  renderTab('matters', () => ({ items: [], nextCursor: null, total: 0 }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Seção do contato: Processos' }));
+  expect((await screen.findByRole('menuitem', { name: /^Processos/ })).textContent).toContain('1.829');
+  fireEvent.click(screen.getByRole('menuitem', { name: /^Documentos/ }));
+  expect(await screen.findByRole('button', { name: 'Seção do contato: Documentos' })).toBeTruthy();
 });

@@ -10,6 +10,7 @@ import {
   Badge,
   Button,
   DescriptionList,
+  Dropdown,
   EmptyState,
   Field,
   FormSection,
@@ -66,7 +67,8 @@ import { CommentsPanel } from '@/modules/comments/CommentsPanel';
 import { ContactCaptainCard } from '@/modules/captain/CaptainCards';
 import type { DocumentItem } from '@/modules/documents/types';
 import { ContactOpenItems } from './ContactOpenItems';
-import { ContactAboutCard, ContactIdentityCard } from './ContactSidebar';
+import { ContactDetails, ContactHero } from './ContactSidebar';
+import { ContactsLayout } from './ContactsLayout';
 import { ContactTimeline } from './ContactTimeline';
 import { useContactOverview } from './useContactOverview';
 
@@ -118,36 +120,36 @@ function useRelated<T>(id: string, tab: string, filter?: { kind: string; keep: (
  * direita leva a largura dela a zero; quando ela está embaixo da esquerda, é a altura que vai a zero.
  */
 const COLUMNS = {
-  // A linha do tempo cabe na coluna do meio a partir de 1152 px.
+  // A linha do tempo cabe na coluna do meio a partir de 1024 px.
   overview: {
-    open: '@min-[72rem]/record:grid-cols-[19rem_minmax(0,1fr)_20rem]',
-    closed: '@min-[72rem]/record:grid-cols-[19rem_minmax(0,1fr)_0rem]',
-    left: '@min-[72rem]/record:row-span-2 @min-[72rem]/record:sticky @min-[72rem]/record:top-[calc(var(--shell-header-h)+var(--shell-top-offset)+1rem)] @min-[72rem]/record:max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-2rem)] @min-[72rem]/record:overflow-y-auto [scrollbar-width:thin]',
+    open: '@min-[64rem]/record:grid-cols-[16rem_minmax(0,1fr)_16rem]',
+    closed: '@min-[64rem]/record:grid-cols-[16rem_minmax(0,1fr)_0rem]',
+    left: '@min-[64rem]/record:row-span-2 @min-[64rem]/record:sticky @min-[64rem]/record:top-[calc(var(--shell-header-h)+var(--shell-top-offset)+1rem)] @min-[64rem]/record:max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-2rem)] @min-[64rem]/record:overflow-y-auto [scrollbar-width:thin]',
     // Sem a coluna da direita, o meio ocupa também o vão que ficaria antes dela.
-    middle: '@min-[72rem]/record:-mr-6',
+    middle: '@min-[64rem]/record:-mr-6',
     panel:
-      '@min-[72rem]/record:sticky @min-[72rem]/record:top-[calc(var(--shell-header-h)+var(--shell-top-offset)+1rem)] @min-[72rem]/record:col-start-3 @min-[72rem]/record:row-span-2 @min-[72rem]/record:row-start-1 @min-[72rem]/record:grid-rows-[1fr]',
+      '@min-[64rem]/record:sticky @min-[64rem]/record:top-[calc(var(--shell-header-h)+var(--shell-top-offset)+1rem)] @min-[64rem]/record:col-start-3 @min-[64rem]/record:row-span-2 @min-[64rem]/record:row-start-1 @min-[64rem]/record:grid-rows-[1fr]',
     content:
-      '@min-[72rem]/record:w-80 @min-[72rem]/record:max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-2rem)] @min-[72rem]/record:overflow-y-auto [scrollbar-width:thin]',
+      '@min-[64rem]/record:w-64 @min-[64rem]/record:max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-2rem)] @min-[64rem]/record:overflow-y-auto [scrollbar-width:thin]',
   },
-  // As outras abas têm tabelas: abaixo de 1600 px, o que está em aberto vai para baixo do cartão do contato.
+  // As outras abas têm tabelas: abaixo de 1280 px, o que está em aberto vai para baixo dos detalhes.
   others: {
-    open: '@min-[100rem]/record:grid-cols-[19rem_minmax(0,1fr)_20rem]',
-    closed: '@min-[100rem]/record:grid-cols-[19rem_minmax(0,1fr)_0rem]',
-    left: '@min-[100rem]/record:row-span-2 @min-[100rem]/record:sticky @min-[100rem]/record:top-[calc(var(--shell-header-h)+var(--shell-top-offset)+1rem)] @min-[100rem]/record:max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-2rem)] @min-[100rem]/record:overflow-y-auto [scrollbar-width:thin]',
+    open: '@min-[80rem]/record:grid-cols-[16rem_minmax(0,1fr)_16rem]',
+    closed: '@min-[80rem]/record:grid-cols-[16rem_minmax(0,1fr)_0rem]',
+    left: '@min-[80rem]/record:row-span-2 @min-[80rem]/record:sticky @min-[80rem]/record:top-[calc(var(--shell-header-h)+var(--shell-top-offset)+1rem)] @min-[80rem]/record:max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-2rem)] @min-[80rem]/record:overflow-y-auto [scrollbar-width:thin]',
     // Sem a coluna da direita, o meio ocupa também o vão que ficaria antes dela.
-    middle: '@min-[100rem]/record:-mr-6',
+    middle: '@min-[80rem]/record:-mr-6',
     panel:
-      '@min-[100rem]/record:sticky @min-[100rem]/record:top-[calc(var(--shell-header-h)+var(--shell-top-offset)+1rem)] @min-[100rem]/record:col-start-3 @min-[100rem]/record:row-span-2 @min-[100rem]/record:row-start-1 @min-[100rem]/record:grid-rows-[1fr]',
+      '@min-[80rem]/record:sticky @min-[80rem]/record:top-[calc(var(--shell-header-h)+var(--shell-top-offset)+1rem)] @min-[80rem]/record:col-start-3 @min-[80rem]/record:row-span-2 @min-[80rem]/record:row-start-1 @min-[80rem]/record:grid-rows-[1fr]',
     content:
-      '@min-[100rem]/record:w-80 @min-[100rem]/record:max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-2rem)] @min-[100rem]/record:overflow-y-auto [scrollbar-width:thin]',
+      '@min-[80rem]/record:w-64 @min-[80rem]/record:max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-2rem)] @min-[80rem]/record:overflow-y-auto [scrollbar-width:thin]',
   },
 };
 const MOTION = 'duration-200 ease-out motion-reduce:transition-none';
 
 /**
- * Ficha do contato em três colunas (30/12/2026, pedido do dono): quem é e o que se faz com ele à esquerda, uma aba por
- * assunto no meio e o que está em aberto à direita. A largura que conta é a da página, não a da tela, porque o Orvya IA
+ * Ficha do contato no método da Intercom (02/01/2027, pedido do dono): no cabeçalho, quem é e o que se faz com ele; embaixo, três
+ * colunas: os detalhes à esquerda, um assunto por vez no meio, escolhido no botão, e o que está em aberto à direita. A largura que conta é a da página, não a da tela, porque o Orvya IA
  * pode estar aberto ao lado.
  */
 export default function ContactDetailPage() {
@@ -192,16 +194,22 @@ export default function ContactDetailPage() {
 
   if (!CONTACT_TABS.includes(tab as ContactTab) || (tab === 'overview' && !overview))
     return <Navigate to={`/app/contacts/${id}/data`} replace />;
-  if (contact.isLoading) return <PageLoading />;
-  if (contact.isError) return <ErrorCard error={contact.error} onRetry={() => contact.refetch()} />;
   if (!contact.data)
     return (
-      <EmptyState
-        illustration="not-found"
-        title="Contato não encontrado"
-        description="O contato pode ter sido excluído."
-        action={<Button onClick={() => navigate('/app/contacts')}>Voltar para contatos</Button>}
-      />
+      <ContactsLayout title="Contato">
+        {contact.isLoading ? (
+          <PageLoading />
+        ) : contact.isError ? (
+          <ErrorCard error={contact.error} onRetry={() => contact.refetch()} />
+        ) : (
+          <EmptyState
+            illustration="not-found"
+            title="Contato não encontrado"
+            description="O contato pode ter sido excluído."
+            action={<Button onClick={() => navigate('/app/contacts')}>Voltar para contatos</Button>}
+          />
+        )}
+      </ContactsLayout>
     );
   const c = contact.data;
   const sm = summary.data;
@@ -215,18 +223,53 @@ export default function ContactDetailPage() {
   const canMoney = perms.can('honoraries.access');
   const columns = COLUMNS[tab === 'overview' ? 'overview' : 'others'];
   const panel = overview && panelOpen;
-  // Tarefa, atendimento e receita têm botão próprio nas ações rápidas.
+  const create = perms.can('records.create');
   const add: MenuItem[] = [
     {
+      label: 'Tarefa',
+      icon: <Icon name="check-square" />,
+      onClick: () => quickAdd('TASK', ctx),
+      hidden: !perms.canCreateActivity('TASK'),
+    },
+    {
       label: 'Evento',
+      icon: <Icon name="calendar-alt" />,
       onClick: () => quickAdd('EVENT', ctx),
       hidden: !overview || !perms.canCreateActivity('EVENT'),
     },
-    { label: 'Processo', onClick: () => quickAdd('MATTER', ctx) },
-    { label: 'Documento', onClick: () => quickAdd('DOCUMENT_FILE', ctx) },
-    { separator: true, hidden: !canMoney },
-    { label: 'Honorário', onClick: () => quickAdd('HONORARY', ctx), hidden: !canMoney },
-    { label: 'Despesa', onClick: () => quickAdd('EXPENSE', ctx), hidden: !canMoney },
+    {
+      label: 'Atendimento',
+      icon: <Icon name="user-calendar" />,
+      onClick: () => quickAdd('CONSULTATION', ctx),
+      hidden: !create,
+    },
+    { label: 'Processo', icon: <Icon name="folder" />, onClick: () => quickAdd('MATTER', ctx) },
+    { label: 'Documento', icon: <Icon name="file-alt" />, onClick: () => quickAdd('DOCUMENT_FILE', ctx) },
+    {
+      label: 'Assinatura',
+      icon: <Icon name="odsign" />,
+      onClick: () => navigate(`/app/odsign/new?contato=${encodeURIComponent(c.id)}`),
+      hidden: !odsignEnabled,
+    },
+    { separator: true },
+    {
+      label: 'Receita',
+      icon: <Icon name="hand-holding-usd" />,
+      onClick: () => quickAdd('FINANCIAL_IN', ctx),
+      hidden: !perms.can('financial.access'),
+    },
+    {
+      label: 'Honorário',
+      icon: <Icon name="money-bill" />,
+      onClick: () => quickAdd('HONORARY', ctx),
+      hidden: !canMoney,
+    },
+    {
+      label: 'Despesa',
+      icon: <Icon name="wallet" />,
+      onClick: () => quickAdd('EXPENSE', ctx),
+      hidden: !canMoney,
+    },
   ];
   const remove = async () => {
     if (
@@ -239,158 +282,187 @@ export default function ContactDetailPage() {
     )
       del.mutate();
   };
-  // Contador das abas (o mesmo das demais abas do app): só aparece com itens.
-  const count = (n?: number | null) => n || undefined;
+  const sections: {
+    key: ContactTab;
+    label: string;
+    icon: ReactNode;
+    count?: number | null;
+    hidden?: boolean;
+  }[] = [
+    { key: 'overview', label: 'Visão geral', icon: <Icon name="home" />, hidden: !overview },
+    { key: 'data', label: 'Cadastro', icon: <Icon name="id-card" /> },
+    {
+      key: 'documents',
+      label: 'Documentos',
+      icon: <Icon name="file-alt" />,
+      count: sm?.counts.documents,
+    },
+    {
+      key: 'consultations',
+      label: 'Atendimentos',
+      icon: <Icon name="user-calendar" />,
+      count: sm?.counts.consultations,
+    },
+    {
+      key: 'matters',
+      label: 'Processos',
+      icon: <Icon name="folder" />,
+      count: sm?.counts.matters,
+    },
+    {
+      key: 'expenses',
+      label: 'Despesas',
+      icon: <Icon name="wallet" />,
+      count: sm?.counts.expenses,
+      hidden: !canMoney,
+    },
+    {
+      key: 'honoraries',
+      label: 'Honorários',
+      icon: <Icon name="money-bill" />,
+      count: sm?.counts.honoraries,
+      hidden: !canMoney,
+    },
+    {
+      key: 'charges',
+      label: 'Cobranças',
+      icon: <Icon name="hand-holding-usd" />,
+      hidden: !canCharges,
+    },
+    {
+      key: 'notifications',
+      label: 'Notificações',
+      icon: <Icon name="bell" />,
+      count: sm?.counts.notifications,
+    },
+    { key: 'messages', label: 'Mensagens', icon: <Icon name="comments" /> },
+    { key: 'comments', label: 'Comentários', icon: <Icon name="comments" /> },
+    {
+      key: 'signatures',
+      label: 'Assinaturas',
+      icon: <Icon name="odsign" />,
+      hidden: !odsignEnabled,
+    },
+    { key: 'history', label: 'Histórico', icon: <Icon name="history" /> },
+  ];
+  const section = sections.find((item) => item.key === tab)!;
 
   return (
-    <div className="@container/record min-w-0">
-      <div
-        className={cn(
-          'grid min-w-0 grid-cols-1 items-start gap-6',
-          '@min-[56rem]/record:grid-cols-[19rem_minmax(0,1fr)] @min-[56rem]/record:grid-rows-[auto_1fr]',
-          'transition-[grid-template-columns]',
-          MOTION,
-          overview && (panel ? columns.open : columns.closed),
-        )}
-      >
-        <div className={cn('flex min-w-0 flex-col gap-4', overview && columns.left)}>
-          <ContactIdentityCard contact={c} context={ctx} add={add} onDelete={() => void remove()} />
-          {/* Na aba Cadastro, os mesmos dados já estão ao lado, por inteiro. */}
-          {tab !== 'data' && <ContactAboutCard contact={c} />}
-        </div>
+    <ContactsLayout
+      title={c.name}
+      hero={<ContactHero contact={c} context={ctx} add={add} onDelete={() => void remove()} />}
+    >
+      <div className="@container/record min-w-0">
         <div
           className={cn(
-            '@container/main min-w-0 transition-[margin] @min-[56rem]/record:col-start-2 @min-[56rem]/record:row-span-2 @min-[56rem]/record:row-start-1',
+            'grid min-w-0 grid-cols-1 items-start gap-6',
+            '@min-[44rem]/record:grid-cols-[16rem_minmax(0,1fr)] @min-[44rem]/record:grid-rows-[auto_1fr]',
+            'transition-[grid-template-columns]',
             MOTION,
-            overview && !panel && columns.middle,
+            overview && (panel ? columns.open : columns.closed),
           )}
         >
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <Tabs<ContactTab>
-                value={tab as ContactTab}
-                renderLink={(item, props, content) => (
-                  <Link to={`/app/contacts/${id}/${item.key}`} {...props}>
-                    {content}
-                  </Link>
-                )}
-                ariaLabel="Abas do contato"
-                items={[
-                  { key: 'overview', label: 'Visão geral', icon: <Icon name="home" />, hidden: !overview },
-                  { key: 'data', label: 'Cadastro', icon: <Icon name="id-card" /> },
-                  {
-                    key: 'documents',
-                    label: 'Documentos',
-                    icon: <Icon name="file-alt" />,
-                    count: count(sm?.counts.documents),
-                  },
-                  {
-                    key: 'consultations',
-                    label: 'Atendimentos',
-                    icon: <Icon name="user-calendar" />,
-                    count: count(sm?.counts.consultations),
-                  },
-                  {
-                    key: 'matters',
-                    label: 'Processos',
-                    icon: <Icon name="folder" />,
-                    count: count(sm?.counts.matters),
-                  },
-                  {
-                    key: 'expenses',
-                    label: 'Despesas',
-                    icon: <Icon name="wallet" />,
-                    count: count(sm?.counts.expenses),
-                    hidden: !canMoney,
-                  },
-                  {
-                    key: 'honoraries',
-                    label: 'Honorários',
-                    icon: <Icon name="money-bill" />,
-                    count: count(sm?.counts.honoraries),
-                    hidden: !canMoney,
-                  },
-                  {
-                    key: 'charges',
-                    label: 'Cobranças',
-                    icon: <Icon name="hand-holding-usd" />,
-                    hidden: !canCharges,
-                  },
-                  {
-                    key: 'notifications',
-                    label: 'Notificações',
-                    icon: <Icon name="bell" />,
-                    count: count(sm?.counts.notifications),
-                  },
-                  { key: 'messages', label: 'Mensagens', icon: <Icon name="comments" /> },
-                  { key: 'comments', label: 'Comentários', icon: <Icon name="comments" /> },
-                  {
-                    key: 'signatures',
-                    label: 'Assinaturas',
-                    icon: <Icon name="odsign" />,
-                    hidden: !odsignEnabled,
-                  },
-                  { key: 'history', label: 'Histórico', icon: <Icon name="history" /> },
-                ]}
-              />
-            </div>
-            {overview && (
-              <CircleIconButton
-                size="icon-xs"
-                label={panel ? 'Esconder o que está em aberto' : 'Mostrar o que está em aberto'}
-                aria-expanded={panel}
-                onClick={() => setPanelOpen(!panel)}
-              >
-                <Icon name="preview-panel" />
-              </CircleIconButton>
-            )}
+          <div className={cn('flex min-w-0 flex-col gap-4', overview && columns.left)}>
+            <ContactDetails contact={c} />
           </div>
-          <div className="flex min-w-0 flex-col gap-5 pt-5">
-            {tab === 'overview' && (
-              <>
-                <ContactCaptainCard contactId={id} />
-                <ContactTimeline key={id} contactId={id} />
-              </>
-            )}
-            {tab === 'data' && <DataTab c={c} />}
-            {tab === 'documents' && <DocumentsTab id={id} />}
-            {tab === 'consultations' && (
-              <ConsultationsTab id={id} onAdd={() => quickAdd('CONSULTATION', ctx)} />
-            )}
-            {tab === 'matters' && <MattersTab id={id} onAdd={() => quickAdd('MATTER', ctx)} />}
-            {tab === 'expenses' && canMoney && (
-              <ExpensesTab id={id} sm={sm} onAdd={() => quickAdd('EXPENSE', ctx)} />
-            )}
-            {tab === 'honoraries' && canMoney && (
-              <HonorariesTab id={id} sm={sm} onAdd={() => quickAdd('HONORARY', ctx)} />
-            )}
-            {tab === 'charges' && canCharges && <ContactChargesTab contactId={id} />}
-            {tab === 'notifications' && <NotificationsTab c={c} />}
-            {tab === 'messages' && <MessagesTab contactId={id} />}
-            {tab === 'comments' && <CommentsPanel entity="CONTACT" id={id} />}
-            {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
-            {tab === 'history' && <FieldHistory entity="CONTACT" id={id} />}
-          </div>
-        </div>
-        {overview && (
-          <aside
-            aria-label="Em aberto com o contato"
-            aria-hidden={!panel}
-            inert={!panel}
+          <div
             className={cn(
-              'grid min-w-0 grid-cols-[minmax(0,1fr)] overflow-hidden transition-[grid-template-rows,opacity] @min-[56rem]/record:col-start-1 @min-[56rem]/record:row-start-2',
+              '@container/main min-w-0 transition-[margin] @min-[44rem]/record:col-start-2 @min-[44rem]/record:row-span-2 @min-[44rem]/record:row-start-1',
               MOTION,
-              panel ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] opacity-0',
-              columns.panel,
+              overview && !panel && columns.middle,
             )}
           >
-            <div className={cn('min-h-0 min-w-0 overflow-hidden', columns.content)}>
-              {panelSeen.current && <ContactOpenItems context={ctx} />}
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <Dropdown
+                  trigger={(p) => (
+                    <Button
+                      variant="filter"
+                      size="sm"
+                      aria-label={`Seção do contato: ${section.label}`}
+                      iconRight={<Icon name="angle-down" />}
+                      {...p}
+                    >
+                      {section.icon}
+                      {section.label}
+                    </Button>
+                  )}
+                  items={sections.map((item) => ({
+                    icon: item.icon,
+                    hidden: item.hidden,
+                    onClick: () => navigate(`/app/contacts/${id}/${item.key}`),
+                    label: (
+                      <>
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                        {!!item.count && (
+                          <span className="text-muted-foreground tabular-nums">
+                            {item.count.toLocaleString('pt-BR')}
+                          </span>
+                        )}
+                        {item.key === tab && <Icon name="check" aria-label="aberta" />}
+                      </>
+                    ),
+                  }))}
+                />
+              </div>
+              {overview && (
+                <CircleIconButton
+                  size="icon-xs"
+                  label={panel ? 'Esconder o que está em aberto' : 'Mostrar o que está em aberto'}
+                  aria-expanded={panel}
+                  onClick={() => setPanelOpen(!panel)}
+                >
+                  <Icon name="preview-panel" />
+                </CircleIconButton>
+              )}
             </div>
-          </aside>
-        )}
+            <div className="flex min-w-0 flex-col gap-5 pt-5">
+              {tab === 'overview' && (
+                <>
+                  <ContactCaptainCard contactId={id} />
+                  <ContactTimeline key={id} contactId={id} />
+                </>
+              )}
+              {tab === 'data' && <DataTab c={c} />}
+              {tab === 'documents' && <DocumentsTab id={id} />}
+              {tab === 'consultations' && (
+                <ConsultationsTab id={id} onAdd={() => quickAdd('CONSULTATION', ctx)} />
+              )}
+              {tab === 'matters' && <MattersTab id={id} onAdd={() => quickAdd('MATTER', ctx)} />}
+              {tab === 'expenses' && canMoney && (
+                <ExpensesTab id={id} sm={sm} onAdd={() => quickAdd('EXPENSE', ctx)} />
+              )}
+              {tab === 'honoraries' && canMoney && (
+                <HonorariesTab id={id} sm={sm} onAdd={() => quickAdd('HONORARY', ctx)} />
+              )}
+              {tab === 'charges' && canCharges && <ContactChargesTab contactId={id} />}
+              {tab === 'notifications' && <NotificationsTab c={c} />}
+              {tab === 'messages' && <MessagesTab contactId={id} />}
+              {tab === 'comments' && <CommentsPanel entity="CONTACT" id={id} />}
+              {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
+              {tab === 'history' && <FieldHistory entity="CONTACT" id={id} />}
+            </div>
+          </div>
+          {overview && (
+            <aside
+              aria-label="Em aberto com o contato"
+              aria-hidden={!panel}
+              inert={!panel}
+              className={cn(
+                'grid min-w-0 grid-cols-[minmax(0,1fr)] overflow-hidden transition-[grid-template-rows,opacity] @min-[44rem]/record:col-start-1 @min-[44rem]/record:row-start-2',
+                MOTION,
+                panel ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] opacity-0',
+                columns.panel,
+              )}
+            >
+              <div className={cn('min-h-0 min-w-0 overflow-hidden', columns.content)}>
+                {panelSeen.current && <ContactOpenItems context={ctx} />}
+              </div>
+            </aside>
+          )}
+        </div>
       </div>
-    </div>
+    </ContactsLayout>
   );
 }
 

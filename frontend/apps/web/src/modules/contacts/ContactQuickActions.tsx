@@ -1,27 +1,15 @@
-import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CircleIconButton, Dropdown, Icon, type MenuItem } from '@orvya/ui';
 import { useQuickAdd, type QuickAddContext } from '@/app/quickAdd';
-import { Labeled, QuickAction, QuickActionBar } from '@/components/QuickActions';
+import { QuickAction, QuickActionBar } from '@/components/QuickActions';
 import { usePerms } from '@/lib/auth';
 import { useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppSend } from '@/modules/whatsapp/useWhatsAppSend';
 
 /**
- * O que mais se faz com um contato, a um clique: conversar e criar já ligado a ele. A mesma fila aparece na
- * prévia da lista e no cartão do contato da ficha, que ainda passa as etiquetas e, em `more`, o
- * que mais se cria a partir dele.
+ * O que mais se faz com um contato, a um clique: conversar e criar já ligado a ele. Fica na prévia da
+ * lista; na ficha, as mesmas ações estão no cabeçalho (`ContactHero`).
  */
-export function ContactQuickActions({
-  context,
-  tagPicker,
-  more,
-}: {
-  context: QuickAddContext & { contactId: string };
-  /** O botão de etiquetas do contato, na mesma fila. */
-  tagPicker?: ReactNode;
-  more?: MenuItem[];
-}) {
+export function ContactQuickActions({ context }: { context: QuickAddContext & { contactId: string } }) {
   const perms = usePerms();
   const quickAdd = useQuickAdd();
   const navigate = useNavigate();
@@ -77,20 +65,6 @@ export function ContactQuickActions({
           text="Assinatura"
           onClick={() => navigate(`/app/odsign/new?contato=${encodeURIComponent(context.contactId)}`)}
         />
-      )}
-      {tagPicker && <Labeled text="Etiquetar">{tagPicker}</Labeled>}
-      {more?.some((item) => item.label && !item.hidden) && (
-        <Labeled text="Adicionar">
-          <Dropdown
-            align="end"
-            trigger={(p) => (
-              <CircleIconButton label="Adicionar ao contato" {...p}>
-                <Icon name="plus" />
-              </CircleIconButton>
-            )}
-            items={more}
-          />
-        </Labeled>
       )}
       {whatsapp.dialog}
     </QuickActionBar>

@@ -28,13 +28,14 @@ O módulo usa o menu secundário do app (`ContactsLayout.tsx`, sobre `components
 
 ## Ficha
 
-Três colunas, em todas as abas (`ContactDetailPage.tsx`):
+No método da Intercom (`ContactDetailPage.tsx`):
 
-- **Esquerda** (`ContactSidebar.tsx`): o cartão do contato, com o menu **Ações**, os meios de contato, as etiquetas e as ações rápidas (inclusive **Etiquetar**), e o **Sobre este contato**, com o essencial do cadastro (some na aba Cadastro, que já mostra tudo).
-- **Meio**: as abas. A Visão geral traz o resumo do Orvya IA e a linha do tempo.
-- **Direita** (`ContactOpenItems.tsx`): o que está em aberto (conversa do WhatsApp, atividades, processos, atendimentos, cobranças e assinaturas), em cartões recolhíveis com o **Adicionar**. A coluna começa escondida; o botão no fim das abas a mostra e esconde.
+- **Cabeçalho** (`ContactHero`, em `ContactSidebar.tsx`): avatar, nome, selo e o essencial; à direita, o **⋮** (editar, cadastro completo, histórico e excluir), o **Adicionar**, com tudo o que se cria a partir do contato, e a **Nova conversa**, quando há WhatsApp conectado.
+- **Esquerda** (`ContactDetails`): os detalhes do cadastro e as etiquetas, em cartões.
+- **Meio**: um assunto por vez, escolhido no botão (Visão geral, Cadastro, Documentos, Processos…), com a quantidade de cada um na lista. Cada assunto tem o próprio endereço (`/app/contacts/:id/:tab`). A Visão geral traz o resumo do Orvya IA e a linha do tempo.
+- **Direita** (`ContactOpenItems.tsx`): o que está em aberto (conversa do WhatsApp, atividades, processos, atendimentos, cobranças e assinaturas), em cartões recolhíveis com o **Adicionar**. A coluna começa escondida; o botão no fim da linha do meio a mostra e esconde.
 
-O navegador lembra os cartões recolhidos e a coluna escondida (`lib/storedFlag.ts`). A disposição segue a largura da página, não a da tela: em página estreita, a coluna da direita vai para baixo da esquerda e, no celular, tudo fica numa coluna só. Nas abas com tabela, isso acontece abaixo de 1600 px.
+O navegador lembra os cartões recolhidos e a coluna escondida (`lib/storedFlag.ts`). A disposição segue a largura da página, não a da tela: em página estreita, a coluna da direita vai para baixo da esquerda e, no celular, tudo fica numa coluna só. Nos assuntos com tabela, isso acontece abaixo de 1280 px.
 
 ## Linha do tempo
 

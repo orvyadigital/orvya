@@ -64,14 +64,15 @@ test.describe('F-08 Contatos', () => {
     await expect(page).toHaveURL(/\/app\/contacts\/[^/]+\/data$/);
     await expect(page.getByRole('heading', { name })).toBeVisible();
     await expect(page.getByText(/Criado em \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
-    // O perfil é o selo (Badge) no resumo do contato, abaixo do nome (padrão do Chatwoot).
-    await expect(page.locator('[data-slot="page-header"] [data-slot="badge"]').filter({ hasText: /^Contato$/ })).toBeVisible();
-    // O cadastro fica sempre na coluna central; os vínculos ficam nas abas do painel lateral.
-    const tabs = page.getByRole('navigation', { name: 'Abas do contato' }).getByRole('link');
-    await expect(tabs).toHaveCount(7);
+    // O perfil é o selo (Badge) ao lado do nome.
+    await expect(page.getByRole('main').locator('header [data-slot="badge"]').filter({ hasText: /^Contato$/ })).toBeVisible();
+    // Um assunto por vez no meio da ficha, escolhido no botão.
+    const section = page.getByRole('button', { name: /^Seção do contato:/ });
+    await section.click();
     for (const t of ['Documentos', 'Atendimentos', 'Processos', 'Despesas', 'Honorários', 'Notificações']) {
-      await expect(page.getByRole('navigation', { name: 'Abas do contato' }).getByRole('link', { name: new RegExp(`^${t}`) })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: new RegExp(`^${t}`) })).toBeVisible();
     }
+    await page.keyboard.press('Escape');
     await expect(page.getByText('(11) 98765-4321')).toBeVisible();
     await expect(page.getByText(`b.${sfx}@exemplo.com.br`)).toBeVisible();
     await expect(page.getByText(/Praça da Sé|01001-000/).first()).toBeVisible();
@@ -89,10 +90,12 @@ test.describe('F-08 Contatos', () => {
     expect(c.documents?.cpf).toBe(doc);
     expect(c.documents?.rg?.number).toBe('12.345.678-9');
 
-    // Abas navegáveis
-    await page.getByRole('navigation', { name: 'Abas do contato' }).getByRole('link', { name: /^Processos/ }).click();
+    // Assuntos navegáveis
+    await section.click();
+    await page.getByRole('menuitem', { name: /^Processos/ }).click();
     await expect(page).toHaveURL(/\/matters$/);
-    await page.getByRole('link', { name: /^Honorários/ }).click();
+    await section.click();
+    await page.getByRole('menuitem', { name: /^Honorários/ }).click();
     await expect(page).toHaveURL(/\/honoraries$/);
   });
 
@@ -169,7 +172,8 @@ test.describe('F-08 Contatos', () => {
     expect(r.status()).toBe(409);
     expect((await r.json()).message ?? JSON.stringify(await r.json())).toMatch(/vinculado a 1 processo ativo/);
     await page.goto(`/app/contacts/${busy.id}/data`);
-    await page.getByRole('button', { name: 'Excluir contato' }).click();
+    await page.getByRole('button', { name: 'Mais ações do contato' }).click();
+    await page.getByRole('menuitem', { name: 'Excluir contato' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click();
     await expectToastText(page, /vinculado a 1 processo ativo/);
     await expect(page.getByRole('heading', { name: `Com processo ${sfx}` })).toBeVisible();

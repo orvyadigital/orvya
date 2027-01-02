@@ -14,6 +14,8 @@ const SIZE = {
   small: { box: 'size-6', text: 'text-sm', icon: 'size-3.5!' },
   header: { box: 'size-8', text: 'text-base', icon: 'size-4.5!' },
   card: { box: 'size-12', text: 'text-xl', icon: 'size-6!' },
+  /** No cabeçalho da ficha do contato. */
+  hero: { box: 'size-18', text: 'text-[28px]', icon: 'size-8!' },
   audio: { box: 'size-[55px]', text: 'text-2xl', icon: 'size-7!' },
   profile: { box: 'size-20', text: 'text-4xl', icon: 'size-9!' },
 };
