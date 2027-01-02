@@ -113,10 +113,10 @@ class OfficeLlmClient implements OfficeLlm
     /**
      * Conteúdo de uma mensagem na Messages API: o texto puro, ou os anexos (imagem, PDF) antes do texto.
      *
-     * @param  array{role: string, content: string, attachments?: list<array{name: string, mime: string, data: string}>}  $m
+     * @param  array{role: string, content: string|list<array<string, mixed>>, attachments?: list<array{name: string, mime: string, data: string}>}  $m
      * @return string|list<array<string, mixed>>
      */
-    private static function content(array $m): string|array
+    public static function content(array $m): string|array
     {
         $files = $m['role'] === 'user' ? ($m['attachments'] ?? []) : [];
         if ($files === []) {

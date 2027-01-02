@@ -538,25 +538,30 @@ class CaptainSigiloTest extends TestCase
     public function test_confirmar_depois_do_segredo_nao_leva_o_arquivo_citado(): void
     {
         $t = $this->createTenantWithOwner();
-        [$open, $wire] = $this->confirmWithFile($t, false);
-        $this->assertStringContainsString('LAUDO', $open);
-        $this->assertStringContainsString('LAUDO', $wire);
-        [$open, $wire] = $this->confirmWithFile($t, true);
-        $this->assertStringNotContainsString('LAUDO', $open);
-        $this->assertStringNotContainsString('LAUDO', $wire);
+        foreach ($this->confirmWithFile($t, false) as $kept => $files) {
+            $this->assertStringContainsString('LAUDO', $files, $kept);
+        }
+        foreach ($this->confirmWithFile($t, true) as $kept => $files) {
+            $this->assertStringNotContainsString('LAUDO', $files, $kept);
+        }
     }
 
     /**
-     * Cita um PDF do processo, pede uma alteração e confirma. Devolve o que o modelo recebeu na continuação, com os
-     * arquivos abertos: com o anexo ao lado do texto e nos blocos da Messages API.
+     * Cita um PDF do processo, pede uma alteração e confirma. Devolve os arquivos abertos que o modelo recebeu na
+     * continuação, pelos três jeitos de um motor guardar a conversa parada: com o anexo ao lado do texto, nos blocos da
+     * Messages API ou só com o texto.
      *
      * @param  array<string, mixed>  $t
-     * @return array{0: string, 1: string}
+     * @return array<string, string>
      */
     private function confirmWithFile(array $t, bool $secret): array
     {
         $out = [];
-        foreach ([false, true] as $blocks) {
+        foreach ([
+            'ao lado' => static fn (array $x) => $x,
+            'em blocos' => static fn (array $x) => ['role' => $x['role'], 'content' => OfficeLlmClient::content($x)],
+            'só o texto' => static fn (array $x) => ['role' => $x['role'], 'content' => $x['content']],
+        ] as $kept => $store) {
             $m = self::matter($t, 'Guarda de Ana');
             $key = app(StorageService::class)->key($t['tenant']->id, 'documents', self::uid().'.pdf');
             app(StorageService::class)->put($key, "%PDF-1.7\nLAUDO\n%%EOF", 'application/pdf');
@@ -567,18 +572,15 @@ class CaptainSigiloTest extends TestCase
             preg_match('/event: done\ndata: (.*)/', $body, $d);
             $message = json_decode($d[1], true)['message'];
             $callId = array_values(array_filter(array_map(static fn ($p) => $p['approval']['callId'] ?? null, $message['parts'])))[0];
-            if ($blocks) {
-                $run = CaptainRun::admin()->where('tenantId', $t['tenant']->id)->where('status', 'AWAITING_APPROVAL')->sole();
-                $wire = new \ReflectionMethod(OfficeLlmClient::class, 'content');
-                $run->update(['transcript' => array_map(static fn (array $x) => ['role' => $x['role'], 'content' => $wire->invoke(null, $x)], $run->transcript)]);
-            }
+            $run = CaptainRun::admin()->where('tenantId', $t['tenant']->id)->where('status', 'AWAITING_APPROVAL')->sole();
+            $run->update(['transcript' => array_map($store, $run->transcript)]);
             Matter::admin()->where('id', $m->id)->update(['judicialSecrecy' => $secret]);
             $this->llm->script = [['text' => 'Feito.']];
             $t['client']->post("/captain/chat/messages/{$message['id']}/decide", ['decisions' => [['callId' => $callId, 'approved' => true]]])->assertOk()->streamedContent();
             $sent = end($this->llm->calls)['messages'];
             $this->assertSame($secret, str_contains(self::text($sent[0]['content']), 'Conteúdo omitido'));
-            $files = $blocks ? array_column(array_filter($sent[0]['content'], static fn ($b) => $b['type'] === 'document'), 'source') : ($sent[0]['attachments'] ?? []);
-            $out[] = implode("\n", array_map(static fn ($f) => base64_decode($f['data']), $files));
+            $files = is_array($sent[0]['content']) ? array_column(array_filter($sent[0]['content'], static fn ($b) => $b['type'] === 'document'), 'source') : ($sent[0]['attachments'] ?? []);
+            $out[$kept] = implode("\n", array_map(static fn ($f) => base64_decode($f['data']), $files));
         }
 
         return $out;

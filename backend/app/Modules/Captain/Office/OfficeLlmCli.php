@@ -218,7 +218,7 @@ class OfficeLlmCli implements OfficeLlm
                 $text = is_string($c) ? $c : self::flatten(is_array($c) ? $c : []);
                 $out[] = '[Resultado da ferramenta'.(($b['is_error'] ?? false) ? ' (erro)' : '').': '.mb_substr($text, 0, self::HISTORY_RESULT_MAX).']';
             } elseif ($type === 'document' || $type === 'image') {
-                $out[] = '[Arquivo anexado: '.(string) ($b['title'] ?? $type).']';
+                $out[] = '[Arquivo anexado: '.(string) ($b['title'] ?? ($type === 'image' ? 'imagem' : 'documento')).']';
             }
         }
 
@@ -231,19 +231,34 @@ class OfficeLlmCli implements OfficeLlm
     }
 
     /**
-     * A mensagem do usuário enviada ao CLI: o histórico em texto e a última mensagem, com os anexos dela.
+     * Os arquivos de uma mensagem em blocos da Messages API.
+     *
+     * @param  string|list<mixed>  $content
+     * @return list<array<string, mixed>>
+     */
+    private static function files(string|array $content): array
+    {
+        return array_values(array_filter(is_array($content) ? $content : [], static fn ($b) => is_array($b) && in_array($b['type'] ?? null, ['document', 'image'], true)));
+    }
+
+    /**
+     * A mensagem do usuário enviada ao CLI: o histórico em texto e a última mensagem. Os arquivos vão antes: os da última
+     * mensagem ou, numa continuação, os da pergunta, que já está no histórico.
      *
      * @param  list<array<string, mixed>>  $messages
      * @return list<array<string, mixed>>
      */
     private static function userContent(array $messages): array
     {
-        $last = array_pop($messages);
-        $lastContent = is_array($last) ? ($last['content'] ?? '') : '';
+        $last = array_pop($messages) ?? ['role' => 'user', 'content' => ''];
+        $lastContent = $last['content'];
         $resuming = is_array($lastContent);
+        $files = $resuming ? [] : self::files(OfficeLlmClient::content($last));
         $history = [];
         foreach ($messages as $m) {
-            $text = self::flatten($m['content'] ?? '');
+            $content = OfficeLlmClient::content($m);
+            array_push($files, ...self::files($content));
+            $text = self::flatten($content);
             if ($text !== '') {
                 $history[] = ($m['role'] === 'assistant' ? 'Orvya IA' : 'Usuário').":\n".$text;
             }
@@ -258,14 +273,8 @@ class OfficeLlmCli implements OfficeLlm
         $text = $history !== []
             ? "<historico>\n".implode("\n\n", $history)."\n</historico>\n\n".$question
             : $question;
-        $blocks = [];
-        foreach (is_array($last) && ($last['role'] ?? '') === 'user' && ! $resuming ? ($last['attachments'] ?? []) : [] as $f) {
-            $blocks[] = $f['mime'] === 'application/pdf'
-                ? ['type' => 'document', 'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => $f['data']], 'title' => $f['name']]
-                : ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $f['mime'], 'data' => $f['data']]];
-        }
 
-        return [...$blocks, ['type' => 'text', 'text' => $text]];
+        return [...$files, ['type' => 'text', 'text' => $text]];
     }
 
     /**

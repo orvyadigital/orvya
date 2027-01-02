@@ -19,6 +19,8 @@ Até 4 por mensagem e 20 MB juntos: imagem de até 5 MB, PDF de até 10 MB e tex
 
 O envio é multipart: os campos em JSON, em `payload`, e os arquivos em `files` (na base de conhecimento, `file`). O formato antigo, em base64 dentro do JSON, continua aceito por causa dos apps já instalados, mas para em 1,4 MB: o servidor recusa corpo JSON acima de 2 MB.
 
+O arquivo vai ao modelo só com a pergunta dele: nas seguintes, o histórico o cita pelo nome. Se a resposta para num cartão de confirmação, a continuação o leva de novo, relido do armazenamento.
+
 ## Documentos
 
 `chat/DocumentsView.tsx` lista os arquivos e as minutas que o Orvya IA criou nas conversas da própria pessoa. A rota é `GET captain/chat/documents` (`q` busca no título; `page`, 30 respostas por página). Excluir a conversa tira os documentos dela da lista; os que foram salvos continuam em Documentos do Orvya.

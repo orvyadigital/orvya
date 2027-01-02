@@ -858,6 +858,12 @@ class OfficeChat
         return 'event: '.$event."\n".'data: '.json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)."\n\n";
     }
 
+    /** A pergunta de uma resposta: a última mensagem da pessoa antes dela. */
+    private static function questionOf(CaptainChatMessage $answer): ?CaptainChatMessage
+    {
+        return CaptainChatMessage::query()->where('chatId', $answer->chatId)->where('role', 'USER')->where('createdAt', '<=', $answer->createdAt)->orderByDesc('createdAt')->orderByDesc('id')->first();
+    }
+
     /**
      * Envia a mensagem (ou refaz a última resposta) e devolve a resposta em eventos. O que pode falhar antes de responder
      * (conversa de outra pessoa, Orvya IA indisponível, sem permissão, teto do mês) vira o erro de sempre, sem stream.
@@ -890,9 +896,7 @@ class OfficeChat
                 throw Errors::field('chatId', 'Escolha a conversa.');
             }
             $last = CaptainChatMessage::query()->where('chatId', $chat->id)->orderByDesc('createdAt')->orderByDesc('id')->first();
-            $user = $last?->role === 'ASSISTANT'
-                ? CaptainChatMessage::query()->where('chatId', $chat->id)->where('role', 'USER')->where('createdAt', '<=', $last->createdAt)->orderByDesc('createdAt')->orderByDesc('id')->first()
-                : $last;
+            $user = $last?->role === 'ASSISTANT' ? self::questionOf($last) : $last;
             if ($user === null || $user->role !== 'USER') {
                 throw Errors::rule('CAPTAIN_NOTHING_TO_REDO', 'Não há pergunta para refazer nesta conversa.');
             }
@@ -1560,7 +1564,7 @@ class OfficeChat
         $earlier = is_array($context['results'] ?? null) ? $context['results'] : [];
         $messages = [...(is_array($run->transcript) ? $run->transcript : []), ['role' => 'user', 'content' => [...$earlier, ...$results]]];
         // A confirmação pode chegar horas depois do cartão.
-        $messages = (new OfficeChatGuard($messages, self::lostTools()))->transcript($messages);
+        $messages = $this->withFiles((new OfficeChatGuard($messages, self::lostTools()))->transcript($messages), $message);
         // Um item que se fechou para a pessoa (a tarefa que ela passou a outro) não esconde como o lote terminou.
         $last = array_key_last($messages);
         foreach (is_array($messages[$last]['content']) ? $messages[$last]['content'] : [] as $k => $b) {
@@ -1593,6 +1597,31 @@ class OfficeChat
         $chat?->update(['lastMessageAt' => Carbon::now()]);
         $live->end();
         $this->finish($emit, $message, $chat, $out);
+    }
+
+    /**
+     * A conversa parada com os arquivos da pergunta de volta, porque a assinatura do Claude guarda só o texto dela. São
+     * lidos de novo, e os documentos citados, com o acesso de agora; a pergunta omitida pela guarda segue sem eles.
+     *
+     * @param  list<array<string, mixed>>  $messages
+     * @return list<array<string, mixed>>
+     */
+    private function withFiles(array $messages, CaptainChatMessage $answer): array
+    {
+        // Depois da pergunta, o que vem em nome da pessoa são só os resultados das ferramentas.
+        $asked = array_key_last(array_filter($messages, static fn (array $m) => $m['role'] === 'user'
+            && (is_string($m['content']) || array_diff(array_column($m['content'], 'type'), ['tool_result']) !== [])));
+        if ($asked === null || ! is_string($messages[$asked]['content']) || $messages[$asked]['content'] === OfficeChatGuard::OMITTED || isset($messages[$asked]['attachments'])) {
+            return $messages;
+        }
+        $question = self::questionOf($answer);
+        $cited = array_values(array_filter(is_array($question?->mentions) ? $question->mentions : [], static fn ($x) => is_array($x) && ($x['type'] ?? null) === 'document'));
+        $files = [...OfficeChatAttachments::forModel($this->attachments->load($question?->parts))['blocks'], ...$this->resolveMentions($cited)['files']];
+        if ($files !== []) {
+            $messages[$asked]['attachments'] = $files;
+        }
+
+        return $messages;
     }
 
     /**

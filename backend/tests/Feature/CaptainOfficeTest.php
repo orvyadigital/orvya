@@ -812,19 +812,30 @@ class CaptainOfficeTest extends TestCase
         }
     }
 
-    /** Claude Code de mentira: escreve `$lines` e, a cada `null`, espera uma linha do Orvya. @param list<array<string, mixed>|null> $lines */
-    private function cli(array $lines): string
+    /**
+     * Roda `$ask` com um Claude Code de mentira, que escreve `$lines` e, a cada `null`, espera uma linha do Orvya. O
+     * resultado (`type` = result) é a última. Devolve a resposta e a mensagem que ele recebeu.
+     *
+     * @param  list<array<string, mixed>|null>  $lines
+     * @return array{0: array<string, mixed>, 1: list<array<string, mixed>>}
+     */
+    private function cli(array $lines, \Closure $ask): array
     {
         $bin = (string) tempnam(sys_get_temp_dir(), 'claude-falso');
-        $script = "#!/bin/sh\nread a\nread b\n";
+        $script = "#!/bin/sh\nread a\nread -r b\nprintf '%s' \"\$b\" > \"\$0.lido\"\n";
         foreach ($lines as $line) {
             $script .= $line === null ? "read r\n" : "cat <<'FIM'\n".json_encode($line, JSON_UNESCAPED_UNICODE)."\nFIM\n";
         }
-        file_put_contents($bin, $script."sleep 5\n");
+        file_put_contents($bin, $script.((end($lines)['type'] ?? null) === 'result' ? '' : "sleep 5\n"));
         chmod($bin, 0755);
         config(['orvya.captain.claude_bin' => $bin]);
+        try {
+            $r = $ask(new OfficeLlmCli);
 
-        return $bin;
+            return [$r, json_decode((string) file_get_contents($bin.'.lido'), true)['message']['content']];
+        } finally {
+            array_map(unlink(...), glob($bin.'*') ?: []);
+        }
     }
 
     public function test_assinatura_parada_na_confirmacao_guarda_so_os_resultados_da_ultima_volta(): void
@@ -832,7 +843,8 @@ class CaptainOfficeTest extends TestCase
         $assistant = static fn (string $id, array $content) => ['type' => 'assistant', 'parent_tool_use_id' => null, 'message' => ['id' => $id, 'role' => 'assistant', 'content' => $content, 'usage' => ['input_tokens' => 10, 'output_tokens' => 1]]];
         $use = static fn (string $id, string $name) => ['type' => 'tool_use', 'id' => $id, 'name' => $name, 'input' => ['x' => 1]];
         $call = static fn (string $id, string $name) => ['type' => 'control_request', 'request_id' => 'r_'.$id, 'request' => ['subtype' => 'mcp_message', 'message' => ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => ['x' => 1], '_meta' => ['claudecode/toolUseId' => $id]]]]];
-        $bin = $this->cli([
+        $tool = static fn (string $name) => ['name' => $name, 'description' => 'd', 'schema' => ['type' => 'object', 'properties' => (object) []]];
+        [$r] = $this->cli([
             ['type' => 'stream_event', 'event' => ['type' => 'message_start', 'message' => ['id' => 'm1', 'usage' => ['input_tokens' => 10, 'output_tokens' => 1]]]],
             $assistant('m1', [$use('t1', 'mcp__orvya__buscar')]),
             ['type' => 'stream_event', 'event' => ['type' => 'message_delta', 'delta' => ['stop_reason' => 'tool_use'], 'usage' => ['output_tokens' => 40]]],
@@ -841,21 +853,38 @@ class CaptainOfficeTest extends TestCase
             $assistant('m2', [$use('t2', 'mcp__orvya__buscar'), $use('t3', 'WebSearch'), $use('t4', 'mcp__orvya__criar')]),
             $call('t2', 'buscar'), null,
             $call('t4', 'criar'),
-        ]);
-        $tool = static fn (string $name) => ['name' => $name, 'description' => 'd', 'schema' => ['type' => 'object', 'properties' => (object) []]];
-        try {
-            $r = (new OfficeLlmCli)->run('token', 'claude-opus-5-5', 's', [['role' => 'user', 'content' => 'Busque e crie']], [$tool('buscar'), $tool('criar')], static function (string $name) {
-                return $name === 'criar' ? throw new ToolApprovalRequired('Criar', []) : 'achei';
-            });
-        } finally {
-            unlink($bin);
-        }
+        ], static fn (OfficeLlmCli $llm) => $llm->run('token', 'claude-opus-5-5', 's', [['role' => 'user', 'content' => 'Busque e crie']], [$tool('buscar'), $tool('criar')], static function (string $name) {
+            return $name === 'criar' ? throw new ToolApprovalRequired('Criar', []) : 'achei';
+        }));
         $this->assertTrue($r['paused']);
         $this->assertSame(['t4'], array_column($r['pending'], 'id'));
         // Cada pedido da última volta que não espera a pessoa tem um resultado, e o da primeira já está no histórico.
         $this->assertSame(['user', 'assistant', 'user', 'assistant'], array_column($r['transcript'], 'role'));
         $this->assertSame(['t2', 't3'], array_column($r['results'], 'tool_use_id'));
         $this->assertSame([20, 41], [$r['inputTokens'], $r['outputTokens']]);
+    }
+
+    public function test_assinatura_recebe_os_arquivos_da_pergunta_tambem_na_continuacao(): void
+    {
+        $asked = ['role' => 'user', 'content' => 'Cadastre o contratante e gere a notificação', 'attachments' => [
+            ['name' => 'contrato.pdf', 'mime' => 'application/pdf', 'data' => 'UERG'], ['name' => 'tela.png', 'mime' => 'image/png', 'data' => 'UE5H'],
+        ]];
+        $confirmed = [
+            ['role' => 'assistant', 'content' => [['type' => 'tool_use', 'id' => 't1', 'name' => 'criar_contato', 'input' => ['nome' => 'Rui']]]],
+            ['role' => 'user', 'content' => [['type' => 'tool_result', 'tool_use_id' => 't1', 'content' => 'Contato criado.']]],
+        ];
+        // Na pergunta e na continuação, com os anexos ao lado do texto ou nos blocos da Messages API.
+        foreach ([[$asked], [$asked, ...$confirmed], [['role' => 'user', 'content' => OfficeLlmClient::content($asked)], ...$confirmed]] as $messages) {
+            [$r, $sent] = $this->cli(
+                [['type' => 'result', 'subtype' => 'success', 'is_error' => false, 'result' => 'Pronto.', 'usage' => ['input_tokens' => 5, 'output_tokens' => 1]]],
+                static fn (OfficeLlmCli $llm) => $llm->run('token', 'claude-opus-5-5', 's', $messages),
+            );
+            $this->assertSame('Pronto.', $r['text']);
+            $this->assertSame(['document', 'image', 'text'], array_column($sent, 'type'));
+            $this->assertSame(['UERG', 'UE5H'], array_column(array_column($sent, 'source'), 'data'));
+            $this->assertStringContainsString('Cadastre o contratante', $sent[2]['text']);
+            $this->assertSame(count($messages) > 1, str_contains($sent[2]['text'], '[Arquivo anexado: contrato.pdf]'));
+        }
     }
 
     public function test_chave_recusada_com_429_sem_os_cabecalhos_de_limite_nao_vira_limite_de_uso(): void

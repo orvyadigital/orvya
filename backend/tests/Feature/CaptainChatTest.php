@@ -9,6 +9,7 @@ use App\Models\Activity;
 use App\Models\ActivityTitleItem;
 use App\Models\CaptainChat;
 use App\Models\CaptainChatMessage;
+use App\Models\CaptainRun;
 use App\Models\CaptainUsage;
 use App\Models\Contact;
 use App\Models\Matter;
@@ -570,6 +571,36 @@ class CaptainChatTest extends TestCase
         $t['client']->form('/captain/chat/messages', ['content' => 'oi'], array_fill(0, 5, ['files[]', 'a.txt', 'text/plain', 'a']))->assertStatus(422);
         $t['client']->raw('POST', '/captain/chat/messages', "--x\r\nContent-Disposition: form-data; name=\"payload\"\r\n\r\nnada\r\n--x--\r\n", 'multipart/form-data; boundary=x')->assertStatus(422);
         $this->assertCount(2, $this->llm->calls);
+    }
+
+    public function test_o_anexo_da_pergunta_segue_com_a_resposta_a_cada_confirmacao(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $c = Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => 'Rui', 'createdById' => $t['user']->id]);
+        $edit = static fn (array $data) => ['tools' => [['editar_contato', ['id' => $c->id] + $data]]];
+        $pdf = base64_encode("%PDF-1.4\n%fim");
+        $chatId = self::last(self::events($t['client']->post('/captain/chat/messages', ['content' => 'Veja a tela', 'attachments' => [
+            ['name' => 'tela.png', 'type' => 'image/png', 'data' => base64_encode("\x89PNG\r\n\x1A\ntela")],
+        ]])), 'done')['chat']['id'];
+
+        $this->llm->script = [$edit(['apelido' => 'Ruizinho'])];
+        $done = self::last(self::events($t['client']->post('/captain/chat/messages', ['chatId' => $chatId, 'content' => 'Ajuste a ficha pelo contrato', 'attachments' => [
+            ['name' => 'contrato.pdf', 'type' => 'application/pdf', 'data' => $pdf],
+        ]])), 'done');
+        foreach ([$edit(['profissao' => 'Médico']), ['text' => 'Feito.']] as $next) {
+            // A assinatura do Claude guarda a conversa parada só com o texto.
+            $run = CaptainRun::admin()->where('tenantId', $t['tenant']->id)->sole();
+            $run->update(['transcript' => array_map(static fn (array $m) => ['role' => $m['role'], 'content' => $m['content']], $run->transcript)]);
+            $callId = collect($done['message']['parts'])->firstWhere('approval.state', 'requested')['approval']['callId'];
+            $this->llm->script = [$next];
+            $done = self::last(self::events($t['client']->post("/captain/chat/messages/{$done['message']['id']}/decide", ['decisions' => [['callId' => $callId, 'approved' => true]]])), 'done');
+            // Só o arquivo desta pergunta, na mensagem dela; o da anterior fica citado pelo nome.
+            $sent = array_map(static fn (array $m) => array_column($m['attachments'] ?? [], 'data', 'name'), end($this->llm->calls)['messages']);
+            $this->assertSame([2 => ['contrato.pdf' => $pdf]], array_filter($sent));
+        }
+        $this->assertSame('Feito.', $done['message']['content']);
+        $this->assertSame('Ruizinho', Contact::admin()->findOrFail($c->id)->nickname);
     }
 
     public function test_anexo_sozinho_abre_a_conversa_e_anexos_invalidos_sao_recusados(): void
