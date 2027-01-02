@@ -180,7 +180,8 @@ class FaqGenerator
                 $attachments,
             );
         }
-        $r = $this->account->run('knowledge', 'faq:'.$d->id, self::SYSTEM, [$message], [], null, 8000);
+        // Cortada, a resposta ainda serve: `parse` aproveita as perguntas que chegaram inteiras.
+        $r = $this->account->run('knowledge', 'faq:'.$d->id, self::SYSTEM, [$message], [], null, 8000, partial: true);
 
         return self::parse($r['text']);
     }

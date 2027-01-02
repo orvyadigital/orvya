@@ -63,7 +63,7 @@ class CommitMessageWriter
             throw new RuntimeException($e->getMessage());
         }
         $text = self::clean((string) $r['text']);
-        if ($text === '') {
+        if ($text === '' || ($r['cut'] ?? false)) {
             throw new RuntimeException('A IA não devolveu a mensagem. Tente de novo.');
         }
 

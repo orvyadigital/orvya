@@ -100,6 +100,12 @@ class OfficeChat
     /** Alterações à espera de confirmação numa mesma resposta, somados os lotes. */
     public const MAX_PENDING = 300;
 
+    /** Teto de saída de cada volta, com o raciocínio. Uma petição vai inteira no pedido de gerar_documento. */
+    private const MAX_TOKENS = 16_000;
+
+    /** Aviso da resposta que parou no teto: fica como interrompida, com o rascunho, e a próxima pergunta retoma dali. */
+    private const CUT = 'A resposta chegou ao tamanho máximo e parou aqui. Peça para continuar.';
+
     /** Segundos para gravar o que a pessoa autorizou: a resposta inteira tem 310 (PHP-FPM), e o Orvya IA ainda a conclui. */
     private const APPLY_BUDGET = 150;
 
@@ -1295,11 +1301,14 @@ class OfficeChat
         $used = null;
         $paused = null;
         try {
-            $r = $this->account->run('copilot', 'chat'.($skill !== null ? ':'.$skill : ''), $system, $messages, $this->tools(), $execute, 8000, $onEvent, $route, $charge);
+            $r = $this->account->run('copilot', 'chat'.($skill !== null ? ':'.$skill : ''), $system, $messages, $this->tools(), $execute, self::MAX_TOKENS, $onEvent, $route, $charge);
             $model = $r['model'];
             $used = $r['route'];
             if ($r['stopped'] || $stopped) {
                 $status = 'STOPPED';
+            } elseif ($r['cut']) {
+                $status = 'STOPPED';
+                $error = self::CUT;
             } else {
                 $state['drafts'] = [];
             }

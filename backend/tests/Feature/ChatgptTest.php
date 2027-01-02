@@ -288,6 +288,10 @@ class ChatgptTest extends TestCase
     public function test_resposta_cortada_nao_executa_a_ferramenta_pela_metade(): void
     {
         $cut = ['type' => 'response.incomplete', 'response' => ['usage' => []]];
+        $this->answers = [[200, [self::text('Só o começo')[0], $cut]]];
+        $r = app(ChatgptLlm::class)->run(static fn (?string $failed = null) => 'acesso', 'gpt-a', 'Instruções', [['role' => 'user', 'content' => 'Oi']]);
+        $this->assertSame([true, 'Só o começo'], [$r['cut'] ?? false, $r['text']]);
+
         $this->answers = [[200, [self::toolCall('ver_agenda', '{"dia":"ho')[0], $cut]]];
         $this->expectException(OfficeLlmException::class);
         app(ChatgptLlm::class)->run(static fn (?string $failed = null) => 'acesso', 'gpt-a', 'Instruções', [['role' => 'user', 'content' => 'Oi']],

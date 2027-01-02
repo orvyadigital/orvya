@@ -13,6 +13,10 @@ Um bloco só, com o menu (240 px, ajustável) e a conversa separados por uma lin
 
 Nos painéis, o menu fica no botão "Orvya IA" do cabeçalho.
 
+## Resposta longa
+
+Cada resposta do chat vai até 16.000 tokens de saída, com o raciocínio. A que bate no teto fica como interrompida (`STOPPED`), com o aviso em `error` e o rascunho guardado, e não gasta créditos: quem pede para continuar segue dali. As tarefas que precisam do texto inteiro (reescrever, analisar a publicação, resumir o processo, responder no WhatsApp) falham com `CAPTAIN_CUT`, também sem gastar créditos. Só a leitura de um documento da base aproveita a resposta cortada, com as perguntas que chegaram inteiras.
+
 ## Anexos
 
 Até 4 por mensagem e 20 MB juntos: imagem de até 5 MB, PDF de até 10 MB e texto de até 1 MB. A web e o app conferem ao escolher, com as regras de `OfficeChatAttachments`; no app, a foto maior que 1,4 MB vai reduzida.

@@ -26,6 +26,10 @@ export function assistantError(error: unknown): string {
   return isTechnical(message) ? TRY_AGAIN : message;
 }
 
+/** Resposta que parou antes do fim: o servidor só dá o motivo quando foi o tamanho máximo, e não a pessoa, que a parou. */
+export const stoppedText = (error: string | null) =>
+  error ? 'A resposta chegou ao tamanho máximo e parou aqui. Peça para continuar.' : 'Resposta interrompida.';
+
 /** Falha no meio da resposta: vale o código, porque a mensagem que vem junto pode citar o fornecedor. */
 export function streamError(code: string | null | undefined): string {
   if (code === 'RATE_LIMITED')

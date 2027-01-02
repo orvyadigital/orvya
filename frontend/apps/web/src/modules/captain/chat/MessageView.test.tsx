@@ -13,18 +13,19 @@ vi.mock('@/lib/auth', () => ({
 
 afterEach(cleanup);
 
-function show(approval: ChatApproval, name = 'excluir_cobranca') {
+function open(patch: Partial<ChatMessage>) {
   const message: ChatMessage = {
     id: 'm1',
     role: 'ASSISTANT',
     content: '',
-    parts: [{ type: 'tool', name, label: 'Preparando', summary: null, approval }],
+    parts: [],
     mentions: [],
     skill: null,
     proposals: [],
     status: 'OK',
     error: null,
     createdAt: '2026-12-23T12:00:00.000Z',
+    ...patch,
   };
   render(
     <MemoryRouter>
@@ -35,6 +36,10 @@ function show(approval: ChatApproval, name = 'excluir_cobranca') {
       </QueryClientProvider>
     </MemoryRouter>,
   );
+}
+
+function show(approval: ChatApproval, name = 'excluir_cobranca') {
+  open({ parts: [{ type: 'tool', name, label: 'Preparando', summary: null, approval }] });
 }
 
 it('valor longo do cartão abre inteiro antes de autorizar; o curto não corta', () => {
@@ -146,6 +151,17 @@ it('o item desmarcado vai como recusado, e dá para recusar todos', () => {
   const refuse = batch();
   fireEvent.click(screen.getByRole('button', { name: 'Não fazer nenhuma' }));
   expect(refuse).toHaveBeenCalledWith([1, 2, 3].map((n) => ({ callId: `c1#${n}`, approved: false })));
+});
+
+it('a resposta que parou no tamanho máximo diz como seguir; a interrompida a pedido, não', () => {
+  const stopped = (error: string | null) =>
+    open({ parts: [{ type: 'text', text: 'Excelentíssimo Senhor' }], status: 'STOPPED', error });
+  stopped('A resposta chegou ao tamanho máximo e parou aqui. Peça para continuar.');
+  expect(screen.getByText(/Peça para continuar/)).toBeTruthy();
+  expect(screen.queryByText('Resposta interrompida.')).toBeNull();
+  cleanup();
+  stopped(null);
+  expect(screen.getByText('Resposta interrompida.')).toBeTruthy();
 });
 
 it('o bloco de exclusões avisa uma vez, e o terminado mostra o que falhou', () => {

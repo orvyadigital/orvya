@@ -12,7 +12,7 @@ import { areasOf } from './changes';
 import { LiveConversation } from './conversation';
 import { isAnswering, type Question } from './conversationState';
 import { EMPTY, putBack, useDraft } from './draft';
-import { assistantError, NO_ANSWER } from './errors';
+import { assistantError, NO_ANSWER, stoppedText } from './errors';
 import { pendingOf } from './message';
 import { pageOf, type Subject } from './open';
 import { STATUS_KEY } from './status';
@@ -25,7 +25,7 @@ const AWAY_MS = 5000;
 
 /** O que contar a quem usa o VoiceOver quando uma resposta termina. */
 function endingOf(last: Message | undefined): string {
-  if (last?.status === 'STOPPED') return 'Resposta interrompida.';
+  if (last?.status === 'STOPPED') return stoppedText(last.error);
   return last?.status === 'FAILED' ? (last.failure ?? NO_ANSWER) : 'Resposta do Orvya IA pronta.';
 }
 

@@ -135,11 +135,14 @@ class WhatsAppOrvyaIaTest extends TestCase
 
     public function test_falha_da_ia_passa_para_a_equipe_sem_escrever_ao_cliente(): void
     {
-        [, $c] = $this->scenario('AUTO');
-        $this->llm->script = [['throw' => ['UPSTREAM', 'fora do ar']]];
-        $this->answer($c);
-        $this->assertSame([], self::sent($c));
-        $this->assertSame('HUMAN', $c->refresh()->aiState);
+        // Nem a resposta que parou no meio vai ao cliente.
+        foreach ([['throw' => ['UPSTREAM', 'fora do ar']], ['text' => 'Leve RG, comprovante e', 'cut' => true]] as $step) {
+            [, $c] = $this->scenario('AUTO');
+            $this->llm->script = [$step];
+            $this->answer($c);
+            $this->assertSame([], self::sent($c));
+            $this->assertSame('HUMAN', $c->refresh()->aiState);
+        }
         Http::assertNotSent(static fn (Request $r) => str_contains($r->url(), '/messages'));
     }
 

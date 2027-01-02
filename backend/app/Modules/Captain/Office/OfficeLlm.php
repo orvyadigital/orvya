@@ -21,10 +21,13 @@ interface OfficeLlm
      *                                                                               trecho e `tool` ({name}) quando o modelo começa a pedir uma ferramenta; `tool_input`
      *                                                                               ({id, name, json}) enquanto escreve um pedido longo e `found` ({name, input, result}) com o que uma
      *                                                                               pesquisa ou leitura na web trouxe; devolver false interrompe
-     * @return array{text: string, tools: list<string>, inputTokens: int, outputTokens: int, cacheReadTokens?: int, cacheWriteTokens?: int, cacheWrite1hTokens?: int, stopped?: bool, paused?: bool, transcript?: list<array<string, mixed>>, results?: list<array<string, mixed>>, pending?: list<array<string, mixed>>}
+     * @return array{text: string, tools: list<string>, inputTokens: int, outputTokens: int, cacheReadTokens?: int, cacheWriteTokens?: int, cacheWrite1hTokens?: int, stopped?: bool, cut?: bool, paused?: bool, transcript?: list<array<string, mixed>>, results?: list<array<string, mixed>>, pending?: list<array<string, mixed>>}
      *
      * Com `$onEvent`, o texto devolvido junta o de todas as voltas do ciclo de ferramentas (o que a pessoa viu chegar);
      * sem ele, só o da última. Interrompida, a resposta volta com o que chegou até ali e `stopped`.
+     *
+     * `$maxTokens` é o teto de saída de cada volta e inclui o raciocínio. A resposta que bate nele para no meio: volta com
+     * o que chegou e `cut`, e o pedido de ferramenta que estava sendo escrito não é executado.
      *
      * Se `$execute` lançar {@see ToolApprovalRequired}, a execução **pausa**: a resposta
      * volta com `paused`, o `transcript` até ali, os `results` das ferramentas que já rodaram nessa volta e os

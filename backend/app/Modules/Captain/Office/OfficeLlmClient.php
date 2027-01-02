@@ -405,7 +405,9 @@ class OfficeLlmClient implements OfficeLlm
                     }
                 }
 
-                return ['text' => $finish($onEvent !== null ? trim($shown) : trim($text)), 'tools' => $used, ...$usage];
+                $cut = in_array($res['stop_reason'] ?? null, ['max_tokens', 'model_context_window_exceeded'], true);
+
+                return ['text' => $finish($onEvent !== null ? trim($shown) : trim($text)), 'tools' => $used, ...$usage, ...($cut ? ['cut' => true] : [])];
             }
             $msgs[] = ['role' => 'assistant', 'content' => $content];
             array_push($used, ...array_map(strval(...), array_column($calls, 'name')));

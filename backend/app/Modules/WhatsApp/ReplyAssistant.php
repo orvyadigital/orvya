@@ -45,6 +45,9 @@ class ReplyAssistant
 
     private const HISTORY = 30;
 
+    /** Teto de saída, com o raciocínio: a resposta é curta, e a que não coubesse nele não iria pela metade. */
+    private const MAX_TOKENS = 4000;
+
     public function __construct(
         private OfficeAccountService $office,
         private AssistantService $assistants,
@@ -80,7 +83,7 @@ class ReplyAssistant
         }
         $assistant = $this->assistant($connection) ?? $this->assistants->ensureDefault();
         $system = $this->system($assistant, false);
-        $r = $this->office->run('whatsapp', 'whatsapp.suggest', $system, $messages, [self::knowledgeTool()], fn (string $name, array $in) => $this->tool($name, $in, $assistant), 1500);
+        $r = $this->office->run('whatsapp', 'whatsapp.suggest', $system, $messages, [self::knowledgeTool()], fn (string $name, array $in) => $this->tool($name, $in, $assistant), self::MAX_TOKENS);
 
         return ['text' => self::clean($r['text'])];
     }
@@ -129,7 +132,7 @@ class ReplyAssistant
                     }
 
                     return $this->tool($name, $in, $assistant);
-                }, 1500, automatic: true);
+                }, self::MAX_TOKENS, automatic: true);
             $text = self::clean($r['text']);
             if ($text !== '') {
                 $first = ! WhatsAppMessage::query()->where('conversationId', $conversation->id)->where('origin', 'AI')->where('sentAt', '>', Carbon::now()->subDays(7))->exists();

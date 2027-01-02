@@ -412,6 +412,23 @@ class CaptainChatTest extends TestCase
         $this->assertSame('obrigada', $sent());
     }
 
+    public function test_resposta_no_tamanho_maximo_para_sem_cobrar_e_a_seguinte_retoma_o_rascunho(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $uses = static fn () => CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('task', 'chat')->orderBy('createdAt')->get()->map(static fn ($u) => [$u->status, (float) $u->credits > 0])->all();
+        $this->llm->script = [['text' => 'Vou redigir a petição.', 'draft' => ['gerar_documento', '{"titulo":"Petição inicial","conteudo":"Excelentíssimo Senhor'], 'cut' => true]];
+        $done = self::last(self::events($t['client']->post('/captain/chat/messages', ['content' => 'Gere a petição'])), 'done');
+        $this->assertSame(['STOPPED', 'Vou redigir a petição.', 'A resposta chegou ao tamanho máximo e parou aqui. Peça para continuar.'], [$done['message']['status'], $done['message']['content'], $done['message']['error']]);
+        $this->assertSame([['FAILED', false]], $uses());
+
+        $this->llm->script = [['text' => 'Aqui está a petição.']];
+        $done = self::last(self::events($t['client']->post('/captain/chat/messages', ['chatId' => $done['chat']['id'], 'content' => 'Continue'])), 'done');
+        $this->assertSame(['OK', null], [$done['message']['status'], $done['message']['error']]);
+        $this->assertStringContainsString('Excelentíssimo Senhor', (string) end($this->llm->calls[1]['messages'])['content']);
+        $this->assertSame([['FAILED', false], ['OK', true]], $uses());
+    }
+
     public function test_rotas_do_chat_titulo_pelo_leve_e_continuacao_sem_cobranca(): void
     {
         $this->enable();

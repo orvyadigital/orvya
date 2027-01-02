@@ -24,6 +24,9 @@ use Throwable;
  * O CLI não aceita o histórico com respostas do assistente: as mensagens anteriores vão em texto, antes da última.
  * Uma ferramenta que pede confirmação ({@see ToolApprovalRequired}) encerra o processo quando todos os pedidos
  * daquela volta foram vistos, e a resposta volta com `paused`, como no {@see OfficeLlmClient}.
+ *
+ * Quando a resposta bate no teto de saída, o CLI pede sozinho a continuação, e o resultado dele só traz o último pedaço.
+ * No chat isso serve: a pessoa viu todos. Numa tarefa, que precisa do texto inteiro, a resposta já volta com `cut`.
  */
 class OfficeLlmCli implements OfficeLlm
 {
@@ -402,6 +405,7 @@ class OfficeLlmCli implements OfficeLlm
         $deadline = time() + self::TIMEOUT;
         $paused = false;
         $timedOut = false;
+        $cut = false;
 
         try {
             while (true) {
@@ -446,6 +450,15 @@ class OfficeLlmCli implements OfficeLlm
                             } elseif (($e['type'] ?? null) === 'message_delta' && is_array($e['usage'] ?? null)) {
                                 $usageById[$turnId] = array_filter($e['usage'], static fn ($v) => $v !== null) + ($usageById[$turnId] ?? []);
                                 $written = 0;
+                                $cut = match ($e['delta']['stop_reason'] ?? null) {
+                                    'max_tokens', 'model_context_window_exceeded' => true,
+                                    // Seguiu para as ferramentas: o pedaço cortado não era a resposta.
+                                    'tool_use' => false,
+                                    default => $cut && $onEvent === null,
+                                };
+                                if ($cut && $onEvent === null && $tools === []) {
+                                    break 2;
+                                }
                             }
                         }
                         if (($e['type'] ?? null) === 'message_start') {
@@ -598,6 +611,8 @@ class OfficeLlmCli implements OfficeLlm
 
         $failure = match (true) {
             $timedOut => new OfficeLlmException('UPSTREAM', 'O Claude Code demorou demais para responder. Tente de novo.'),
+            // Ao desistir de continuar, o CLI devolve um erro; o que já foi escrito vale.
+            $cut => null,
             $result !== null && ($result['is_error'] ?? false) === true && $result['subtype'] !== 'error_max_turns' => self::resultError($result),
             $result === null && ! $paused && ! $stopped => new OfficeLlmException('UPSTREAM', 'O Claude Code parou sem responder'.($errTail !== '' ? ': '.mb_substr(trim($errTail), -300) : '.')),
             default => null,
@@ -615,9 +630,9 @@ class OfficeLlmCli implements OfficeLlm
 
             return ['text' => trim($onEvent !== null ? $shown : $lastText), ...$base, 'paused' => true, 'transcript' => $msgs, 'results' => $results, 'pending' => $pending];
         }
-        $text = $onEvent !== null ? trim($shown) : trim((string) ($result['result'] ?? $lastText));
+        $text = $onEvent !== null ? trim($shown) : trim($cut ? $lastText : (string) ($result['result'] ?? $lastText));
 
-        return ['text' => $text, ...$base];
+        return ['text' => $text, ...$base, ...($cut ? ['cut' => true] : [])];
     }
 
     /**

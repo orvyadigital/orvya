@@ -84,7 +84,7 @@ class ChatgptLlm
                     return ['stopped' => true] + $result;
                 }
                 if ($calls === [] || $execute === null) {
-                    return $result;
+                    return ($res['cut'] ? ['cut' => true] : []) + $result;
                 }
                 $msgs[] = ['role' => 'assistant', 'content' => $res['content']];
                 array_push($used, ...array_column($calls, 'name'));
@@ -174,7 +174,7 @@ class ChatgptLlm
      * Uma volta: o texto segue para `$onEvent` conforme chega, e a resposta volta em blocos da Messages API.
      *
      * @param  array<string, mixed>  $body
-     * @return array{content: list<array<string, mixed>>, usage: array{inputTokens: int, outputTokens: int, cacheReadTokens: int}}
+     * @return array{content: list<array<string, mixed>>, cut: bool, usage: array{inputTokens: int, outputTokens: int, cacheReadTokens: int}}
      */
     private function turn(string $token, array $body, ?callable $onEvent, string $shown, bool &$emitted, bool &$stopped): array
     {
@@ -249,7 +249,7 @@ class ChatgptLlm
         }
         $cached = (int) ($usage['input_tokens_details']['cached_tokens'] ?? 0);
 
-        return ['content' => $content, 'usage' => ['inputTokens' => max(0, (int) ($usage['input_tokens'] ?? 0) - $cached), 'outputTokens' => (int) ($usage['output_tokens'] ?? 0), 'cacheReadTokens' => $cached]];
+        return ['content' => $content, 'cut' => $cut, 'usage' => ['inputTokens' => max(0, (int) ($usage['input_tokens'] ?? 0) - $cached), 'outputTokens' => (int) ($usage['output_tokens'] ?? 0), 'cacheReadTokens' => $cached]];
     }
 
     /**

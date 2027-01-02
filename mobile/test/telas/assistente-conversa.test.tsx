@@ -111,6 +111,13 @@ describe('conversa guardada', () => {
     expect(server.sent('POST /captain/chats/c1/stop')).toHaveLength(1);
   });
 
+  test('a resposta que parou no tamanho máximo diz como seguir', async () => {
+    await openSaved([ASKED, answer('Excelentíssimo', { status: 'STOPPED', error: 'Texto do servidor.' })]);
+    expect(await screen.findByText(/^A resposta chegou ao tamanho máximo/)).toBeTruthy();
+    expect(screen.queryByText('Resposta interrompida.')).toBeNull();
+    expect(screen.queryByText('Texto do servidor.')).toBeNull();
+  });
+
   test('a falha guardada não mostra o texto do servidor e oferece tentar de novo', async () => {
     await openSaved(
       [ASKED, answer('', { status: 'FAILED', error: 'A conta da Anthropic atingiu o limite de uso.' })],

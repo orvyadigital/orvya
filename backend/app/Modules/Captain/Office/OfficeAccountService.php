@@ -65,6 +65,9 @@ class OfficeAccountService
 
     private const BY_KEY = 'key';
 
+    /** Motivo gravado no uso de uma resposta que passou do teto de saída. */
+    private const CUT = 'A resposta passou do tamanho máximo.';
+
     public function __construct(
         private OfficePolicy $policy,
         private OfficeLlm $llm,
@@ -350,7 +353,7 @@ class OfficeAccountService
      * @param  list<array<string, mixed>>  $tools
      * @return array<string, mixed> como {@see run()}
      */
-    private function runPersonal(CaptainAccount $a, ChatgptConnection $c, string $feature, string $task, string $system, array $messages, array $tools, ?callable $execute, ?callable $onEvent, string $route): array
+    private function runPersonal(CaptainAccount $a, ChatgptConnection $c, string $feature, string $task, string $system, array $messages, array $tools, ?callable $execute, ?callable $onEvent, string $route, bool $partial = false): array
     {
         $model = $this->chatgpt->model($c);
         try {
@@ -366,20 +369,26 @@ class OfficeAccountService
                 default => Errors::upstream($e->userMessage ?? 'O ChatGPT não conseguiu responder agora. Tente de novo.'),
             };
         }
-        $this->record($a, $feature, $task, $model, $route, $r);
+        $cut = ! $partial && ($r['cut'] ?? false) === true;
+        $this->record($a, $feature, $task, $model, $route, $r, error: $cut ? self::CUT : null);
 
-        return self::answer($r, $model, $route, 0.0);
+        return self::answer($r, $model, $route, 0.0, $partial || $onEvent !== null);
     }
 
     /**
      * @param  array<string, mixed>  $r  como {@see OfficeLlm::run()}
+     * @param  bool  $partial  quem pediu sabe o que fazer com a resposta cortada
      * @return array<string, mixed> como {@see run()}
      */
-    private static function answer(array $r, string $model, string $route, float $credits): array
+    private static function answer(array $r, string $model, string $route, float $credits, bool $partial): array
     {
+        $cut = ($r['cut'] ?? false) === true;
+        if ($cut && ! $partial) {
+            throw Errors::rule('CAPTAIN_CUT', 'O Orvya IA não terminou a resposta, que passou do tamanho máximo. Tente de novo ou peça por partes.');
+        }
         $result = [
             'text' => $r['text'], 'tools' => $r['tools'], 'model' => $model, 'route' => $route, 'credits' => $credits,
-            'stopped' => (bool) ($r['stopped'] ?? false), 'inputTokens' => (int) $r['inputTokens'], 'outputTokens' => (int) $r['outputTokens'],
+            'stopped' => (bool) ($r['stopped'] ?? false), 'cut' => $cut, 'inputTokens' => (int) $r['inputTokens'], 'outputTokens' => (int) $r['outputTokens'],
         ];
         if (($r['paused'] ?? false) === true) {
             $result += [
@@ -448,6 +457,10 @@ class OfficeAccountService
      * Com `$onEvent`, a resposta chega em tempo real ({@see OfficeLlm::run()}); interrompida pela pessoa, é cobrada (os
      * tokens foram gastos) e volta com `stopped`.
      *
+     * Cortada no tamanho máximo ({@see OfficeLlm::run()}), a resposta não é cobrada: a pessoa ainda vai pedir o resto. Com
+     * `$onEvent`, volta com `cut`; sem ele, falha com CAPTAIN_CUT, porque um texto pela metade não serve. `$partial` é de
+     * quem aproveita o que chegou inteiro (as perguntas da base): a cortada vale e é cobrada como as outras.
+     *
      * Uma ferramenta que altera dados pausa a execução: a resposta volta com `paused` e o que a tela precisa para
      * pedir a confirmação ({@see RunService}). O que foi gasto até ali já foi cobrado.
      *
@@ -456,13 +469,13 @@ class OfficeAccountService
      *
      * @param  list<array{role: string, content: string|list<array<string, mixed>>}>  $messages
      * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
-     * @return array{text: string, tools: list<string>, model: string, route: string, credits: float, stopped: bool, inputTokens: int, outputTokens: int, paused?: bool, transcript?: list<array<string, mixed>>, results?: list<array<string, mixed>>, pending?: list<array<string, mixed>>}
+     * @return array{text: string, tools: list<string>, model: string, route: string, credits: float, stopped: bool, cut: bool, inputTokens: int, outputTokens: int, paused?: bool, transcript?: list<array<string, mixed>>, results?: list<array<string, mixed>>, pending?: list<array<string, mixed>>}
      */
-    public function run(string $feature, string $task, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, string $route = OfficePolicy::STANDARD, string $charge = self::CHARGE_QUESTION, bool $automatic = false): array
+    public function run(string $feature, string $task, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, string $route = OfficePolicy::STANDARD, string $charge = self::CHARGE_QUESTION, bool $automatic = false, bool $partial = false): array
     {
         $a = $this->assertCanUse($feature, $charge !== self::CHARGE_NONE, $automatic);
         if (($personal = $this->personal($feature, $automatic)) !== null) {
-            return $this->runPersonal($a, $personal, $feature, $task, $system, $messages, $tools, $execute, $onEvent, $route);
+            return $this->runPersonal($a, $personal, $feature, $task, $system, $messages, $tools, $execute, $onEvent, $route, $partial);
         }
         [$llm, $key, $by] = $this->engine($a);
         $key ??= throw Errors::rule('CAPTAIN_NOT_READY', 'O Orvya IA está indisponível no momento. Tente mais tarde.');
@@ -514,14 +527,15 @@ class OfficeAccountService
             // Sem resposta e sem erro guardado não acontece: cada falha acima termina em fail().
             throw new \LogicException('Assistente: chamada ao modelo terminou sem resposta.');
         }
+        $cut = ! $partial && ($r['cut'] ?? false) === true;
         $cost = $this->cost($by, $target['model'], $r);
-        $credits = $by === self::BY_OFFICE || $charge === self::CHARGE_NONE ? 0.0 : $this->policy->credits($cost, $charge === self::CHARGE_QUESTION);
-        $this->record($a, $feature, $task, $target['model'], $route, $r, $cost, $credits);
+        $credits = $cut || $by === self::BY_OFFICE || $charge === self::CHARGE_NONE ? 0.0 : $this->policy->credits($cost, $charge === self::CHARGE_QUESTION);
+        $this->record($a, $feature, $task, $target['model'], $route, $r, $cost, $credits, $cut ? self::CUT : null);
         if ($by !== self::BY_OFFICE) {
             $this->platform->clearFailure($by === self::BY_SUBSCRIPTION);
         }
 
-        return self::answer($r, $target['model'], $route, $credits);
+        return self::answer($r, $target['model'], $route, $credits, $partial || $onEvent !== null);
     }
 
     /**
@@ -548,10 +562,11 @@ class OfficeAccountService
 
                 return null;
             }
+            $cut = ($r['cut'] ?? false) === true;
             $cost = $this->cost($by, $target['model'], $r);
-            $this->record($a, 'copilot', $task, $target['model'], OfficePolicy::LIGHT, $r, $cost, $by === self::BY_OFFICE ? 0.0 : $this->policy->credits($cost, false));
+            $this->record($a, 'copilot', $task, $target['model'], OfficePolicy::LIGHT, $r, $cost, $cut || $by === self::BY_OFFICE ? 0.0 : $this->policy->credits($cost, false), $cut ? self::CUT : null);
 
-            return trim($r['text']);
+            return $cut ? null : trim($r['text']);
         } catch (Throwable $e) {
             report($e);
 

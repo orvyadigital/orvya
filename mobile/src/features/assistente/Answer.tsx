@@ -12,7 +12,7 @@ import { BatchCard } from './BatchCard';
 import { cleanAssistantText } from './cleanText';
 import { CopyButton } from './CopyButton';
 import { DocumentCard } from './DocumentCard';
-import { NO_ANSWER } from './errors';
+import { NO_ANSWER, stoppedText } from './errors';
 import { Markdown } from './MarkdownView';
 import { settleMarkdown } from './markdown';
 import { markdownToText } from './markdownOutput';
@@ -176,7 +176,7 @@ export const Answer = memo(function Answer({
         )}
         {message.status === 'STOPPED' && (
           <Text variant="small" tone="muted">
-            Resposta interrompida.
+            {stoppedText(message.error)}
           </Text>
         )}
         {message.status === 'FAILED' && (

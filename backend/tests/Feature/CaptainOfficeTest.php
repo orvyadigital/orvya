@@ -23,6 +23,7 @@ use App\Modules\Captain\Office\OfficeLlmCli;
 use App\Modules\Captain\Office\OfficeLlmClient;
 use App\Modules\Captain\Office\OfficeLlmException;
 use App\Modules\Captain\Office\OfficePolicy;
+use App\Modules\Captain\Office\OfficeTasks;
 use App\Modules\Captain\Office\OfficeTriage;
 use App\Modules\Captain\Tools\ToolApprovalRequired;
 use GuzzleHttp\Psr7\Response as PsrResponse;
@@ -504,6 +505,26 @@ class CaptainOfficeTest extends TestCase
         $t['client']->post("/captain/tasks/matters/{$m->id}", [])->assertStatus(502);
     }
 
+    public function test_tarefa_com_a_resposta_cortada_falha_sem_cobrar_e_nao_e_refeita_sozinha(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $uses = static fn () => CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->get();
+        $this->llm->script = [['text' => 'Só o começo do', 'cut' => true]];
+        $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => str_repeat('a', 20_000)])->assertStatus(422)->assertJsonPath('error.code', 'CAPTAIN_CUT');
+        $this->assertSame(['FAILED', '0'], [$uses()->sole()->status, $uses()->sole()->credits]);
+        $this->assertGreaterThan(0, (float) $uses()->sole()->costUsd);
+        // O texto corrigido tem o tamanho do original, e o raciocínio sai do mesmo teto.
+        $this->assertGreaterThan(4000 + OfficeLlmClient::estimate(20_000), $this->llm->calls[0]['maxTokens']);
+
+        // Na triagem automática, tentar de novo cortaria no mesmo ponto: fica como falha.
+        $p = $this->chegou($t['tenant']->id);
+        $this->llm->script = [['text' => '{"resumo":"Intim', 'cut' => true]];
+        $triage = static fn () => Ctx::runAsTenant($t['tenant']->id, static fn () => app(OfficeTasks::class)->autoTriage(Publication::query()->findOrFail($p->id)));
+        $this->assertSame(['FAILED', 'JA_FEITA'], [$triage(), $triage()]);
+        $this->assertSame([['FAILED', '0'], ['FAILED', '0']], $uses()->map(static fn ($u) => [$u->status, $u->credits])->all());
+    }
+
     public function test_copilot_le_com_as_permissoes_de_quem_pergunta_e_so_propoe_a_atividade(): void
     {
         $this->enable();
@@ -812,6 +833,21 @@ class CaptainOfficeTest extends TestCase
         }
     }
 
+    public function test_resposta_no_teto_de_saida_volta_marcada_e_o_pedido_pela_metade_nao_roda(): void
+    {
+        $transport = new class implements ClientInterface
+        {
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return new PsrResponse(200, ['Content-Type' => 'application/json'], (string) json_encode(['id' => 'msg_1', 'type' => 'message', 'role' => 'assistant', 'model' => 'claude-opus-5-5', 'stop_reason' => 'max_tokens', 'stop_sequence' => null, 'usage' => ['input_tokens' => 30, 'output_tokens' => 4000],
+                    'content' => [['type' => 'text', 'text' => 'Vou gerar a peça.'], ['type' => 'tool_use', 'id' => 'tu_1', 'name' => 'gerar_documento', 'input' => (object) []]]]));
+            }
+        };
+        $r = (new OfficeLlmClient(['transporter' => $transport, 'maxRetries' => 0]))->run('sk-ant-x', 'claude-opus-5-5', 's', [['role' => 'user', 'content' => 'Gere a peça']],
+            [['name' => 'gerar_documento', 'description' => 'd', 'schema' => ['type' => 'object', 'properties' => (object) []]]], fn () => $this->fail('O pedido pela metade não podia rodar.'));
+        $this->assertSame([true, 'Vou gerar a peça.', 4000], [$r['cut'] ?? false, $r['text'], $r['outputTokens']]);
+    }
+
     /**
      * Roda `$ask` com um Claude Code de mentira, que escreve `$lines` e, a cada `null`, espera uma linha do Orvya. O
      * resultado (`type` = result) é a última. Devolve a resposta e a mensagem que ele recebeu.
@@ -885,6 +921,32 @@ class CaptainOfficeTest extends TestCase
             $this->assertStringContainsString('Cadastre o contratante', $sent[2]['text']);
             $this->assertSame(count($messages) > 1, str_contains($sent[2]['text'], '[Arquivo anexado: contrato.pdf]'));
         }
+    }
+
+    public function test_assinatura_no_teto_de_saida_nao_entrega_so_o_ultimo_pedaco(): void
+    {
+        $part = static fn (string $id, string $text, string $reason) => [
+            ['type' => 'stream_event', 'event' => ['type' => 'message_start', 'message' => ['id' => $id, 'usage' => ['input_tokens' => 10, 'output_tokens' => 1]]]],
+            ['type' => 'stream_event', 'event' => ['type' => 'content_block_delta', 'index' => 0, 'delta' => ['type' => 'text_delta', 'text' => $text]]],
+            ['type' => 'assistant', 'parent_tool_use_id' => null, 'message' => ['id' => $id, 'role' => 'assistant', 'content' => [['type' => 'text', 'text' => $text]]]],
+            ['type' => 'stream_event', 'event' => ['type' => 'message_delta', 'delta' => ['stop_reason' => $reason], 'usage' => ['output_tokens' => 40]]],
+        ];
+        $end = static fn (string $text, bool $error = false) => ['type' => 'result', 'subtype' => 'success', 'is_error' => $error, 'result' => $text, 'usage' => ['input_tokens' => 20, 'output_tokens' => 80]];
+        // O Claude Code pede a continuação sozinho, e o resultado dele só traz a última parte.
+        $resumed = [...$part('m1', 'Primeira parte', 'max_tokens'), ...$part('m2', 'e o fim.', 'end_turn'), $end('e o fim.')];
+        $ask = fn (array $lines, ?\Closure $onEvent) => $this->cli($lines, static fn (OfficeLlmCli $llm) => $llm->run('token', 'claude-opus-5-5', 's', [['role' => 'user', 'content' => 'Escreva']], [], null, 4000, $onEvent))[0];
+
+        // Uma tarefa não espera a continuação: as partes não emendam.
+        $r = $ask($resumed, null);
+        $this->assertSame([true, 'Primeira parte', 40], [$r['cut'] ?? false, $r['text'], $r['outputTokens']]);
+
+        // No chat, a pessoa viu as duas partes: a resposta terminou.
+        $r = $ask($resumed, static fn () => null);
+        $this->assertSame([false, "Primeira parte\n\ne o fim."], [$r['cut'] ?? false, $r['text']]);
+
+        // Ele desiste de continuar e devolve um erro: vale o que a pessoa já viu, sem repetir o pedido pela chave de API.
+        $r = $ask([...$part('m1', 'Primeira parte', 'max_tokens'), $end('API Error: output token maximum', true)], static fn () => null);
+        $this->assertSame([true, 'Primeira parte'], [$r['cut'] ?? false, $r['text']]);
     }
 
     public function test_chave_recusada_com_429_sem_os_cabecalhos_de_limite_nao_vira_limite_de_uso(): void

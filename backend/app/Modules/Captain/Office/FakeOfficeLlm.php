@@ -10,6 +10,8 @@ use App\Modules\Captain\Tools\ToolApprovalRequired;
  * com `tools`, depois delas, com o gasto e a conversa até ali, como o motor de verdade).
  * Com `$onEvent`, avisa cada ferramenta e manda o texto em trechos (palavra a palavra), como o streaming de verdade.
  *
+ * `cut`: a resposta bate no teto de saída. Com `draft` = [ferramenta, JSON incompleto], enquanto escrevia um pedido.
+ *
  * Uma ferramenta que pede confirmação ({@see ToolApprovalRequired}) pausa aqui como no motor de verdade: a resposta
  * volta com `paused`, o `transcript`, os `results` e os `pending`.
  *
@@ -19,7 +21,7 @@ use App\Modules\Captain\Tools\ToolApprovalRequired;
  */
 class FakeOfficeLlm implements OfficeLlm
 {
-    /** @var list<array{text?: string, tools?: list<array{0: string, 1: array<string, mixed>}>, throw?: array{0: string, 1: string}}> */
+    /** @var list<array{text?: string, tools?: list<array{0: string, 1: array<string, mixed>}>, throw?: array{0: string, 1: string}, cut?: bool, draft?: array{0: string, 1: string}}> */
     public array $script = [];
 
     /** @var list<array<string, mixed>> */
@@ -112,9 +114,12 @@ class FakeOfficeLlm implements OfficeLlm
                     return ['text' => $sent, 'tools' => $used, 'inputTokens' => 100, 'outputTokens' => 10, 'stopped' => true];
                 }
             }
+            if (isset($step['draft'])) {
+                $onEvent('tool_input', ['id' => 'fake_draft', 'name' => $step['draft'][0], 'json' => $step['draft'][1]]);
+            }
         }
 
-        return ['text' => $text, 'tools' => $used, 'inputTokens' => 100, 'outputTokens' => 50];
+        return ['text' => $text, 'tools' => $used, 'inputTokens' => 100, 'outputTokens' => 50, ...(($step['cut'] ?? false) ? ['cut' => true] : [])];
     }
 
     public function validateKey(string $key): bool

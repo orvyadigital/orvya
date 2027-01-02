@@ -630,7 +630,7 @@ class CaptainKnowledgeTest extends TestCase
         $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
         $doc = $t['client']->post('/captain/knowledge/assistants/'.$assistantId.'/documents', ['kind' => 'TEXT', 'content' => 'O atendimento é das 9h às 18h. O retorno é em cinco dias.'])->assertStatus(201);
         $ler = static fn () => app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $doc->json('id'), 'force' => true, '__tenantId' => $t['tenant']->id]);
-        $cortada = ['text' => '{"faqs":[{"pergunta":"Qual o horário?","resposta":"Das 9h às 18h."},{"pergunta":"Qual o prazo?","resposta":"Cin'];
+        $cortada = ['text' => '{"faqs":[{"pergunta":"Qual o horário?","resposta":"Das 9h às 18h."},{"pergunta":"Qual o prazo?","resposta":"Cin', 'cut' => true];
 
         // A pergunta que chegou inteira vale, e a chamada seguinte continua dali.
         $this->llm->script[] = $cortada;

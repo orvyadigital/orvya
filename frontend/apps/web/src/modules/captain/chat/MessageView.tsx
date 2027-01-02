@@ -1035,8 +1035,9 @@ export function AssistantMessage({
             ))}
           </div>
         )}
+        {/* Com `error`, a resposta parou no tamanho máximo, e não a pedido: o texto diz como seguir. */}
         {message.status === 'STOPPED' && (
-          <p className="m-0 text-xs text-muted-foreground">Resposta interrompida.</p>
+          <p className="m-0 text-xs text-muted-foreground">{message.error ?? 'Resposta interrompida.'}</p>
         )}
         {message.status === 'FAILED' && (
           <Banner
