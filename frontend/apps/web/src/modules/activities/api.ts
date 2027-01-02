@@ -240,8 +240,9 @@ export function rescheduleActivity(
 export function whenLabel(a: Pick<Activity, 'type' | 'startAt' | 'endAt' | 'dueDate' | 'allDay'>): string {
   // Registro: data (e hora, se informada) do fato registrado, guardada em `startAt`.
   if (a.type === 'RECORD' && a.startAt) {
-    const day = date(splitDateTime(a.startAt).date);
-    return a.allDay ? day : `${day} ${time(a.startAt)}`;
+    // Só com a data, o dia é o de Brasília, como o servidor o grava; com a hora, vale o fuso da pessoa.
+    if (a.allDay) return date(brasiliaDateTime(a.startAt).date);
+    return `${date(splitDateTime(a.startAt).date)} ${time(a.startAt)}`;
   }
   const { day, startTime } = activitySchedule(a);
   // O que termina em outro dia mostra as duas datas.

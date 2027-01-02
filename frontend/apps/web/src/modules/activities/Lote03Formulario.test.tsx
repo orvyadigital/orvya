@@ -4,6 +4,7 @@ import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '@/lib/api';
 import { setTimeZone } from '@/lib/format';
+import { whenLabel } from './api';
 import ActivityFormModal from './ActivityFormModal';
 import ActivityRecordModal from './ActivityRecordModal';
 
@@ -165,6 +166,8 @@ it.each([
   ['America/Noronha', '10/12/2026 11:00'],
 ])('registro com hora mostra a hora de %s e não muda ao ser salvo', async (zone, shown) => {
   setTimeZone(zone);
+  // A lista e a janela mostram o mesmo que o formulário.
+  expect(whenLabel(record as never)).toBe(shown);
   edit(record, ActivityRecordModal);
   expect((await field('Data e hora')).value).toBe(shown);
   save();
@@ -175,7 +178,9 @@ it.each(['America/Cuiaba', 'America/Manaus', 'America/Noronha'])(
   'registro só com a data mantém o dia em %s',
   async (zone) => {
     setTimeZone(zone);
-    edit({ ...record, startAt: '2026-12-10T03:00:00.000Z', allDay: true }, ActivityRecordModal);
+    const dated = { ...record, startAt: '2026-12-10T03:00:00.000Z', allDay: true };
+    expect(whenLabel(dated as never)).toBe('10/12/2026');
+    edit(dated, ActivityRecordModal);
     expect((await field('Data e hora')).value).toBe('10/12/2026');
     save();
     expect((await sent())[1]).toMatchObject({ date: '2026-12-10', time: null });
