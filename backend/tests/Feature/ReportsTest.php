@@ -7,11 +7,13 @@ use App\Core\Errors\AppError;
 use App\Core\Support\Reports;
 use App\Models\Activity;
 use App\Models\Consultation;
+use App\Models\ConsultationNote;
 use App\Models\Contact;
 use App\Modules\Reports\ReportData;
 use App\Modules\Reports\ReportsService;
 use App\Modules\Tenants\TenantProvisioningService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -86,6 +88,42 @@ class ReportsTest extends TestCase
         $export = $c->get('/reports/consultations/export'.self::filters([]));
         $export->assertOk();
         $this->assertStringContainsString('spreadsheetml', $export->headers->get('Content-Type'));
+    }
+
+    /** Cada registro sai no seu atendimento, e as consultas ao banco não crescem com a lista. */
+    public function test_relatorio_de_atendimentos_le_os_registros_de_uma_vez(): void
+    {
+        $this->fakeEngine();
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $add = static function (string $subject) use ($tenant, $user): void {
+            $id = Consultation::admin()->create(['tenantId' => $tenant->id, 'subject' => $subject, 'responsibleId' => $user->id, 'createdById' => $user->id])->id;
+            foreach (['15:00' => 'Primeira conversa', '18:00' => 'Retorno'] as $hour => $text) {
+                ConsultationNote::admin()->create(['tenantId' => $tenant->id, 'consultationId' => $id, 'contentHtml' => "<p>$text: $subject</p>", 'authorId' => $user->id, 'occurredAt' => Carbon::parse("2026-11-10T$hour:00Z")]);
+            }
+        };
+        $queries = static function () use ($c): int {
+            $n = 0;
+            Database::listen(static function () use (&$n): void {
+                $n++;
+            });
+            $c->get('/reports/consultations/print'.self::filters([]))->assertOk();
+
+            return $n;
+        };
+        $add('Assunto 1');
+        $one = $queries();
+        foreach (range(2, 6) as $i) {
+            $add("Assunto $i");
+        }
+        $this->assertLessThanOrEqual($one + 2, $queries());
+        Http::assertSent(static function ($request) use ($user): bool {
+            $block = collect($request['blocks'])->first(static fn (array $b) => $b['items'][0][1] === 'Assunto 3');
+
+            return array_column(array_filter($block['items'] ?? [], static fn (array $item) => $item[0] === 'Registro'), 1) === [
+                "10/11/2026, 15:00 · {$user->name}\nRetorno: Assunto 3",
+                "10/11/2026, 12:00 · {$user->name}\nPrimeira conversa: Assunto 3",
+            ];
+        });
     }
 
     public function test_impede_relatorios_financeiros_sem_permissao(): void

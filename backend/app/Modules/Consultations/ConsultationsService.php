@@ -228,6 +228,25 @@ class ConsultationsService
     }
 
     /**
+     * Registros de vários atendimentos numa leitura só, do mais novo ao mais antigo, para o relatório. Os ids vêm da
+     * listagem, que já confere o que a pessoa pode ver.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, list<array{occurredAt: Carbon, authorName: ?string, contentHtml: string}>>
+     */
+    public function notesOf(array $ids): array
+    {
+        $notes = ConsultationNote::query()->whereIn('consultationId', $ids)->orderByDesc('occurredAt')->orderByDesc('id')->get();
+        $users = $this->userNames($notes->pluck('authorId')->all());
+        $out = [];
+        foreach ($notes as $n) {
+            $out[$n->consultationId][] = ['occurredAt' => $n->occurredAt, 'authorName' => $users[$n->authorId] ?? null, 'contentHtml' => $n->contentHtml];
+        }
+
+        return $out;
+    }
+
+    /**
      * Na edição (`$current`), confere só o que muda: o cliente na lixeira ou o responsável que saiu do escritório, já
      * gravados no atendimento, não impedem corrigir o resto.
      *

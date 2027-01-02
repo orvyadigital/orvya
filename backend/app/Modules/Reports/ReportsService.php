@@ -157,21 +157,23 @@ class ReportsService
             $cursor = $page['nextCursor'];
         }
         $blocks = [];
-        foreach ($items as $item) {
-            $c = $consultations->get($item['id']);
-            $rows = [
-                ['Atendimento', $c['subject']],
-                ['Clientes', implode(', ', array_column($c['clients'], 'name'))],
-                ['Situação', ConsultationSchemas::CONSULTATION_STATUS_LABEL[$c['status']] ?? null],
-                ['Processo', $c['matter']['title'] ?? null],
-                ['Responsável', $c['responsibleName'] ?? null],
-                ['Criado em', Reports::fmtDate($c['createdAt'])],
-                ['Encerrado em', Reports::fmtDate($c['closedAt'] ?? null)],
-            ];
-            foreach ($c['notes'] as $note) {
-                $rows[] = ['Registro', Reports::fmtDateTime($note['occurredAt']).' · '.($note['authorName'] ?? '')."\n".Reports::htmlToText($note['contentHtml'])];
+        foreach (array_chunk($items, 200) as $page) {
+            $notes = $consultations->notesOf(array_column($page, 'id'));
+            foreach ($page as $c) {
+                $rows = [
+                    ['Atendimento', $c['subject']],
+                    ['Clientes', implode(', ', array_column($c['clients'], 'name'))],
+                    ['Situação', ConsultationSchemas::CONSULTATION_STATUS_LABEL[$c['status']] ?? null],
+                    ['Processo', $c['matter']['title'] ?? null],
+                    ['Responsável', $c['responsibleName'] ?? null],
+                    ['Criado em', Reports::fmtDate($c['createdAt'])],
+                    ['Encerrado em', Reports::fmtDate($c['closedAt'] ?? null)],
+                ];
+                foreach ($notes[$c['id']] ?? [] as $note) {
+                    $rows[] = ['Registro', Reports::fmtDateTime($note['occurredAt']).' · '.($note['authorName'] ?? '')."\n".Reports::htmlToText($note['contentHtml'])];
+                }
+                $blocks[] = ['kind' => 'record', 'items' => $rows];
             }
-            $blocks[] = ['kind' => 'record', 'items' => $rows];
         }
 
         return $blocks;
