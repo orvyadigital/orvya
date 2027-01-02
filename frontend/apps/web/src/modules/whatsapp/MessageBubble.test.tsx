@@ -142,6 +142,14 @@ it('a mensagem recusada tem o botão de enviar de novo', () => {
   expect(screen.queryByRole('button', { name: 'Enviar de novo' })).toBeNull();
 });
 
+it('o sinal do balão leva a situação da mensagem, que dá o tom de cinza', () => {
+  for (const status of ['SENT', 'DELIVERED', 'READ'] as const) {
+    const { container } = setup(message({ direction: 'OUT', origin: 'OFFICE', status }));
+    expect(container.querySelector('.wa-meta [data-status]')?.getAttribute('data-status')).toBe(status);
+    cleanup();
+  }
+});
+
 it('a mensagem enviada não diz quem da equipe enviou nem que foi pelo celular', () => {
   const { row } = setup(message({ direction: 'OUT', origin: 'OFFICE', sentBy: 'Bruno', status: 'SENT' }));
   expect(screen.queryByText('Bruno')).toBeNull();

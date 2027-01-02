@@ -5,7 +5,10 @@ import type { Message } from './api';
 
 export type SentStatus = Exclude<Message['status'], 'RECEIVED'>;
 
-/** Situação de uma mensagem enviada. O azul é o de "lida" do WhatsApp, na cor do Orvya. */
+/**
+ * Situação de uma mensagem enviada. O azul é o de "lida" do WhatsApp, na cor do Orvya; no balão, que já é azul, cada situação
+ * tem um tom de cinza (`data-status`, em styles/whatsapp.css).
+ */
 export const STATUS: Record<SentStatus, { label: string; icon: IconName; className?: string }> = {
   SENDING: { label: 'Enviando', icon: 'clock' },
   SENT: { label: 'Enviada', icon: 'check' },
@@ -22,7 +25,7 @@ export function MessageStatus({ status, className }: { status: SentStatus; class
   return (
     <>
       <Tooltip content={label}>
-        <span aria-hidden className={cn('flex shrink-0', tone, className)}>
+        <span aria-hidden data-status={status} className={cn('flex shrink-0', tone, className)}>
           <Icon name={icon} />
         </span>
       </Tooltip>

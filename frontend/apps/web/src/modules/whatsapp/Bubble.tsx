@@ -13,7 +13,7 @@ function Tail({ mine }: { mine: boolean }) {
 
 /**
  * Balão no layout do WhatsApp Business Web (02/01/2027, pedido do dono): o do cliente à esquerda, em cinza, e o do
- * escritório à direita, em azul claro, com a ponta só na primeira mensagem de cada sequência e a hora na última linha. As
+ * escritório à direita, no azul do app, com a ponta só na primeira mensagem de cada sequência e a hora na última linha. As
  * cores e as medidas ficam em `styles/whatsapp.css`.
  */
 export function Bubble({

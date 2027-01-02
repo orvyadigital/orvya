@@ -5,11 +5,12 @@
  * (captain.css); o resto fica nos componentes.
  */
 
-/* Cores das mensagens: fundo liso, o que o escritório escreve em azul claro e o que o cliente escreve em cinza, sem contorno. */
+/* Cores das mensagens: fundo liso, o que o escritório escreve no azul do app, com tudo dentro em branco (02/01/2027, pedido do
+   dono), e o que o cliente escreve em cinza, sem contorno. */
 .wa-chat {
   --wa-page: var(--background);
   --wa-in: var(--muted);
-  --wa-out: var(--identity-primary-100);
+  --wa-out: var(--identity-primary);
   --wa-blue: var(--identity-primary-600);
   --wa-picked: var(--identity-primary-50);
   /* A sombra fina de 1 px embaixo do balão e da ponta. */
@@ -25,7 +26,6 @@
   --wa-name-yellow: var(--identity-avatar-yellow-deep);
 }
 :root.dark .wa-chat {
-  --wa-out: var(--identity-primary-dark-soft);
   --wa-blue: var(--identity-primary-400);
   --wa-picked: color-mix(in srgb, var(--identity-primary) 12%, var(--background));
   --wa-name-blue: var(--identity-avatar-blue);
@@ -1104,6 +1104,94 @@ a.wa-file:hover {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   line-height: 15px;
+}
+
+/*
+ * Dentro do balão enviado, sobre o azul, os papéis de cor viram brancos. A figurinha não tem balão e a nota interna tem as cores
+ * dela. As ações e os avatares têm fundo próprio: ficam com as cores de fora, guardadas na linha da mensagem.
+ */
+.wa-row {
+  --wa-ink: var(--foreground);
+  --wa-ink-muted: var(--muted-foreground);
+  --wa-ink-line: var(--border);
+  --wa-ink-button: var(--wa-button);
+  --wa-ink-button-hover: var(--wa-button-hover);
+}
+.wa-bubble[data-side='out']:not(.wa-note, [data-bare]) {
+  --foreground: white;
+  --muted-foreground: white;
+  --primary-text: white;
+  --border: color-mix(in srgb, white 50%, transparent);
+  --wa-blue: white;
+  --wa-button: color-mix(in srgb, white 20%, transparent);
+  --wa-button-hover: color-mix(in srgb, white 30%, transparent);
+  color: white;
+
+  & :is(.wa-actions, .wa-face) {
+    --foreground: var(--wa-ink);
+    --muted-foreground: var(--wa-ink-muted);
+    --border: var(--wa-ink-line);
+    --wa-button: var(--wa-ink-button);
+    --wa-button-hover: var(--wa-ink-button-hover);
+  }
+  & :is(.wa-text a, .wa-quote-author, [data-slot='button'][data-variant='link']) {
+    color: white;
+  }
+  & .wa-text a {
+    text-decoration: underline;
+  }
+  /* A citação e o cartão do arquivo escurecem o azul, para o branco continuar legível. */
+  & :is(.wa-quote, .wa-file) {
+    background-color: color-mix(in srgb, black 12%, transparent);
+  }
+  & :is(a.wa-file:hover, .wa-doc:hover > .wa-file) {
+    background-color: color-mix(in srgb, black 18%, transparent);
+  }
+  & .wa-quote::before {
+    background-color: white;
+  }
+  & .wa-file-icon {
+    color: white;
+  }
+  & .wa-file-icon > span {
+    color: var(--wa-fill);
+  }
+  & .wa-file-fold {
+    fill: color-mix(in srgb, var(--wa-fill) 40%, transparent);
+  }
+  & .wa-wave > span:not([data-done]),
+  & .wa-wave[data-line] {
+    background-color: color-mix(in srgb, white 45%, transparent);
+  }
+  & .wa-wave[data-line] > span {
+    background-color: white;
+  }
+
+  /* A situação clareia conforme a mensagem avança; a falha e a dúvida, em branco, têm desenho próprio. */
+  & .wa-meta [data-status] {
+    color: white;
+  }
+  & .wa-meta :is([data-status='SENDING'], [data-status='SENT']) {
+    color: var(--identity-neutral-400);
+  }
+  & .wa-meta [data-status='DELIVERED'] {
+    color: var(--identity-neutral-300);
+  }
+  & .wa-meta :is([data-status='READ'], [data-status='PLAYED']) {
+    color: var(--identity-neutral-50);
+  }
+}
+.wa-bubble[data-side='out'][data-sending] > .wa-meta > .app-icon {
+  color: var(--identity-neutral-400);
+}
+/* Com o mouse, o azul escurece, como o cinza do cliente. */
+@media (hover: hover) {
+  .wa-bubble[data-side='out']:not(.wa-note, [data-bare]):has(> .wa-actions):hover {
+    background-color: color-mix(in srgb, black 6%, var(--wa-fill));
+  }
+  .wa-bubble[data-side='out']:not(.wa-note, [data-bare]):has(> .wa-actions):hover > .wa-tail {
+    color: color-mix(in srgb, black 6%, var(--wa-fill));
+  }
 }
 
 /* Avisos da Caixa de entrada: fundo azul-claro e borda cinza um pouco mais escura que a dos blocos (31/12/2026, pedido do
