@@ -393,7 +393,6 @@ export function MainNavigation() {
         <HoverMenu
           side={isMobile ? 'top' : 'right'}
           align={isMobile ? 'start' : 'end'}
-          className="w-[min(16rem,calc(100vw-1.5rem))]"
           trigger={
             <SidebarMenuButton
               data-slot="sidebar-menu-button"

@@ -34,7 +34,7 @@ export function ColumnsMenu({ columns }: { columns: { key: string; label: string
         trapFocus
       >
         {/* O respiro de 16 px e a largura dos painéis de filtro (FilterButton); sem ele, título e caixas colavam na borda. */}
-        <div data-filter-panel="" className="flex min-w-56 flex-col gap-4 p-4">
+        <div data-filter-panel="" className="flex flex-col gap-4 p-4">
           <FilterCheckboxGroup
             title="Colunas visíveis"
             options={columns.map((column) => ({ value: column.key, label: column.label }))}

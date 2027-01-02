@@ -200,3 +200,18 @@
     }
   }
 }
+
+/* Listas suspensas na largura dos itens, sem sobra (02/01/2027, pedido do dono): a dos campos não acompanha mais o campo, e a dos
+   filtros não tem mais os 350 px do listing.css. Ficam com a largura do campo as listas com pesquisa e, com os 350 px, os filtros
+   que têm campos, como o período. */
+:is(#app-rhea, :root[data-shell='app']) {
+  [data-floating-panel][data-native-select-menu],
+  [data-floating-panel][data-slot='select-content']:not([data-searchable-select]),
+  [data-floating-panel][data-popover]:has([data-filter-panel]) {
+    min-width: 0;
+  }
+  [data-filter-field]:has([data-filter-options='']) {
+    width: max-content;
+    max-width: min(350px, calc(100vw - 16px));
+  }
+}

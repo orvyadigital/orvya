@@ -82,7 +82,12 @@ function OptionList<T extends FilterOption>({
           {children(visible, !!term)}
         </div>
       ) : (
-        <span className="text-sm text-muted-foreground">Nenhuma opção encontrada</span>
+        <span
+          data-filter-options={options.length > COLUMNS_FROM ? undefined : ''}
+          className="text-sm text-muted-foreground"
+        >
+          Nenhuma opção encontrada
+        </span>
       )}
     </>
   );
