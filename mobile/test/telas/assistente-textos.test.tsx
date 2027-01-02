@@ -407,7 +407,11 @@ describe('partes da resposta', () => {
     expect(followUps(read, [])[0]).toBe('Apresente os principais pontos em tópicos');
     expect(followUps(read, court)[0]).toBe('Resuma os entendimentos mais favoráveis');
     expect(followUps(read, law)[0]).toBe('Explique como isso se aplica na prática');
-    expect(followUps(answer('ok', { proposals: [NOTICE] }), court)).toEqual([]);
+    for (const kind of ['CHARGES', 'SIGNATURES'] as const)
+      expect(followUps(answer('ok', { proposals: [{ ...NOTICE, source: { kind } }] }), court)).toEqual([]);
+    expect(followUps(answer('ok', { proposals: [NOTICE] }), court)[0]).toBe(
+      'Apresente os principais pontos do documento',
+    );
     expect(followUps(answer('ok', { proposals: [OLD_DRAFT] }), [])[0]).toBe(
       'Apresente os principais pontos do documento',
     );

@@ -143,10 +143,14 @@ const NEXT = {
   ],
 };
 
+/** Carnê das cobranças ou documento assinado, que o Orvya entrega prontos. */
+const isAutomatic = ({ source }: Extract<Proposal, { type: 'FILE' }>) =>
+  source?.kind === 'CHARGES' || source?.kind === 'SIGNATURES';
+
 /** Continuações sugeridas no fim da última resposta, pelo que ela trouxe. Tocar numa envia a pergunta. */
 export function followUps(message: Message, sources: Source[]): string[] {
-  // Carnê, documento assinado e peça pronta já são o fim do pedido.
-  if (message.proposals.some((proposal) => proposal.type === 'FILE' && proposal.source)) return [];
+  // Carnê e documento assinado já são o fim do pedido; a peça em PDF ou Word, não.
+  if (message.proposals.some((proposal) => proposal.type === 'FILE' && isAutomatic(proposal))) return [];
   if (message.proposals.some(isDocument)) return NEXT.document;
   // Fonte de tribunal trata de precedentes; com a lei ou outro site oficial, a continuação é a prática.
   if (sources.some((source) => source.host.endsWith('.jus.br'))) return NEXT.court;
