@@ -200,5 +200,6 @@ As telas ficam em `mobile/src/features/whatsapp`, com as mesmas rotas da API. A 
 - Cada sistema segue o arranjo do WhatsApp dele, com as cores do Orvya: no iPhone, o do WhatsApp Business no iOS 26, com o "+" à esquerda da caixa e as opções da mensagem em destaque; no Android, emoji, clipe e câmera dentro da caixa e a barra de seleção no alto. As regras do desenho estão em `mobile/VISUAL.md`.
 - Arrastar a mensagem responde; segurar abre reações e opções. Segurar o microfone grava, arrastar para o lado cancela e para cima trava.
 - O que se envia aparece na hora e espera a internet voltar. Rascunho, por conversa, só no aparelho.
+- Na conferência dos arquivos, cada um sai em uma mensagem, com a própria legenda. Com áudio ou com alguém marcado, o texto dele sai antes, em mensagem própria.
 - A voz sai em AAC. O iPhone não toca Ogg: `caf.ts` troca só a embalagem do áudio recebido, sem converter o som.
 - Números conectados, regras da IA e modelos da Meta se configuram no computador.

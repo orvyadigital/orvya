@@ -51,7 +51,7 @@ import { ContactAvatar } from './ContactAvatar';
 import { setDraft } from './drafts';
 import { EmojiSheet } from './EmojiPanel';
 import { ForwardSheet, MAX_FORWARD } from './ForwardSheet';
-import { membersLabel } from './groups';
+import { membersLabel, mentionables, useGroup } from './groups';
 import { blockedReason, isUnread } from './labels';
 import { mediaRequest, soundQuery } from './media';
 import { MediaViewer } from './MediaViewer';
@@ -70,7 +70,7 @@ import { Thread, type ThreadRef } from './Thread';
 import { firstUnread, nextSound, timeline, type Entry } from './timeline';
 import type { ConversationDetail, Message, Summary } from './types';
 import { useConversationActions } from './useConversationActions';
-import { useStage } from './useStage';
+import { stageContents, useStage } from './useStage';
 import { MIC } from './VoiceBar';
 import { Wallpaper } from './Wallpaper';
 
@@ -189,6 +189,11 @@ function Conversation({
   /** Fotos e arquivos escolhidos: com algum, a conferência cobre a conversa. */
   const stage = useStage(id);
   const checking = stage.items.length > 0;
+  // Para marcar alguém pela legenda: os membros do grupo só são buscados quando há uma @.
+  const members = useGroup(
+    id,
+    !!group && !group.left && stage.items.some((item) => stage.captionOf(item.id).includes('@')),
+  );
   /** Quantas vezes a conferência enviou: a caixa recomeça vazia, porque o texto dela foi na legenda. */
   const [staged, setStaged] = useState(0);
   const [highlighted, setHighlighted] = useState<string | null>(null);
@@ -317,18 +322,11 @@ function Conversation({
       { tipo: 'TASK', descricao: `${author} no WhatsApp em ${dateTime(message.sentAt)}:\n${text}` },
     );
   };
-  /** Cada arquivo numa mensagem, com a própria legenda; a citação vai na primeira. */
+  /** A citação vai na primeira mensagem que sai. */
   const sendStage = () => {
-    stage.items.forEach(({ id: itemId, name: fileName, size: bytes, file }, index) => {
-      const body = stage.captionOf(itemId).trim();
-      void send(
-        client,
-        id,
-        file
-          ? { kind: 'file', body, file }
-          : { kind: 'document', body, documentId: itemId, name: fileName, size: bytes },
-        index === 0 && replyTo ? quoteOf(replyTo) : null,
-      );
+    const people = mentionables(members.data?.participants ?? []);
+    stageContents(stage.items, stage.captionOf, people).forEach((content, index) => {
+      void send(client, id, content, index === 0 && replyTo ? quoteOf(replyTo) : null);
     });
     setDraft(id, '');
     setStaged(staged + 1);

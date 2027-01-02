@@ -7,6 +7,8 @@ import type { PickedDocument } from '@/features/documentos/DocumentPicker';
 import { documentFileName } from '@/features/documentos/rules';
 import { pickDocuments, pickMedia, takePhoto, type PickedFile } from '@/lib/files';
 import { getDraft } from './drafts';
+import { mentionsIn, type Mention } from './mentions';
+import type { Content } from './outbox';
 
 const MAX_FILES = 10;
 /** Texto que acompanha foto, vídeo ou documento: a Meta aceita menos que numa mensagem comum. */
@@ -31,6 +33,31 @@ const ofDocument = (document: PickedDocument): StageItem => ({
   size: document.sizeBytes,
   document,
 });
+
+/** O aparelho nem sempre diz o tipo de um áudio: o fim do nome também vale. */
+const isAudio = ({ name, file, document }: StageItem) =>
+  /^audio\//.test(file?.mime ?? document?.mimeType ?? '') || /\.(?:mp3|m4a|aac|amr|og[ga]|opus)$/i.test(name);
+
+/**
+ * O que sai da conferência: cada arquivo numa mensagem, com a própria legenda. Áudio não leva legenda, e a legenda não marca
+ * ninguém: nesses casos, o texto vai antes, numa mensagem só dele.
+ */
+export function stageContents(
+  items: StageItem[],
+  captionOf: (id: string) => string,
+  people: Mention[],
+): Content[] {
+  return items.flatMap((item): Content[] => {
+    const text = captionOf(item.id).trim();
+    const mentions = mentionsIn(text, people);
+    const apart = !!text && (isAudio(item) || mentions.length > 0);
+    const body = apart ? '' : text;
+    const sent: Content = item.file
+      ? { kind: 'file', body, file: item.file }
+      : { kind: 'document', body, documentId: item.id, name: item.name, size: item.size };
+    return apart ? [{ kind: 'text', body: text, ...(mentions.length > 0 && { mentions }) }, sent] : [sent];
+  });
+}
 
 /**
  * Os arquivos escolhidos para uma conversa e a legenda de cada um. Com algum, a tela de conferência cobre a conversa
