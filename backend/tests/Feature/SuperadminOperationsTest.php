@@ -16,6 +16,7 @@ use App\Models\Session;
 use App\Models\WebhookEvent;
 use App\Modules\Superadmin\PlatformConfigService;
 use App\Modules\Superadmin\RetentionService;
+use App\Modules\Superadmin\TenantsAdminService;
 use App\Modules\Superadmin\ZipBuilder;
 use Closure;
 use Illuminate\Support\Carbon;
@@ -415,12 +416,28 @@ class SuperadminOperationsTest extends TestCase
 
     public function test_trocar_de_bucket_guarda_o_anterior_ate_copiar_os_arquivos_dele(): void
     {
+        $settings = app(SettingsService::class);
+        $storage = new class($settings) extends StorageService
+        {
+            /** Excluído depois de listado, durante a cópia. */
+            public ?string $vanishing = null;
+
+            public function find(string $key, ?array $from = null): ?array
+            {
+                if ($key === $this->vanishing) {
+                    $this->remove($key, $from);
+                }
+
+                return parent::find($key, $from);
+            }
+        };
+        app()->instance(StorageService::class, $storage);
         $sa = $this->createSuperAdmin()['client'];
         $tenant = $this->createTenantWithOwner()['tenant'];
         $purged = $this->createTenantWithOwner()['tenant'];
         $purged->update(['purgedAt' => Carbon::now()]);
-        $settings = app(SettingsService::class);
-        $storage = app(StorageService::class);
+        $due = $this->createTenantWithOwner()['tenant'];
+        $due->update(['deletedAt' => Carbon::now()->subDays(40), 'purgeScheduledAt' => Carbon::now()->subMinute()]);
         $local = $storage->local();
         [$old, $new] = ['orvya-antigo-'.self::uid(), 'orvya-novo-'.self::uid()];
         foreach ([$old, $new] as $bucket) {
@@ -436,8 +453,16 @@ class SuperadminOperationsTest extends TestCase
         $file = "tenants/{$tenant->id}/documents/contrato.txt";
         $erased = "tenants/{$purged->id}/documents/apagado.txt";
         $removed = "tenants/{$tenant->id}/documents/excluido.txt";
+        $vanishing = "tenants/{$tenant->id}/documents/some.txt";
+        $forgotten = "tenants/{$due->id}/documents/antigo.txt";
         try {
+            $storage->put($removed, 'do MinIO', 'text/plain');
             $save($old, false)->assertOk()->assertJsonPath('previousBucket', null);
+            // O MinIO da instalação também pode ser copiado depois: o que é excluído sai dele.
+            $storage->remove($removed);
+            $this->assertNull($storage->find($removed, $local));
+            $storage->put($vanishing, 'some', 'text/plain');
+            $storage->put($forgotten, 'antigo', 'text/plain');
             $storage->put($file, 'contrato', 'text/plain');
             $storage->put($erased, 'apagado', 'text/plain');
             $storage->put($removed, 'excluído', 'text/plain');
@@ -450,6 +475,9 @@ class SuperadminOperationsTest extends TestCase
             // Excluído depois da troca, sai também do bucket anterior, e a cópia não o traz de volta.
             $storage->remove($removed);
             $this->assertNull($storage->find($removed, ['bucket' => $old] + $local));
+            // Na exclusão definitiva do escritório, também vai o que só existe no bucket anterior.
+            app(TenantsAdminService::class)->purge($due->id);
+            $this->assertNull($storage->find($forgotten, ['bucket' => $old] + $local));
 
             // O processo da cópia morreu sem gravar o fim: a tela não fica esperando por ele.
             $queued = GlobalSetting::admin()->find(PlatformConfigService::STORAGE_COPY_KEY)->value;
@@ -466,6 +494,7 @@ class SuperadminOperationsTest extends TestCase
 
             $settings->set(PlatformConfigService::STORAGE_PREVIOUS_KEY, $previous);
             $sa->post('/superadmin/integrations/storage/copy', ['previous' => true])->assertOk()->assertJsonPath('copy.from', $old);
+            $storage->vanishing = $vanishing;
             $copy();
             $sa->get('/superadmin/integrations')->assertOk()->assertJsonPath('storage.copy.status', 'DONE')->assertJsonPath('storage.copy.copied', 1)->assertJsonPath('storage.previousBucket', null);
             $this->assertSame('contrato', $storage->getBuffer($file));

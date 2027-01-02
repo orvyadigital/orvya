@@ -1066,23 +1066,39 @@ class TenantsAdminService
             throw new \RuntimeException('Purge incompleto: '.implode(', ', $pending));
         }
         $counts += DiscontinuedArchiveService::withSharedPurgeLock(fn () => $this->purgeArchived($tenantId));
-        $objects = 0;
-        foreach (["tenants/$tenantId/", "exports/$tenantId/"] as $prefix) {
-            $token = null;
-            do {
-                $r = $this->storage->list($prefix, $token);
-                foreach ($r['items'] as $o) {
-                    $this->storage->remove($o['key']);
-                    $objects++;
-                }
-                $token = $r['next'];
-            } while ($token);
+        $objects = $this->purgeFiles($tenantId);
+        // Com a cópia dos arquivos por fazer, há os que só existem no armazenamento anterior, que pode já ter sido desligado.
+        foreach ($this->storage->origins() as $origin) {
+            try {
+                $objects += $this->purgeFiles($tenantId, $origin);
+            } catch (Throwable $e) {
+                Log::warning("Arquivos do escritório $tenantId continuam no bucket {$origin['bucket']}: {$e->getMessage()}");
+            }
         }
         $purgedAt = Carbon::now();
         $t->update(['purgedAt' => $purgedAt, 'purgeScheduledAt' => null, 'storageUsedBytes' => '0', 'internalNotes' => null, 'customLimits' => null, 'address' => null, 'ownerUserId' => null]);
         $this->audit->log(['action' => 'tenant.purge', 'entity' => 'Tenant', 'entityId' => $tenantId, 'tenantId' => $tenantId, 'after' => ['counts' => Js::obj($counts), 'objects' => $objects]]);
 
         return ['counts' => $counts, 'objects' => $objects, 'purgedAt' => $purgedAt];
+    }
+
+    /** Apaga todos os arquivos do escritório no destino atual ou em `$at`. @return int quantos */
+    private function purgeFiles(string $tenantId, ?array $at = null): int
+    {
+        $objects = 0;
+        foreach (["tenants/$tenantId/", "exports/$tenantId/"] as $prefix) {
+            $token = null;
+            do {
+                $r = $this->storage->list($prefix, $token, $at);
+                foreach ($r['items'] as $o) {
+                    $this->storage->remove($o['key'], $at);
+                    $objects++;
+                }
+                $token = $r['next'];
+            } while ($token);
+        }
+
+        return $objects;
     }
 
     /**

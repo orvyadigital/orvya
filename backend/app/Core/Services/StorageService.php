@@ -2,6 +2,7 @@
 
 namespace App\Core\Services;
 
+use Aws\Exception\AwsException;
 use Aws\S3\Exception\S3Exception;
 use Aws\S3\S3Client;
 use Closure;
@@ -30,8 +31,11 @@ class StorageService
     /** @var array{client: S3Client, bucket: string, source: string}|null */
     private ?array $localTarget = null;
 
-    /** @var array{fingerprint: string, target: array{client: S3Client, bucket: string, source: string}}|null */
-    private ?array $configured = null;
+    /** Conexões abertas, pela configuração salva. @var array<string, array{client: S3Client, bucket: string, source: string}> */
+    private array $connections = [];
+
+    /** Origem da cópia que não respondeu: até quando as exclusões não passam por ela. @var array<string, float> */
+    private array $unreachable = [];
 
     public function __construct(private SettingsService $settings) {}
 
@@ -62,21 +66,30 @@ class StorageService
     public function target(): array
     {
         $s = $this->settings->get(self::STORAGE_SETTING_KEY);
-        if (! is_array($s) || empty($s['bucket'])) {
-            return $this->local();
-        }
-        $fingerprint = json_encode($s);
-        if (($this->configured['fingerprint'] ?? null) !== $fingerprint) {
-            $this->configured = ['fingerprint' => $fingerprint, 'target' => $this->saved($s)];
-        }
 
-        return $this->configured['target'];
+        return is_array($s) && ! empty($s['bucket']) ? $this->saved($s) : $this->local();
+    }
+
+    /**
+     * De onde a cópia pode trazer arquivos para o destino atual: o MinIO da instalação e o bucket anterior. O que é
+     * excluído sai também daqui; senão, a cópia o traria de volta.
+     *
+     * @return list<array{client: S3Client, bucket: string, source: string}>
+     */
+    public function origins(): array
+    {
+        if ($this->target()['source'] !== 'settings') {
+            return [];
+        }
+        $previous = $this->settings->get(self::STORAGE_PREVIOUS_KEY);
+
+        return [$this->local(), ...(is_array($previous) && ! empty($previous['bucket']) ? [$this->saved($previous)] : [])];
     }
 
     /** Uma conexão salva: a atual ou a que ela substituiu. @return array{client: S3Client, bucket: string, source: string} */
     public function saved(array $s): array
     {
-        return [
+        return $this->connections[(string) json_encode($s)] ??= [
             'client' => self::clientFor([
                 'endpoint' => $s['endpoint'] ?? null, 'region' => $s['region'], 'accessKeyId' => $s['accessKeyId'],
                 'secretAccessKey' => $this->settings->dec($s['secretAccessKeyEnc']), 'forcePathStyle' => (bool) ($s['forcePathStyle'] ?? false),
@@ -243,16 +256,33 @@ class StorageService
 
     public function remove(string $key, ?array $at = null): void
     {
+        // As origens vêm primeiro: depois de gravar um arquivo, a cópia confere lá se ele ainda existe.
+        foreach ($at ? [] : $this->origins() as $origin) {
+            $this->removeFromOrigin($key, $origin);
+        }
         $t = $at ?? $this->target();
         $t['client']->deleteObject(['Bucket' => $t['bucket'], 'Key' => $key]);
-        $previous = $at ? null : $this->settings->get(self::STORAGE_PREVIOUS_KEY);
-        if (is_array($previous) && ! empty($previous['bucket'])) {
-            // Sai também do bucket anterior: senão, a cópia dos arquivos dele traria de volta o que foi apagado.
-            try {
-                $this->remove($key, $this->saved($previous));
-            } catch (Throwable $e) {
-                Log::warning('Arquivo apagado continua no bucket anterior: '.$e->getMessage());
+    }
+
+    /**
+     * A origem pode já ter sido desligada: uma tentativa curta e, sem resposta, uma pausa, para ela não segurar cada
+     * exclusão feita no destino atual.
+     *
+     * @param  array{client: S3Client, bucket: string, source: string}  $origin
+     */
+    private function removeFromOrigin(string $key, array $origin): void
+    {
+        $server = $origin['client']->getEndpoint().'/'.$origin['bucket'];
+        if (($this->unreachable[$server] ?? 0) > microtime(true)) {
+            return;
+        }
+        try {
+            $origin['client']->deleteObject(['Bucket' => $origin['bucket'], 'Key' => $key, '@retries' => 0, '@http' => ['connect_timeout' => 2, 'timeout' => 10]]);
+        } catch (Throwable $e) {
+            if ($e instanceof AwsException && $e->isConnectionError()) {
+                $this->unreachable[$server] = microtime(true) + 30;
             }
+            Log::warning("Arquivo excluído continua no bucket {$origin['bucket']}: {$e->getMessage()}");
         }
     }
 

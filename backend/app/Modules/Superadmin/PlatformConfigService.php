@@ -492,10 +492,13 @@ class PlatformConfigService
                         try {
                             if ($this->storage->size($o['key'], $dest) === $o['size']) {
                                 $run['skipped']++;
-                            } else {
-                                $src = $this->storage->get($o['key'], $source);
+                            } elseif ($src = $this->storage->find($o['key'], $source)) {
                                 $this->storage->put($o['key'], (string) $src['body'], $src['contentType'] ?? 'application/octet-stream', $dest);
                                 $run['copied']++;
+                                // Excluído enquanto era copiado: não volta.
+                                if ($this->storage->size($o['key'], $source) === null) {
+                                    $this->storage->remove($o['key'], $dest);
+                                }
                             }
                         } catch (Throwable $e) {
                             $run['failed']++;
