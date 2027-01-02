@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { couponCode } from './coupons';
 import { cleanCpfCnpj, isValidCpfCnpj } from '../validators';
-import { email, isoDate, money } from './common';
+import { email, filledNumber, isoDate, money } from './common';
 
 // Schemas Zod de Plano de uso / assinatura do escritório e cobrança Asaas (doc 06 Parte A).
 
@@ -362,7 +362,7 @@ export const dunningPolicySchema = z
     reminderBeforeDueDays: z.array(z.coerce.number().int().min(0).max(90)).default([3]),
     overdueNoticeDays: z.array(z.coerce.number().int().min(0).max(90)).default([1, 5, 10]),
     suspendAfterDays: z.coerce.number().int().min(1).max(90).default(15),
-    cancelAfterDays: z.coerce.number().int().min(0).max(365).default(60),
+    cancelAfterDays: filledNumber(z.coerce.number().int().min(0).max(365)).default(60),
     notifyAllAdmins: z.boolean().default(true),
     skipComplimentary: z.boolean().default(true),
   })

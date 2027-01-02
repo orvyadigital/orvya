@@ -392,6 +392,9 @@ class SubscriptionTest extends TestCase
         $policy->assertOk();
         $this->assertSame([], $policy->json('reminderBeforeDueDays'));
         $sa->put('/superadmin/dunning/policy', ['cancelAfterDays' => 5, 'suspendAfterDays' => 15])->assertStatus(422);
+        // Zero é "nunca cancelar" e precisa ser digitado: o campo em branco não vale como zero.
+        $sa->put('/superadmin/dunning/policy', ['cancelAfterDays' => '', 'suspendAfterDays' => 15])->assertStatus(422)
+            ->assertJsonPath('error.details.fieldErrors', [['path' => 'cancelAfterDays', 'message' => 'Informe um número.']]);
         $this->assertSame(4, app(DunningService::class)->stageFor(16, ['overdueNoticeDays' => [1, 5, 10], 'suspendAfterDays' => 15, 'cancelAfterDays' => 60]));
         $this->assertSame(5, app(DunningService::class)->stageFor(61, ['overdueNoticeDays' => [1, 5, 10], 'suspendAfterDays' => 15, 'cancelAfterDays' => 60]));
         $this->assertSame(2, app(DunningService::class)->stageFor(6, ['overdueNoticeDays' => [1, 5, 10], 'suspendAfterDays' => 15, 'cancelAfterDays' => 60]));

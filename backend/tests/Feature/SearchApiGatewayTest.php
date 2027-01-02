@@ -133,6 +133,8 @@ class SearchApiGatewayTest extends TestCase
             ['put', '/captcha', ['apiKey' => 'curta']],
             ['put', '/sources/JUSBR', ['cpf' => '11111111111']],
             ['put', '/sources/JUSBR', ['totpSecret' => 'abc']],
+            ['put', '/sources/JUSBR', ['dailyQuotaOffice' => '']],
+            ['put', '/sources/JUSBR', ['dailyQuotaGlobal' => null]],
             ['put', '/sources/JUSBR', ['extraHosts' => ['nao é host']]],
             ['get', '/sources/INVALIDA', []],
         ] as [$verb, $path, $body]) {

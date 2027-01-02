@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { partialObject, cpfCnpj, email, money } from './common';
+import { partialObject, cpfCnpj, email, filledNumber, money } from './common';
 
 // Schemas Zod do Console Admin (doc 05 §4 e §7.2).
 
@@ -92,8 +92,8 @@ export const planPriceSchema = z.object({
 });
 export const planAddonSchema = z.object({
   type: z.enum(['EXTRA_USER']),
-  included: z.coerce.number().int().min(0),
-  maxQuantity: z.coerce.number().int().min(0),
+  included: filledNumber(z.coerce.number().int().min(0)),
+  maxQuantity: filledNumber(z.coerce.number().int().min(0)),
   unitPrice: money,
 });
 export const planInputSchema = z.object({
@@ -107,11 +107,11 @@ export const planInputSchema = z.object({
   audience: optText(120),
   isPublic: z.boolean().default(true),
   isActive: z.boolean().default(true),
-  trialDays: z.coerce.number().int().min(0).max(365).default(10),
-  maxUsers: z.coerce.number().int().min(1, 'Mínimo 1.'),
-  monitoredLawsuits: z.coerce.number().int().min(0),
-  publicationNames: z.coerce.number().int().min(0),
-  whatsappNumbers: z.coerce.number().int().min(0).max(100).default(0),
+  trialDays: filledNumber(z.coerce.number().int().min(0).max(365)).default(10),
+  maxUsers: filledNumber(z.coerce.number().int().min(1, 'Mínimo 1.')),
+  monitoredLawsuits: filledNumber(z.coerce.number().int().min(0)),
+  publicationNames: filledNumber(z.coerce.number().int().min(0)),
+  whatsappNumbers: filledNumber(z.coerce.number().int().min(0).max(100)).default(0),
   features: z.record(z.string(), z.boolean()).default({}),
   prices: z.array(planPriceSchema).min(1, 'Informe ao menos um preço.'),
   addons: z.array(planAddonSchema).default([]),

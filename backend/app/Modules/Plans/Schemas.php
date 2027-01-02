@@ -33,8 +33,8 @@ final class Schemas
     {
         return Z::object([
             'type' => Z::enum(['EXTRA_USER']),
-            'included' => Z::coerceNumber()->int()->min(0),
-            'maxQuantity' => Z::coerceNumber()->int()->min(0),
+            'included' => Common::filledNumber(Z::coerceNumber()->int()->min(0)),
+            'maxQuantity' => Common::filledNumber(Z::coerceNumber()->int()->min(0)),
             'unitPrice' => Common::money(),
         ]);
     }
@@ -48,11 +48,11 @@ final class Schemas
             'audience' => self::optText(120),
             'isPublic' => Z::boolean()->default(true),
             'isActive' => Z::boolean()->default(true),
-            'trialDays' => Z::coerceNumber()->int()->min(0)->max(365)->default(10),
-            'maxUsers' => Z::coerceNumber()->int()->min(1, 'Mínimo 1.'),
-            'monitoredLawsuits' => Z::coerceNumber()->int()->min(0),
-            'publicationNames' => Z::coerceNumber()->int()->min(0),
-            'whatsappNumbers' => Z::coerceNumber()->int()->min(0)->max(100)->default(0),
+            'trialDays' => Common::filledNumber(Z::coerceNumber()->int()->min(0)->max(365))->default(10),
+            'maxUsers' => Common::filledNumber(Z::coerceNumber()->int()->min(1, 'Mínimo 1.')),
+            'monitoredLawsuits' => Common::filledNumber(Z::coerceNumber()->int()->min(0)),
+            'publicationNames' => Common::filledNumber(Z::coerceNumber()->int()->min(0)),
+            'whatsappNumbers' => Common::filledNumber(Z::coerceNumber()->int()->min(0)->max(100))->default(0),
             'features' => Z::record(Z::string(), Z::boolean())->default([]),
             'prices' => Z::array(self::planPrice())->min(1, 'Informe ao menos um preço.'),
             'addons' => Z::array(self::planAddon())->default([]),

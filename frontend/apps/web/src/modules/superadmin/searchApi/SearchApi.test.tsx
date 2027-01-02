@@ -76,6 +76,24 @@ it('mostra a rotina ligada conforme gravado e envia a marcação alterada', asyn
     ),
   );
 });
+it('limite diário em branco pede um número; zero é digitado', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue(source);
+  const put = vi.spyOn(api, 'put').mockResolvedValue(source);
+  open(<SourcePage />, '/superadmin/integrations/courts/jusbr');
+  const quota = await screen.findByLabelText('Consultas por escritório por dia');
+  fireEvent.change(quota, { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar configurações' }));
+  expect(await screen.findByText('Informe um número.')).toBeTruthy();
+  expect(put).not.toHaveBeenCalled();
+  fireEvent.change(quota, { target: { value: '0' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar configurações' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/superadmin/api-buscas/sources/JUSBR',
+      expect.objectContaining({ dailyQuotaOffice: 0, dailyQuotaGlobal: 1000 }),
+    ),
+  );
+});
 it('confirma a remoção e chama o endpoint da credencial correta', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(source);
   const del = vi.spyOn(api, 'del').mockResolvedValue(undefined);

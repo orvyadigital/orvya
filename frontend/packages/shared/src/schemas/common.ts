@@ -37,6 +37,13 @@ export const optMoney = money
   .optional()
   .nullable()
   .or(z.literal('').transform(() => null));
+/** Número de formulário: o coerce leria o campo em branco como 0, e o zero precisa ser digitado. */
+export const filledNumber = <T extends z.ZodType<number>>(number: T) =>
+  z.preprocess((v, ctx) => {
+    if (v === null || (typeof v === 'string' && !v.trim()))
+      ctx.addIssue({ code: 'custom', message: 'Informe um número.' });
+    return v;
+  }, number);
 export const cpfCnpj = z
   .string()
   .optional()

@@ -66,6 +66,18 @@ final class Common
         return self::money()->optional()->nullable()->or(Z::literal('')->transform(static fn () => null));
     }
 
+    /** Número de formulário: o coerce leria o campo em branco como 0, e o zero precisa ser digitado. */
+    public static function filledNumber(Schema $number): Schema
+    {
+        return Z::preprocess(static function ($v, $ctx) {
+            if ($v === null || (is_string($v) && Js::trim($v) === '')) {
+                $ctx->addIssue('Informe um número.');
+            }
+
+            return $v;
+        }, $number);
+    }
+
     public static function cpfCnpj(): Schema
     {
         return Z::string()->optional()->nullable()

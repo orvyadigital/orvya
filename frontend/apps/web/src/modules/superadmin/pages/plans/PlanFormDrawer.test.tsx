@@ -218,6 +218,31 @@ describe('cadastro de planos na gaveta', () => {
     expect(screen.getByText('Para tirar a promoção, deixe em branco.')).toBeTruthy();
   });
 
+  it('limite e adicional em branco pedem um número, e zero digitado é salvo', async () => {
+    const plan = {
+      ...created,
+      monitoredLawsuits: 100,
+      addons: [{ type: 'EXTRA_USER', included: 0, maxQuantity: 10, unitPrice: '49.90' }],
+    };
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({ ...plan, monitoredLawsuits: 0 });
+    renderDrawer('plan1', plan);
+    await screen.findByRole('dialog', { name: 'Editar plano · Plano de teste' });
+    const limit = document.getElementById('pl-monitoredLawsuits') as HTMLInputElement;
+    await waitFor(() => expect(limit.value).toBe('100'));
+    const extra = await screen.findByLabelText('Máximo', { exact: true });
+    fireEvent.change(limit, { target: { value: '' } });
+    fireEvent.change(extra, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findAllByText('Informe um número.')).toHaveLength(2);
+    expect(limit.getAttribute('aria-invalid')).toBe('true');
+    expect(patch).not.toHaveBeenCalled();
+    fireEvent.change(limit, { target: { value: '0' } });
+    fireEvent.change(extra, { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledOnce());
+    expect(patch.mock.calls[0][1]).toMatchObject({ monitoredLawsuits: '0', addons: [{ maxQuantity: '5' }] });
+  });
+
   it('pede confirmação antes de descartar o que foi digitado', async () => {
     const { onClose } = renderNew();
     fireEvent.click(

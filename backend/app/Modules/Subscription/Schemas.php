@@ -241,7 +241,7 @@ final class Schemas
             'reminderBeforeDueDays' => Z::array(Z::coerceNumber()->int()->min(0)->max(90))->default([3]),
             'overdueNoticeDays' => Z::array(Z::coerceNumber()->int()->min(0)->max(90))->default([1, 5, 10]),
             'suspendAfterDays' => Z::coerceNumber()->int()->min(1)->max(90)->default(15),
-            'cancelAfterDays' => Z::coerceNumber()->int()->min(0)->max(365)->default(60),
+            'cancelAfterDays' => Common::filledNumber(Z::coerceNumber()->int()->min(0)->max(365))->default(60),
             'notifyAllAdmins' => Z::boolean()->default(true),
             'skipComplimentary' => Z::boolean()->default(true),
         ])->superRefine(static function ($v, $ctx) {
@@ -256,7 +256,7 @@ final class Schemas
             if (array_filter($v['overdueNoticeDays'], static fn ($d) => $d >= $v['suspendAfterDays']) !== []) {
                 $ctx->addIssue(['code' => 'custom', 'path' => ['overdueNoticeDays'], 'message' => 'Os avisos precisam sair antes da suspensão.']);
             }
-            if ($v['cancelAfterDays'] !== 0 && $v['cancelAfterDays'] <= $v['suspendAfterDays']) {
+            if (is_int($v['cancelAfterDays']) && $v['cancelAfterDays'] !== 0 && $v['cancelAfterDays'] <= $v['suspendAfterDays']) {
                 $ctx->addIssue(['code' => 'custom', 'path' => ['cancelAfterDays'], 'message' => 'Deve ser maior que os dias para suspensão (ou 0 = nunca).']);
             }
         });

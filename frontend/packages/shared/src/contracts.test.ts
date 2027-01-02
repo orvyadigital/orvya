@@ -5,12 +5,16 @@ import {
   contactSchema,
   documentLinkSchema,
   documentUpdateSchema,
+  dunningPolicySchema,
   activityUpdateSchema,
   entryListQuery,
   isoDate,
   isValidISODate,
+  planAddonSchema,
+  planInputSchema,
   planUpdateSchema,
   publicationImportItem,
+  searchApiSourceUpdateSchema,
   workspaceStatisticsSchema,
   workspaceSummarySchema,
 } from './index';
@@ -87,6 +91,46 @@ describe('atualizações parciais', () => {
     expect(plan.isActive).toBeUndefined();
     expect(plan.trialDays).toBeUndefined();
     expect(plan.maxUsers).toBeUndefined();
+  });
+});
+
+describe('números de formulário', () => {
+  const plan = {
+    name: 'Plano',
+    maxUsers: '1',
+    monitoredLawsuits: '0',
+    publicationNames: '0',
+    prices: [{ cycle: 'MONTHLY', value: '10.00' }],
+  };
+  const addon = { type: 'EXTRA_USER', included: '0', maxQuantity: '0', unitPrice: '10.00' };
+  const limits = ['trialDays', 'maxUsers', 'monitoredLawsuits', 'publicationNames', 'whatsappNumbers'];
+
+  it('em branco é erro no campo, e não zero', () => {
+    for (const blank of ['', ' ', null]) {
+      for (const field of limits) {
+        const parsed = planInputSchema.safeParse({ ...plan, [field]: blank });
+        expect(parsed.error?.issues).toMatchObject([{ path: [field], message: 'Informe um número.' }]);
+        expect(planUpdateSchema.safeParse({ [field]: blank }).success).toBe(false);
+      }
+      for (const field of ['included', 'maxQuantity'])
+        expect(planAddonSchema.safeParse({ ...addon, [field]: blank }).success).toBe(false);
+      for (const field of ['dailyQuotaOffice', 'dailyQuotaGlobal'])
+        expect(searchApiSourceUpdateSchema.safeParse({ [field]: blank }).success).toBe(false);
+      expect(dunningPolicySchema.safeParse({ cancelAfterDays: blank }).success).toBe(false);
+    }
+  });
+
+  it('zero digitado continua zero, e o campo ausente, com o padrão', () => {
+    expect(planInputSchema.parse({ ...plan, addons: [addon] })).toMatchObject({
+      trialDays: 10,
+      monitoredLawsuits: 0,
+      publicationNames: 0,
+      whatsappNumbers: 0,
+      addons: [{ included: 0, maxQuantity: 0 }],
+    });
+    expect(searchApiSourceUpdateSchema.parse({ dailyQuotaOffice: '0' })).toEqual({ dailyQuotaOffice: 0 });
+    expect(dunningPolicySchema.parse({ cancelAfterDays: '0' }).cancelAfterDays).toBe(0);
+    expect(dunningPolicySchema.parse({}).cancelAfterDays).toBe(60);
   });
 });
 

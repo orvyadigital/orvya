@@ -135,6 +135,27 @@ class PlansTest extends TestCase
         $sa->del("/superadmin/plans/$id")->assertStatus(204);
     }
 
+    public function test_numero_em_branco_e_erro_no_campo_e_zero_digitado_vale_zero(): void
+    {
+        $sa = $this->createSuperAdmin()['client'];
+        $id = $sa->post('/superadmin/plans', $this->input(self::codigo('N')))->assertStatus(201)->json('id');
+        $addon = $this->input('A')['addons'][0];
+        foreach (['trialDays' => '', 'maxUsers' => '', 'monitoredLawsuits' => '', 'publicationNames' => null, 'whatsappNumbers' => ' '] as $field => $blank) {
+            $sa->patch("/superadmin/plans/$id", [$field => $blank])->assertStatus(422)
+                ->assertJsonPath('error.details.fieldErrors.0.path', $field)
+                ->assertJsonPath('error.details.fieldErrors.0.message', 'Informe um número.');
+        }
+        foreach (['included', 'maxQuantity'] as $field) {
+            $sa->patch("/superadmin/plans/$id", ['addons' => [[$field => ''] + $addon]])->assertStatus(422)
+                ->assertJsonPath('error.details.fieldErrors.0.path', "addons.0.$field");
+        }
+        $sa->post('/superadmin/plans', ['monitoredLawsuits' => ''] + $this->input(self::codigo('N')))->assertStatus(422);
+        $saved = $sa->patch("/superadmin/plans/$id", ['name' => 'Plano Editado'])->assertOk()->json();
+        $this->assertSame([10, 3, 100, 2, 10], [$saved['trialDays'], $saved['maxUsers'], $saved['monitoredLawsuits'], $saved['publicationNames'], $saved['addons'][0]['maxQuantity']]);
+        $this->assertSame(0, $sa->patch("/superadmin/plans/$id", ['monitoredLawsuits' => '0'])->assertOk()->json('monitoredLawsuits'));
+        $sa->del("/superadmin/plans/$id")->assertStatus(204);
+    }
+
     public function test_plano_com_assinantes_nao_exclui_e_codigo_e_imutavel(): void
     {
         $sa = $this->createSuperAdmin()['client'];

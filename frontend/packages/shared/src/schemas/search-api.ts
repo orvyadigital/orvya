@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isValidCnj, isValidCpf, onlyDigits } from '../validators';
+import { filledNumber } from './common';
 
 export const searchApiSourceSchema = z.enum(['JUSBR', 'DJEN', 'CNJ_DAILY_LIST']);
 const cpfField = z
@@ -34,8 +35,8 @@ export const searchApiSourceUpdateSchema = z
     certificatePassword2: z.string().max(200).optional(),
     /** Remove a conexão 2 (as consultas voltam a usar só a 1). */
     removeAccount2: z.boolean().optional(),
-    dailyQuotaOffice: z.coerce.number().int().min(0).max(100000).optional(),
-    dailyQuotaGlobal: z.coerce.number().int().min(0).max(1000000).optional(),
+    dailyQuotaOffice: filledNumber(z.coerce.number().int().min(0).max(100000)).optional(),
+    dailyQuotaGlobal: filledNumber(z.coerce.number().int().min(0).max(1000000)).optional(),
     weeklyOabRerun: z.enum(['ON', 'OFF']).optional(),
     pace: z.enum(['FIXED', 'ADAPTIVE']).optional(),
     sessionLanes: z.coerce.number().int().min(1).max(4).optional(),

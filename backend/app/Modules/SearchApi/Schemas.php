@@ -2,6 +2,7 @@
 
 namespace App\Modules\SearchApi;
 
+use App\Core\Shared\Schemas\Common;
 use App\Core\Shared\Validators;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
@@ -54,8 +55,8 @@ final class Schemas
             'certificate2' => Z::string()->max(1400000)->optional(),
             'certificatePassword2' => Z::string()->max(200)->optional(),
             'removeAccount2' => Z::boolean()->optional(),
-            'dailyQuotaOffice' => Z::coerceNumber()->int()->min(0)->max(100000)->optional(),
-            'dailyQuotaGlobal' => Z::coerceNumber()->int()->min(0)->max(1000000)->optional(),
+            'dailyQuotaOffice' => Common::filledNumber(Z::coerceNumber()->int()->min(0)->max(100000))->optional(),
+            'dailyQuotaGlobal' => Common::filledNumber(Z::coerceNumber()->int()->min(0)->max(1000000))->optional(),
             'weeklyOabRerun' => Z::enum(['ON', 'OFF'])->optional(),
             'pace' => Z::enum(['FIXED', 'ADAPTIVE'])->optional(),
             'sessionLanes' => Z::coerceNumber()->int()->min(1)->max(4)->optional(),
