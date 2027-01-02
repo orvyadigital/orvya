@@ -28,7 +28,7 @@ O site público e a central de ajuda ficam fora do app: veja [site e central de 
 - **Node só para o que não tem equivalente em PHP.** A regra de negócio fica no PHP; o engine recebe os dados prontos.
 - **Sem estado em memória por processo.** Cache e limites ficam no Redis.
 - **Arquivo grande vai em partes.** O que pode não caber na memória sobe com `StorageService::upload`, que desfaz o envio se algo falhar, e desce com `StorageService::chunks`. É assim na exportação do escritório.
-- **Integrações externas.** Credencial cifrada em Super Admin › Integrações ou no `.env`, chamada num serviço próprio, envio por job com novas tentativas e falha que não interrompe o fluxo principal. Cobrança no cartão é a exceção: nunca se repete sozinha.
+- **Integrações externas.** Credencial cifrada em Super Admin › Integrações ou no `.env`, chamada num serviço próprio, envio por job com novas tentativas e falha que não interrompe o fluxo principal. Exceções: cobrança no cartão nunca se repete sozinha, e e-mail que o provedor recebeu e não confirmou fica entre as falhas do Super Admin, para reenvio manual.
 - **Regras repetidas mudam juntas.** Validação, datas e cálculos existem em PHP e em `frontend/packages/shared` (que o engine também usa); os testes de paridade comparam os dois lados.
 
 ## Filas

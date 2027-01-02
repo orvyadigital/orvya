@@ -19,6 +19,8 @@ use App\Modules\Activities\ActivityUtils;
 use App\Modules\Contacts\ContactNotifications;
 use App\Modules\Email\MailApiSettings;
 use App\Modules\Email\MailApiTransportException;
+use App\Modules\Email\MailSmtpTransport;
+use App\Modules\Email\MailSmtpUncertainException;
 use App\Modules\Email\Suppressions;
 use App\Modules\Email\Unsubscribe;
 use App\Modules\Messages\MessagesService;
@@ -26,7 +28,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
-use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Throwable;
@@ -39,6 +40,12 @@ class MailService
     private const MAIL_LEASE_MS = 10 * 60_000;
 
     private const SMTP_DEADLINE_SECONDS = 10;
+
+    /**
+     * Prazo da confirmação final no envio pela fila. A RFC 5321 recomenda 10 minutos, mas o envio precisa terminar antes da
+     * reserva da linha (MAIL_LEASE_MS), senão a varredura o repete, e dos 120 s que o worker tem para encerrar.
+     */
+    private const SMTP_CONFIRMATION_SECONDS = 60;
 
     public function __construct(private SettingsService $settings, private JobsService $jobs) {}
 
@@ -183,9 +190,10 @@ class MailService
         return ['queued' => $queued];
     }
 
-    private function transport(array $s): EsmtpTransport
+    /** Só o envio pela fila (`$queued`) espera mais pela confirmação: o teste de SMTP corre dentro da requisição. */
+    private function transport(array $s, bool $queued): MailSmtpTransport
     {
-        $transport = new EsmtpTransport($s['host'], (int) $s['port'], $s['security'] === 'TLS');
+        $transport = new MailSmtpTransport($s['host'], (int) $s['port'], $s['security'] === 'TLS', self::SMTP_DEADLINE_SECONDS, $queued ? self::SMTP_CONFIRMATION_SECONDS : self::SMTP_DEADLINE_SECONDS);
         if ($s['security'] === 'NONE') {
             $transport->setAutoTls(false);
         } elseif ($s['security'] === 'STARTTLS') {
@@ -194,10 +202,6 @@ class MailService
         if (! empty($s['user'])) {
             $transport->setUsername($s['user']);
             $transport->setPassword((string) ($s['password'] ?? ''));
-        }
-        $stream = $transport->getStream();
-        if (method_exists($stream, 'setTimeout')) {
-            $stream->setTimeout(self::SMTP_DEADLINE_SECONDS);
         }
 
         return $transport;
@@ -322,7 +326,7 @@ class MailService
 
                 return;
             }
-            if ($owned && $e instanceof MailApiTransportException && $e->uncertain) {
+            if ($owned && ($e instanceof MailSmtpUncertainException || ($e instanceof MailApiTransportException && $e->uncertain))) {
                 // O provedor pode ter aceitado a mensagem: sem novas tentativas da fila nem da varredura. Quem conferir a caixa
                 // de envio ainda pode reenviá-la pelo Super Admin.
                 $update(['status' => 'FAILED', 'attempts' => self::MAX_MAIL_ATTEMPTS, 'error' => mb_substr('Pode ter sido entregue; não foi enviado de novo. '.$e->getMessage(), 0, 2000)]);
@@ -388,7 +392,7 @@ class MailService
             $email->getHeaders()->addTextHeader('List-Unsubscribe', "<$unsubscribe>");
             $email->getHeaders()->addTextHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
         }
-        $this->transport($s)->send($email);
+        $this->transport($s, $owned !== null)->send($email);
     }
 
     private static function suppressionLabel(string $reason): string
