@@ -1459,22 +1459,17 @@ html:has(
     scale: 1.25;
     translate: 0 -18%;
   }
-  .app-icon:is([data-symbol='edit'], [data-symbol='pen-to-square']) > svg {
-    scale: 0.96;
-    translate: 0 4%;
+  .app-icon:is([data-symbol='edit'], [data-symbol='pen-to-square'], [data-symbol='bell']) > svg {
+    scale: 1.12;
   }
-  .app-icon:is(
-      [data-symbol='bell'],
-      [data-symbol='copy'],
-      [data-symbol='star'],
-      [data-symbol='cog'],
-      [data-symbol='sync-alt']
-    )
-    > svg {
+  .app-icon:is([data-symbol='copy'], [data-symbol='sync-alt']) > svg {
     scale: 0.94;
   }
+  .app-icon[data-symbol='star'] > svg {
+    scale: 1.06;
+  }
   .app-icon[data-symbol='eye'] > svg {
-    scale: 0.88;
+    scale: 0.95;
   }
   .app-icon[data-symbol='file-edit'] > svg {
     scale: 1.15;

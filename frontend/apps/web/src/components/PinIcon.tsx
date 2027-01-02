@@ -2,15 +2,14 @@
 import { useId } from 'react';
 import { cn } from '@orvya/ui/lib/utils';
 
-/** O alfinete do chat do WhatsApp, cheio. */
-export const PIN_PATH =
+const PIN_PATH =
   'M17 2H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3V4h1c.55 0 1-.45 1-1s-.45-1-1-1z';
-/** O vão de dentro do alfinete: com ele, só o contorno. */
+/** O vão de dentro do alfinete, que deixa só o contorno. */
 const PIN_HOLE = 'M14 4v5c0 1.12.37 2.16 1 3H9c.65-.86 1-1.9 1-3V4h4z';
 
 /**
- * Alfinete do menu lateral, com o desenho do chat do WhatsApp (31/12/2026, pedido do dono): cheio quando o item está
- * fixado; de contorno e riscado quando não está.
+ * Alfinete do menu lateral, de contorno (02/01/2027, pedido do dono): inteiro quando o item está fixado e riscado quando não
+ * está.
  */
 export function PinIcon({ pinned, className }: { pinned: boolean; className?: string }) {
   const mask = useId();
@@ -18,7 +17,7 @@ export function PinIcon({ pinned, className }: { pinned: boolean; className?: st
     <span aria-hidden data-pinned={pinned} className={cn('app-icon', className)}>
       <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
         {pinned ? (
-          <path d={PIN_PATH} />
+          <path fillRule="evenodd" d={PIN_PATH + PIN_HOLE} />
         ) : (
           <>
             {/* A máscara abre um respiro em volta do risco, em qualquer fundo. */}

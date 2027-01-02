@@ -14,7 +14,7 @@ function Shell({ name }: { name: ShellName }) {
 }
 const drawing = () => document.querySelector('[data-symbol="users"] path')?.getAttribute('d');
 
-it('o app usa o pacote de ícones do console; sem moldura, como no portal, o catálogo', () => {
+it('o app usa o próprio conjunto de ícones; sem moldura, como no portal, o catálogo', () => {
   const page = (shell?: ShellName) => (
     <ShellIcons>
       <Icon name="users" />
@@ -37,12 +37,18 @@ it('o "+" do app é mais grosso que o do console, que não muda', () => {
   expect(APP_ICONS.paths.plus).not.toBe(CONSOLE_ICONS.paths.plus);
 });
 
-it('as marcas seguem com o símbolo delas', () => {
-  for (const name of ['whatsapp', 'captain'] as const)
-    if (name in ICON_PATHS) expect(APP_ICONS.paths[name], name).toBeUndefined();
+it('a marca do Orvya IA segue com o símbolo dela', () => {
+  expect(APP_ICONS.paths.captain).toBeUndefined();
 });
 
-it('a Assinatura digital é a marca cheia no app, e o console não muda', () => {
+it('no app os ícones são de contorno; os que já parecem regulares e o console não mudam', () => {
+  for (const name of ['folder', 'bell', 'user', 'trash-alt', 'home'] as const)
+    expect(APP_ICONS.paths[name], name).not.toBe(CONSOLE_ICONS.paths[name]);
+  for (const name of ['angle-right', 'search', 'globe', 'inbox', 'sliders-h', 'times'] as const)
+    expect(APP_ICONS.paths[name], name).toBe(CONSOLE_ICONS.paths[name]);
+});
+
+it('a Assinatura digital é a marca em contorno no app, e o console não muda', () => {
   expect(APP_ICONS.paths.odsign).toBeTruthy();
   expect(CONSOLE_ICONS.paths.odsign).toBeUndefined();
 });
