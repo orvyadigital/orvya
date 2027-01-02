@@ -183,6 +183,8 @@ export function ShellAccountMenu({
       <DropdownMenuTrigger asChild>
         {compact ? (
           <SidebarMenuButton
+            // O gatilho da lista suspensa trocaria o nome da peça, e com ele o desenho dos itens do menu (rhea.css).
+            data-slot="sidebar-menu-button"
             aria-label={me.user.name}
             className="cursor-pointer border-0 bg-transparent group-data-[collapsible=icon]:justify-center"
           >
