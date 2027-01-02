@@ -2,6 +2,7 @@ import { useCallback, useMemo, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, Button, Pagination, type AcOption, type BadgeTone } from '@orvya/ui';
 import { api } from '@/lib/api';
+import { useSaPerms } from '../ui';
 import { fromOdsign } from './paths';
 import { odsData, type OdsPage, type OdsQuery } from './client';
 
@@ -21,10 +22,11 @@ export { Load as OdsLoad } from '../blocks/Load';
 export { Kpis as OdsKpis, type KpiItem as OdsKpiItem } from '../blocks/AppHome';
 export { useConfirmDetails as useOdsConfirm, type ConfirmDetails as OdsConfirm } from '../blocks/confirm';
 
-/** Link que veio do ODSign, na página correspondente do console; sem página aqui, só o texto. */
+/** Link que veio do ODSign, na página correspondente do console; sem página aqui, ou sem a área dela, só o texto. */
 export function OdsLink({ href, children }: { href: string | null | undefined; children: ReactNode }) {
+  const { canOpen } = useSaPerms();
   const to = fromOdsign(href);
-  return to ? <Link to={to}>{children}</Link> : <>{children}</>;
+  return to && canOpen(to) ? <Link to={to}>{children}</Link> : <>{children}</>;
 }
 
 /**

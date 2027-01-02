@@ -1,8 +1,13 @@
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
-import { useOdsFilters } from './ui';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { OdsLink, useOdsFilters } from './ui';
+
+const auth = vi.hoisted(() => ({ areas: ['CLIENTS'] }));
+vi.mock('@/lib/auth', () => ({
+  useMe: () => ({ user: { id: 'u1', platformRole: 'SUPER_ADMIN', platformAreas: auth.areas } }),
+}));
 
 const KEYS = ['q', 'status', 'sort'] as const;
 const open = (search: string) =>
@@ -12,7 +17,10 @@ const open = (search: string) =>
     ),
   }).result;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  auth.areas = ['CLIENTS'];
+});
 
 describe('filtros das listas do ODSign', () => {
   it('leem o endereço e trocar um filtro volta à primeira página', () => {
@@ -32,5 +40,27 @@ describe('filtros das listas do ODSign', () => {
     expect(result.current.filters.active).toBe(true);
     act(() => result.current.filters.clear());
     expect(result.current.search).toBe('?sort=name');
+  });
+});
+
+describe('link que veio do ODSign', () => {
+  const show = () =>
+    render(
+      <MemoryRouter>
+        <OdsLink href="/superadmin/contas/5">Silva Contabilidade</OdsLink>
+      </MemoryRouter>,
+    );
+
+  it('leva à página da conta no console', () => {
+    show();
+    const link = screen.getByRole('link', { name: 'Silva Contabilidade' });
+    expect(link.getAttribute('href')).toBe('/superadmin/odsign/accounts/5');
+  });
+
+  it('sem a área da página de destino, fica só o nome', () => {
+    auth.areas = ['BILLING'];
+    show();
+    expect(screen.getByText('Silva Contabilidade')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });
