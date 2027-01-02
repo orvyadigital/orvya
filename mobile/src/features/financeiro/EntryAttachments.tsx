@@ -44,7 +44,7 @@ export function EntryAttachments({
   const open = async (file: EntryAttachment) => {
     setWorking(file.id);
     try {
-      await openFile({ path: `/financial/entries/${entryId}/attachments/${file.index}`, name: file.name });
+      await openFile({ path: `/financial/entries/${entryId}/attachments/${file.id}`, name: file.name });
     } catch (error) {
       toast.error(error);
     } finally {

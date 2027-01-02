@@ -33,7 +33,7 @@ export interface Honorary extends Links {
 }
 
 export interface FeeAttachment {
-  /** Marca estável do arquivo; vai na exclusão, para o servidor recusar uma lista desatualizada. */
+  /** Marca estável do arquivo: é por ela que ele abre; vai na exclusão, para o servidor recusar uma lista desatualizada. */
   id: string;
   index: number;
   name: string;

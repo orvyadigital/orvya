@@ -16,8 +16,8 @@ export type Direction = 'IN' | 'OUT';
 export type EntryStatus = 'settled' | 'pending' | 'overdue';
 
 export interface EntryAttachment {
+  /** Marca estável do arquivo: a posição muda quando outro anexo é excluído. */
   id: string;
-  /** Posição na lista, usada para baixar. */
   index: number;
   name: string;
 }

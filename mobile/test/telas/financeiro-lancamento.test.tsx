@@ -447,7 +447,7 @@ describe('cobrança do cliente', () => {
 describe('anexos', () => {
   const FILE = { id: 'sha-1', index: 0, name: 'recibo.pdf' };
 
-  test('abre pela posição e exclui pela identificação do arquivo', async () => {
+  test('abre e exclui pela identificação do arquivo, e não pela posição, que muda', async () => {
     const asked = answerAlert('Excluir mesmo assim');
     await open(entry({ attachments: [FILE] }), {
       'DELETE /financial/entries/l-1/attachments/sha-1': () => {
@@ -457,7 +457,7 @@ describe('anexos', () => {
     });
     await fireEvent.press(await screen.findByLabelText('recibo.pdf'));
     expect(openFile).toHaveBeenCalledWith({
-      path: '/financial/entries/l-1/attachments/0',
+      path: '/financial/entries/l-1/attachments/sha-1',
       name: 'recibo.pdf',
     });
     await fireEvent.press(screen.getByLabelText('Excluir recibo.pdf'));

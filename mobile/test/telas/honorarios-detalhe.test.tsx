@@ -124,10 +124,13 @@ describe('anexos da despesa', () => {
     const openFile = jest.spyOn(files, 'openFile').mockResolvedValue();
     const shareFile = jest.spyOn(files, 'shareFile').mockResolvedValue();
     await fireEvent.press(await screen.findByLabelText('guia.pdf'));
-    expect(openFile).toHaveBeenCalledWith({ path: '/expenses/d-1/attachments/0', name: 'guia.pdf' });
+    expect(openFile).toHaveBeenCalledWith({ path: '/expenses/d-1/attachments/marca-guia', name: 'guia.pdf' });
     chooseFromMenus('Compartilhar', 'Remover');
     await fireEvent.press(await screen.findByLabelText('Mais ações de recibo.jpg'));
-    expect(shareFile).toHaveBeenCalledWith({ path: '/expenses/d-1/attachments/1', name: 'recibo.jpg' });
+    expect(shareFile).toHaveBeenCalledWith({
+      path: '/expenses/d-1/attachments/marca-foto',
+      name: 'recibo.jpg',
+    });
     const asked = answerAlert('Remover');
     await fireEvent.press(await screen.findByLabelText('Mais ações de recibo.jpg'));
     expect(await screen.findByText('Anexo removido.')).toBeTruthy();

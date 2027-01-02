@@ -24,7 +24,7 @@ export function FeeAttachments({ expense, canChange }: { expense: Expense; canCh
   const show = async (file: FeeAttachment, present: typeof openFile) => {
     setWorking(file.id);
     try {
-      await present({ path: `${path}/${file.index}`, name: file.name });
+      await present({ path: `${path}/${file.id}`, name: file.name });
     } catch (error) {
       toast.error(error);
     } finally {
