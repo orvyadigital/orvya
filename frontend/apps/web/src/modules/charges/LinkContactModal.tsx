@@ -49,7 +49,9 @@ export function LinkContactModal({
   const [choice, setChoice] = useState('');
   const [other, setOther] = useState<AcOption | null>(null);
   useEffect(() => {
-    if (!q.data) return;
+    setOther(null);
+    // A escolha da cobrança anterior não vale para esta, cujos contatos ainda estão sendo procurados.
+    if (!q.data) return setChoice('');
     const { candidates, linked } = q.data;
     setChoice(
       linked?.id && candidates.some((c) => c.id === linked.id)
@@ -60,7 +62,6 @@ export function LinkContactModal({
             ? ''
             : OTHER,
     );
-    setOther(null);
   }, [q.data]);
   const done = (r: ChargeContactLinked) => {
     qc.invalidateQueries({ queryKey: ['financial', 'charges'] });
@@ -111,7 +112,7 @@ export function LinkContactModal({
           confirmLabel="Vincular"
           onConfirm={() => link.mutate(contactId)}
           loading={link.isPending}
-          disabled={!contactId || busy || contactId === data?.linked?.id}
+          disabled={!data || !contactId || busy || contactId === data.linked?.id}
         />
       }
     >

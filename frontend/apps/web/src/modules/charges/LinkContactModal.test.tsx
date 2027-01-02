@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
@@ -62,6 +63,33 @@ it('com dois contatos de mesmo CPF, oferece mesclar e vincula ao contato escolhi
   );
   await waitFor(() => expect(close).toHaveBeenCalled());
   expect(await screen.findByText('Cobrança vinculada a Maria S. Souza.')).toBeTruthy();
+});
+
+it('a escolha de uma cobrança não passa para a seguinte enquanto os contatos dela são procurados', async () => {
+  vi.spyOn(api, 'get').mockImplementation((url) =>
+    url.includes('ext-1')
+      ? (Promise.resolve({
+          payer,
+          linked: null,
+          duplicate: false,
+          candidates: [{ id: 'c1', name: 'Maria Souza', kind: 'PERSON', email: null }],
+        }) as never)
+      : new Promise(() => undefined),
+  );
+  function Cobrancas() {
+    const [id, setId] = useState('ext-1');
+    return (
+      <>
+        <button onClick={() => setId('ext-2')}>Próxima cobrança</button>
+        <LinkContactModal accountId="acc" charge={{ id, customerName: 'Pagador' }} onClose={vi.fn()} />
+      </>
+    );
+  }
+  open(<Cobrancas />);
+  const confirm = screen.getByRole('button', { name: 'Vincular' }) as HTMLButtonElement;
+  await waitFor(() => expect(confirm.disabled).toBe(false));
+  fireEvent.click(screen.getByText('Próxima cobrança'));
+  await waitFor(() => expect(confirm.disabled).toBe(true));
 });
 
 it('sem contato com o CPF, cadastra o pagador com os dados da cobrança', async () => {
