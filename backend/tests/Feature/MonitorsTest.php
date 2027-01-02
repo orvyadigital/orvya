@@ -31,6 +31,7 @@ use App\Modules\Alerts\AlertsService;
 use App\Modules\Alerts\PushService;
 use App\Modules\Matters\CourtDataProvider;
 use App\Modules\Matters\MockCourtDataProvider;
+use App\Modules\Monitors\Monitoring\MonitoringScheduler;
 use App\Modules\Monitors\MonitoringSchedule;
 use App\Modules\Monitors\MonitorsService;
 use App\Modules\Publications\PublicationsService;
@@ -575,6 +576,45 @@ class MonitorsTest extends TestCase
         };
 
         return [$matter, $monitoring, $collect];
+    }
+
+    public function test_com_fatura_vencida_o_monitoramento_segue_ate_a_suspensao(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        $tenantId = $owner['tenant']->id;
+        [$matter, $monitoring, $collect] = $this->monitored($owner);
+        $this->court->moves = static fn () => [self::HISTORY];
+        $scheduler = $this->app->make(MonitoringScheduler::class);
+        foreach (['SUSPENDED' => false, 'CANCELED' => false, 'PAST_DUE' => true] as $status => $runs) {
+            Tenant::admin()->where('id', $tenantId)->update(['status' => $status]);
+            ProcessMonitoring::admin()->where('id', $monitoring->id)->update(['nextAttemptAt' => Carbon::createFromTimestampUTC(0)]);
+            $this->assertSame((int) $runs, $scheduler->requestMonitoringRound($tenantId)['offices'], $status);
+            $this->assertSame((int) $runs, $scheduler->syncAll($tenantId)['monitors'], $status);
+            $this->assertSame($runs ? 'COMPLETED' : null, $collect()['outcome'] ?? null, $status);
+            $this->assertSame($runs, MailService::recipientHasAccess($tenantId, $owner['user']->id, $matter->id), "$status: aviso do andamento");
+        }
+    }
+
+    public function test_com_fatura_vencida_a_busca_por_oab_segue_relendo_e_cadastrando_ate_a_suspensao(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $oab = (string) random_int(10000000, 99999999);
+        $id = $this->seedFound($tenant->id, $user->id, [$this->lawsuit(self::number())], ['oabNumber' => $oab, 'autoImport' => true, 'autoImportPending' => true]);
+        Http::swap(new Factory);
+        Http::fake(['*/v1/court/admin/weeklyOabRerun' => Http::response(['result' => true])]);
+        $reads = 0;
+        $this->court->oab = static function ($n) use (&$reads, $oab) {
+            $reads += (int) ($n === $oab);
+
+            return [];
+        };
+        foreach (['SUSPENDED' => false, 'PAST_DUE' => true] as $status => $runs) {
+            Tenant::admin()->where('id', $tenant->id)->update(['status' => $status]);
+            $this->jobs()->runNow('monitors.oab.weekly');
+            $this->jobs()->runNow('monitors.auto-import.recover');
+            $this->assertSame((int) $runs, $reads, $status);
+            $this->assertSame($runs, $this->jobs()->find("monitor-auto-$id-0-0") !== null, $status);
+        }
     }
 
     /** Instância com o mesmo número do processo, monitorada na mesma coleta. */

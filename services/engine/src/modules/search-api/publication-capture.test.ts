@@ -27,7 +27,7 @@ const search = (id: string) => ({
   lastSyncAt: new Date('2026-11-10T00:00:00Z'), createdAt: new Date('2026-10-01T00:00:00Z'),
 });
 
-function capture(fetchNew: DjenPublicationProvider['fetchNew']) {
+function capture(fetchNew: DjenPublicationProvider['fetchNew'], status = 'ACTIVE') {
   const searches = [search('ok'), search('falha'), search('ocupada')];
   const updated: string[] = [];
   const { globalSetting } = captureReadings();
@@ -41,7 +41,7 @@ function capture(fetchNew: DjenPublicationProvider['fetchNew']) {
     publication: { createMany: vi.fn(async ({ data }: { data: unknown[] }) => ({ count: data.length })), updateMany: vi.fn(async () => ({ count: 0 })) },
   };
   const prisma = {
-    admin: { globalSetting, publicationSearch: { findMany: vi.fn(async () => searches) }, tenant: { findUnique: vi.fn(async () => ({ status: 'ACTIVE', deletedAt: null })) } },
+    admin: { globalSetting, publicationSearch: { findMany: vi.fn(async () => searches) }, tenant: { findUnique: vi.fn(async () => ({ status, deletedAt: null })) } },
     tx: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
   };
   const service = new PublicationCaptureService(
@@ -64,6 +64,15 @@ it('devolve as pesquisas lidas e as que falharam, sem avançar a leitura das que
   expect(result).toEqual({ searches: 3, added: 1, synced: ['ok'], failed: ['falha'] });
   // Só a pesquisa lida avança `lastSyncAt`: a que falhou relê o mesmo período na próxima rodada.
   expect(updated).toEqual(['ok']);
+});
+
+it('com a fatura vencida a captura continua; com o escritório suspenso ou cancelado, para', async () => {
+  expect(await capture(async () => [], 'PAST_DUE').service.capture()).toEqual({ searches: 3, added: 0, synced: ['ok', 'falha', 'ocupada'], failed: [] });
+  for (const status of ['SUSPENDED', 'CANCELED']) {
+    const fetchNew = vi.fn(async () => []);
+    expect(await capture(fetchNew, status).service.capture()).toEqual({ searches: 3, added: 0, synced: [], failed: [] });
+    expect(fetchNew).not.toHaveBeenCalled();
+  }
 });
 
 it('falha no vínculo com os processos, depois de gravar, não marca a pesquisa como falha do DJEN', async () => {

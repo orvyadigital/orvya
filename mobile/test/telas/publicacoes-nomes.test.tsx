@@ -75,6 +75,18 @@ describe('nomes acompanhados', () => {
     expect(screen.queryByText(/DJEN/)).toBeNull();
   });
 
+  test('escritório suspenso: os nomes aparecem pausados, sem falar de plano nem de falha', async () => {
+    const old = search({ id: 's3', name: 'Davi Reis', lastError: 'Falha antiga.' });
+    await open(
+      { 'GET /publication-searches': { ...searches([CARLA, old]), paused: true } },
+      { me: person({ tenant: { readOnly: true } }) },
+    );
+    expect(await screen.findByText('A busca de publicações está pausada')).toBeTruthy();
+    expect(screen.getAllByText('Pausada')).toHaveLength(2);
+    expect(screen.queryByText('Ativa')).toBeNull();
+    expect(screen.queryByText(/falhou|plano|assinatura/i)).toBeNull();
+  });
+
   test('sem nomes, convida a cadastrar', async () => {
     await open({ 'GET /publication-searches': searches([]) });
     expect(await screen.findByText('Você ainda não cadastrou nomes para receber publicações')).toBeTruthy();

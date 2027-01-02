@@ -7,6 +7,7 @@ use App\Core\Database\Casts\JsonValue;
 use App\Core\Database\Db;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
+use App\Core\Shared\Enums;
 use App\Core\Support\Js;
 use App\Models\Court;
 use App\Models\LawsuitMonitor;
@@ -60,7 +61,8 @@ class OabRerun
             $now = Carbon::now();
             $active = Membership::admin()->where('tenantId', $row->tenantId)->where('userId', $row->createdById)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
                 ->whereHas('user', static fn ($u) => $u->where('isActive', true))
-                ->whereHas('tenant', static fn ($t) => $t->whereNull('deletedAt')->where(static fn ($w) => $w->where('status', 'ACTIVE')->orWhere(static fn ($x) => $x->where('status', 'TRIAL')->where(static fn ($e) => $e->whereNull('trialEndsAt')->orWhere('trialEndsAt', '>', $now)))))
+                ->whereHas('tenant', static fn ($t) => $t->whereNull('deletedAt')->whereIn('status', Enums::TENANT_RUNNING_STATUSES)
+                    ->where(static fn ($w) => $w->where('status', '!=', 'TRIAL')->orWhereNull('trialEndsAt')->orWhere('trialEndsAt', '>', $now)))
                 ->first();
             // Sem a busca de processos no plano, a releitura não consulta a fonte nem avisa (como as demais rotinas).
             if (! $active || ! FeatureAccess::enabled('lawsuitSearch', $row->tenantId)) {

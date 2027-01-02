@@ -7,6 +7,7 @@ use App\Core\Services\EngineClient;
 use App\Core\Services\FeatureAccess;
 use App\Core\Services\MailTemplates;
 use App\Core\Services\SettingsService;
+use App\Core\Shared\Enums;
 use App\Models\ProcessMonitoring;
 use App\Models\PublicationSearch;
 use App\Models\ServiceHeartbeat;
@@ -168,8 +169,9 @@ class SearchApiJobs
     }
 
     /**
-     * As pesquisas que a rodada leria, com os mesmos filtros do serviço: ativas, fora da carência e de escritório ativo
-     * (ou em teste), não excluído e com publicações no plano. As demais não recebem o aviso de falha.
+     * As pesquisas que a rodada leria, com os mesmos filtros do serviço: ativas, fora da carência e de escritório em que a
+     * captura roda (nem suspenso, nem cancelado, nem excluído) e com publicações no plano. As demais não recebem o aviso
+     * de falha.
      *
      * @return list<string>
      */
@@ -177,7 +179,7 @@ class SearchApiJobs
     {
         $rows = PublicationSearch::admin()->where('isActive', true)->where('activeFrom', '<=', $at)->get(['id', 'tenantId']);
         $offices = $rows->pluck('tenantId')->unique()->values()->all();
-        $usable = $offices === [] ? [] : Tenant::admin()->whereIn('id', $offices)->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'TRIAL'])->pluck('id')->all();
+        $usable = $offices === [] ? [] : Tenant::admin()->whereIn('id', $offices)->whereNull('deletedAt')->whereIn('status', Enums::TENANT_RUNNING_STATUSES)->pluck('id')->all();
         $usable = array_flip(array_filter($usable, static fn (string $id) => FeatureAccess::enabled('publications', $id)));
 
         return $rows->filter(static fn ($row) => isset($usable[$row->tenantId]))->pluck('id')->values()->all();
@@ -208,7 +210,7 @@ class SearchApiJobs
     public function reconcileMonitoringQuotas(): mixed
     {
         $offices = ProcessMonitoring::admin()->where('requested', true)->distinct()->pluck('tenantId')->all();
-        $active = Tenant::admin()->whereIn('id', $offices)->whereIn('status', ['ACTIVE', 'TRIAL'])->whereNull('deletedAt')->pluck('id')->all();
+        $active = Tenant::admin()->whereIn('id', $offices)->whereIn('status', Enums::TENANT_RUNNING_STATUSES)->whereNull('deletedAt')->pluck('id')->all();
         foreach ($active as $tenantId) {
             if (FeatureAccess::enabled('lawsuitSearch', $tenantId)) {
                 $this->limits->monitoringQuota($tenantId);

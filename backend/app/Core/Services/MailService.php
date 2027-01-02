@@ -4,6 +4,7 @@ namespace App\Core\Services;
 
 use App\Core\Context\MemberCtx;
 use App\Core\Jobs\JobsService;
+use App\Core\Shared\Enums;
 use App\Core\Shared\NotificationPrefs;
 use App\Core\Shared\Permissions;
 use App\Models\Activity;
@@ -418,8 +419,8 @@ class MailService
     /**
      * Os e-mails dos avisos reproduzem o andamento, a publicação ou a atividade: no envio, o destinatário precisa ainda ter
      * o vínculo ativo, o e-mail ligado na preferência e acesso ao registro (o acesso pode ter sido revogado depois de o
-     * aviso entrar na fila). Andamento (`matterId`) só sai para escritório em dia, como a coleta; atividade
-     * (`activityId`) precisa continuar visível a ele.
+     * aviso entrar na fila). Andamento (`matterId`) só sai para escritório em que a coleta roda, e não para o suspenso ou
+     * cancelado; atividade (`activityId`) precisa continuar visível a ele.
      *
      * @param  array{userId: string, prefKey?: string|null, matterId?: string, activityId?: string}  $authorization
      */
@@ -449,7 +450,7 @@ class MailService
     {
         $member = Membership::admin()->where('tenantId', $tenantId)->where('userId', $userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
             ->whereHas('user', fn ($q) => $q->where('isActive', true)->when($email !== null, fn ($u) => $u->where('email', $email)))
-            ->whereHas('tenant', fn ($q) => $q->whereNull('deletedAt')->when($matterId !== null, fn ($t) => $t->whereIn('status', ['ACTIVE', 'TRIAL'])))
+            ->whereHas('tenant', fn ($q) => $q->whereNull('deletedAt')->when($matterId !== null, fn ($t) => $t->whereIn('status', Enums::TENANT_RUNNING_STATUSES)))
             ->with('tenant:id,status,trialEndsAt')->first();
         if (! $member) {
             return false;

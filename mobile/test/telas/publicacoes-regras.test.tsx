@@ -237,6 +237,11 @@ describe('regras', () => {
       label: 'Falha na busca',
       tone: 'danger',
     });
+    expect(searchStatus(search({ lastError: 'x' }), now, true)).toEqual({
+      label: 'Pausada',
+      tone: 'warning',
+    });
+    expect(searchStatus(search({ isActive: false }), now, true).label).toBe('Inativa');
   });
 
   test('os erros do servidor usam as palavras do app', () => {

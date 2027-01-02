@@ -9,6 +9,7 @@ use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\Movement;
 use App\Models\OutboundMessage;
+use App\Models\Tenant;
 use App\Modules\Contacts\ContactNotifications;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -76,6 +77,17 @@ class ContactNotificationsTest extends TestCase
         $hearing->update(['location' => 'Fórum Central, sala 3']);
         $this->assertStringContainsString("audiência de $day atualizada", $this->round($t, $now->copy()->addDays(4))[0]);
         $this->assertCount(1, $n->fresh()->sentHearings);
+    }
+
+    public function test_com_a_fatura_do_escritorio_vencida_os_avisos_seguem_ate_a_suspensao(): void
+    {
+        $now = Carbon::now()->startOfSecond();
+        [$t, $matter] = $this->setupClient('HEARINGS');
+        Activity::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'HEARING', 'title' => 'Audiência de conciliação', 'startAt' => $now->copy()->addDays(20), 'matterId' => $matter->id, 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        foreach (['SUSPENDED' => 0, 'PAST_DUE' => 1] as $status => $sent) {
+            Tenant::admin()->where('id', $t['tenant']->id)->update(['status' => $status]);
+            $this->assertCount($sent, $this->round($t, $now->copy()->addMinute()), $status);
+        }
     }
 
     public function test_cadastro_anterior_a_regra_nao_repete_o_que_ja_foi_enviado(): void

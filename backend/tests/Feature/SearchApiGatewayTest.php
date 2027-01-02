@@ -217,10 +217,15 @@ class SearchApiGatewayTest extends TestCase
         Tenant::admin()->where('id', $suspended['tenant']->id)->update(['status' => 'SUSPENDED']);
         $withoutFunction = $this->createTenantWithOwner();
         $this->setPlanFunctions($withoutFunction['tenant']->id, ['publications' => false]);
-        $outside = array_map(fn (array $office) => PublicationSearch::admin()->create([
+        $searchOf = static fn (array $office) => PublicationSearch::admin()->create([
             'tenantId' => $office['tenant']->id, 'personKind' => 'PF', 'name' => 'Ana Ribeiro Prado', 'homonymRisk' => false, 'oabNumber' => '123456', 'oabUf' => 'SP',
             'scope' => 'ALL', 'states' => [], 'recipientIds' => [$office['user']->id], 'isActive' => true, 'activeFrom' => Carbon::now()->subDay(),
-        ])->id, [$suspended, $withoutFunction]);
+        ])->id;
+        $outside = array_map($searchOf, [$suspended, $withoutFunction]);
+        // Com a fatura vencida, a captura segue até a suspensão: a falha aparece como nos demais.
+        $pastDue = $this->createTenantWithOwner();
+        Tenant::admin()->where('id', $pastDue['tenant']->id)->update(['status' => 'PAST_DUE']);
+        $overdue = $searchOf($pastDue);
 
         // Sem resposta do serviço: todas as pesquisas que a rodada leria ficam marcadas, e o cron registra a falha.
         Http::swap(new Factory);
@@ -233,6 +238,7 @@ class SearchApiGatewayTest extends TestCase
         }
         $this->assertNotNull($thrown, 'a falha do serviço não é engolida');
         $this->assertSame(SearchApiJobs::CAPTURE_FAILURE, PublicationSearch::admin()->find($read->id)->lastError);
+        $this->assertSame(SearchApiJobs::CAPTURE_FAILURE, PublicationSearch::admin()->find($overdue)->lastError);
         $this->assertNull(PublicationSearch::admin()->find($waiting->id)->lastError, 'pesquisa ainda na carência de 48h não é lida nem marcada');
         foreach ($outside as $id) {
             $this->assertNull(PublicationSearch::admin()->find($id)->lastError, 'escritório fora da rodada não é marcado');
@@ -251,16 +257,19 @@ class SearchApiGatewayTest extends TestCase
 
     public function test_reconciliacao_de_cotas_roda_sem_chamar_o_servico(): void
     {
-        $owner = $this->createTenantWithOwner();
-        $monitoring = $this->monitoredMatter($owner, 7700000 + random_int(0, 99999));
-        // Vínculo sem processo ativo: só a reconciliação do Laravel o remove.
-        $target = MonitoringTarget::admin()->where('monitoringId', $monitoring->id)->firstOrFail();
-        Matter::admin()->where('id', $target->matterId)->update(['status' => 'CLOSED']);
-        $this->calls = [];
-        $this->app->make(JobsService::class)->runNow('searchApi.quota.reconcile');
-        $this->assertSame([], array_values(array_filter(array_column($this->calls, 'path'), static fn ($p) => str_contains((string) $p, '/v1/court/jobs/'))));
-        $this->assertFalse(MonitoringTarget::admin()->where('id', $target->id)->exists());
-        $this->assertFalse((bool) ProcessMonitoring::admin()->find($monitoring->id)->requested);
+        foreach (['ACTIVE', 'PAST_DUE'] as $status) {
+            $owner = $this->createTenantWithOwner();
+            $monitoring = $this->monitoredMatter($owner, 7700000 + random_int(0, 99999));
+            Tenant::admin()->where('id', $owner['tenant']->id)->update(['status' => $status]);
+            // Vínculo sem processo ativo: só a reconciliação do Laravel o remove.
+            $target = MonitoringTarget::admin()->where('monitoringId', $monitoring->id)->firstOrFail();
+            Matter::admin()->where('id', $target->matterId)->update(['status' => 'CLOSED']);
+            $this->calls = [];
+            $this->app->make(JobsService::class)->runNow('searchApi.quota.reconcile');
+            $this->assertSame([], array_values(array_filter(array_column($this->calls, 'path'), static fn ($p) => str_contains((string) $p, '/v1/court/jobs/'))), $status);
+            $this->assertFalse(MonitoringTarget::admin()->where('id', $target->id)->exists(), $status);
+            $this->assertFalse((bool) ProcessMonitoring::admin()->find($monitoring->id)->requested, $status);
+        }
     }
 
     public function test_parametros_de_modalidade(): void

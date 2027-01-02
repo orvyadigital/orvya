@@ -44,6 +44,13 @@ final class Enums
 
     public const TENANT_STATUS_LABEL = ['TRIAL' => 'Teste grátis', 'ACTIVE' => 'Ativo', 'PAST_DUE' => 'Inadimplente', 'SUSPENDED' => 'Suspenso', 'CANCELED' => 'Cancelado'];
 
+    /**
+     * Situações em que a captura de publicações, o monitoramento de processos e os avisos automáticos rodam. Com a fatura
+     * vencida (`PAST_DUE`) o acesso é normal, e eles também seguem: só param na suspensão por atraso. O engine repete a
+     * lista na captura (`publication-capture.service.ts`).
+     */
+    public const TENANT_RUNNING_STATUSES = ['TRIAL', 'ACTIVE', 'PAST_DUE'];
+
     public const ALERT_CATEGORIES = ['PUBLICATION', 'MOVEMENT', 'LAWSUIT', 'TASK', 'CALENDAR', 'FINANCIAL', 'CUSTOMER_PORTAL', 'INTEGRATION', 'OTHER'];
 
     public const ALERT_CATEGORY_LABEL = [

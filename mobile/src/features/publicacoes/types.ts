@@ -108,6 +108,8 @@ export interface PublicationSearches {
   limit: number;
   /** Só os ativos. */
   used: number;
+  /** Escritório suspenso ou cancelado: a busca está parada. */
+  paused?: boolean;
 }
 
 /** Leitura do Orvya IA guardada para uma publicação, na lista. */

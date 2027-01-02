@@ -185,12 +185,17 @@ export function listWarning(
   return `${suggested}Concluir agora não cria nenhuma atividade na agenda, e ${one ? 'ela não poderá' : 'elas não poderão'} voltar para Recebidas.`;
 }
 
-/** Situação de um nome acompanhado: a primeira que valer. `now` é o instante atual. */
+/**
+ * Situação de um nome acompanhado: a primeira que valer. `now` é o instante atual; `paused`, a busca parada com o
+ * escritório suspenso ou cancelado.
+ */
 export function searchStatus(
   search: Pick<PublicationSearch, 'isActive' | 'activeFrom' | 'lastError'>,
   now: number,
+  paused = false,
 ): { label: string; tone: 'neutral' | 'warning' | 'danger' | 'success' } {
   if (!search.isActive) return { label: 'Inativa', tone: 'neutral' };
+  if (paused) return { label: 'Pausada', tone: 'warning' };
   if (Date.parse(search.activeFrom) > now)
     return { label: `Ativa a partir de ${dateTime(search.activeFrom)}`, tone: 'warning' };
   return search.lastError ? { label: 'Falha na busca', tone: 'danger' } : { label: 'Ativa', tone: 'success' };

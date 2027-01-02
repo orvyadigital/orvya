@@ -88,6 +88,24 @@ it('mostra a falha da última captura do DJEN no aviso e na situação da pesqui
   expect(screen.getByText('Inativa')).toBeTruthy();
 });
 
+it('com o escritório suspenso, a pesquisa aparece pausada, e não ativa nem com falha', async () => {
+  const items = [
+    search('ok'),
+    search('falha', { lastError: 'Falha antiga.' }),
+    search('inativa', { isActive: false }),
+  ];
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
+    path === '/publication-searches'
+      ? { items, limit: 5, used: 2, provider: { name: 'DJEN', automatic: true }, paused: true }
+      : members) as typeof api.get);
+  renderWith(<PublicationSettingsPage />);
+  expect(await screen.findByText('A captura de publicações está pausada')).toBeTruthy();
+  expect(screen.getAllByText('Pausada')).toHaveLength(2);
+  expect(screen.getByText('Inativa')).toBeTruthy();
+  expect(screen.queryByText('Ativa')).toBeNull();
+  expect(screen.queryByText(/falhou|Falha na captura/)).toBeNull();
+});
+
 it('ao salvar, tira dos destinatários quem não está mais ativo no escritório', async () => {
   vi.spyOn(api, 'get').mockImplementation((async () => members) as typeof api.get);
   const put = vi.spyOn(api, 'put').mockImplementation((async () => ({})) as typeof api.put);

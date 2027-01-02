@@ -34,7 +34,7 @@ use Throwable;
  * - Faturas emitidas: faturas em aberto (ou vencidas) emitidas em nome do contato.
  *
  * A janela vai do último envio (`lastSentAt`) até o início da rodada; enquanto nada foi enviado, olha 48 horas para
- * trás, e o histórico anterior nunca sai. Só escritórios em dia (ativos ou em teste dentro do prazo) enviam. O e-mail
+ * trás, e o histórico anterior nunca sai. Escritório suspenso, cancelado ou com o teste vencido não envia. O e-mail
  * e o novo `lastSentAt` são gravados juntos; no envio, `MailService` confere de novo se o cadastro continua ativo.
  */
 final class ContactNotifications
@@ -63,7 +63,7 @@ final class ContactNotifications
     {
         $now = ($now ?? Carbon::now())->copy()->utc();
         $result = ['sent' => 0, 'empty' => 0, 'failed' => 0, 'preview' => []];
-        $tenants = Tenant::admin()->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'TRIAL'])
+        $tenants = Tenant::admin()->whereNull('deletedAt')->whereIn('status', Enums::TENANT_RUNNING_STATUSES)
             ->when($onlyTenant, static fn ($q) => $q->where('id', $onlyTenant))
             ->get(['id', 'name', 'email', 'phone', 'status', 'trialEndsAt']);
         foreach ($tenants as $tenant) {

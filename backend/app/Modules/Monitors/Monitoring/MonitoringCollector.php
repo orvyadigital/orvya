@@ -9,6 +9,7 @@ use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
 use App\Core\Services\FieldHistory;
 use App\Core\Shared\CourtNames;
+use App\Core\Shared\Enums;
 use App\Core\Support\Js;
 use App\Models\Court;
 use App\Models\Matter;
@@ -67,7 +68,7 @@ class MonitoringCollector
     private function collectMonitoring(string $id): array
     {
         $tenantId = Ctx::tenantId();
-        $tenant = Tenant::admin()->where('id', $tenantId)->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'TRIAL'])->first(['id', 'status', 'trialEndsAt']);
+        $tenant = Tenant::admin()->where('id', $tenantId)->whereNull('deletedAt')->whereIn('status', Enums::TENANT_RUNNING_STATUSES)->first(['id', 'status', 'trialEndsAt']);
         if (! self::usableOffice($tenant) || ! FeatureAccess::enabled('lawsuitSearch', $tenantId)) {
             return ['skipped' => true];
         }
@@ -172,7 +173,7 @@ class MonitoringCollector
                 // A lista diária não usa o lock de cota; o lock da linha impede perder sinais recebidos entre a leitura e o watermark.
                 $this->locks->lockRow('ProcessMonitoring', $row->id, $tenantId, 'admin');
                 $current = ProcessMonitoring::admin()->where('id', $row->id)->where('tenantId', $tenantId)->where('requested', true)->where('suspended', false)->where('generation', $generation)->first();
-                $office = Tenant::admin()->where('id', $tenantId)->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'TRIAL'])->first();
+                $office = Tenant::admin()->where('id', $tenantId)->whereNull('deletedAt')->whereIn('status', Enums::TENANT_RUNNING_STATUSES)->first();
                 if (! $current || ! self::usableOffice($office)) {
                     return 0;
                 }

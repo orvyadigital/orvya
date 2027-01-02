@@ -3,6 +3,7 @@
 namespace App\Modules\Consultations;
 
 use App\Core\Context\Ctx;
+use App\Core\Shared\Enums;
 use App\Models\Consultation;
 use App\Models\Tenant;
 use App\Modules\Alerts\AlertsService;
@@ -28,7 +29,7 @@ class ConsultationWaitAlerts
     {
         $now = ($now ?? Carbon::now())->copy()->utc();
         $result = ['alerted' => 0, 'failed' => 0];
-        $tenants = Tenant::admin()->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'TRIAL'])
+        $tenants = Tenant::admin()->whereNull('deletedAt')->whereIn('status', Enums::TENANT_RUNNING_STATUSES)
             ->when($onlyTenant, static fn ($q) => $q->where('id', $onlyTenant))
             ->get(['id', 'status', 'trialEndsAt', 'consultationWaitDays']);
         foreach ($tenants as $tenant) {

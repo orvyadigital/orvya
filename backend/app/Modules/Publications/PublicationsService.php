@@ -83,8 +83,10 @@ class PublicationsService
     {
         $rows = PublicationSearch::query()->orderByDesc('createdAt')->get();
         $summary = $this->limits->summary();
+        // Escritório suspenso ou cancelado: a captura para, e a tela não pode mostrar o nome como "Ativa".
+        $paused = ! in_array(Tenant::admin()->where('id', Ctx::tenantId())->value('status'), Enums::TENANT_RUNNING_STATUSES, true);
 
-        return ['items' => $rows, 'limit' => $summary['limits']['publicationNames'], 'used' => $summary['usage']['publicationNames'], 'provider' => ['name' => $this->provider->name, 'automatic' => $this->provider->automatic]];
+        return ['items' => $rows, 'limit' => $summary['limits']['publicationNames'], 'used' => $summary['usage']['publicationNames'], 'provider' => ['name' => $this->provider->name, 'automatic' => $this->provider->automatic], 'paused' => $paused];
     }
 
     /** @param list<string> $ids */

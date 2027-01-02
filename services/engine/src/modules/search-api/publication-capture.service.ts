@@ -40,6 +40,12 @@ const MORE_TURNS_MS = 20 * 60_000;
 /** Depois de um dia sem terminar, o escritório vê a falha: "Ativa" esconderia que as publicações mais novas não chegaram. */
 const LATE_MS = 24 * 60 * 60_000;
 
+/**
+ * Escritórios em que a captura roda, como no Laravel (`Enums::TENANT_RUNNING_STATUSES`): com a fatura vencida ela segue,
+ * e só para na suspensão por atraso.
+ */
+const RUNNING_STATUSES = ['TRIAL', 'ACTIVE', 'PAST_DUE'];
+
 /** Leitura em andamento de uma pesquisa, em `GlobalSetting` até terminar: a próxima vez continua do dia em que ela parou. */
 type Reading = {
   /** Última vez, gravada antes de ler: a pesquisa que derruba o serviço também vai para o fim da fila. */
@@ -169,7 +175,7 @@ export class PublicationCaptureService {
       where: { id: search.tenantId },
       select: { status: true, deletedAt: true, subscription: { select: { plan: { select: { features: true } } } } },
     });
-    if (!tenant || tenant.deletedAt || !['ACTIVE', 'TRIAL'].includes(tenant.status)) return null;
+    if (!tenant || tenant.deletedAt || !RUNNING_STATUSES.includes(tenant.status)) return null;
     const features = tenant.subscription?.plan.features;
     if (features && typeof features === 'object' && !Array.isArray(features) && features.publications === false) return null;
 

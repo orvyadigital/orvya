@@ -100,11 +100,17 @@ function Names() {
 const NoNames = () => <Banner>Seu escritório não tem nomes disponíveis para acompanhar.</Banner>;
 
 function NameList({ searches, now }: { searches: PublicationSearches; now: number }) {
-  const { items, used, limit } = searches;
-  const failures = items.filter(({ isActive, lastError }) => isActive && lastError).length;
+  const { items, used, limit, paused } = searches;
+  // Com a busca parada, a falha guardada é antiga e não há próxima busca a prometer.
+  const failures = paused ? 0 : items.filter(({ isActive, lastError }) => isActive && lastError).length;
   return (
     <>
       {limit === 0 && <NoNames />}
+      {paused && (
+        <Banner tone="warning" title="A busca de publicações está pausada">
+          Ela volta quando o acesso do escritório for liberado e relê o período, sem perder publicações.
+        </Banner>
+      )}
       {failures > 0 && (
         <Banner
           tone="warning"
@@ -126,7 +132,12 @@ function NameList({ searches, now }: { searches: PublicationSearches; now: numbe
         </Text>
         <Block>
           {items.map((search, index) => (
-            <NameRow key={search.id} search={search} now={now} last={index === items.length - 1} />
+            <NameRow
+              key={search.id}
+              search={search}
+              status={searchStatus(search, now, paused)}
+              last={index === items.length - 1}
+            />
           ))}
         </Block>
       </View>
@@ -134,13 +145,20 @@ function NameList({ searches, now }: { searches: PublicationSearches; now: numbe
   );
 }
 
-function NameRow({ search, now, last }: { search: PublicationSearch; now: number; last: boolean }) {
+function NameRow({
+  search,
+  status,
+  last,
+}: {
+  search: PublicationSearch;
+  status: ReturnType<typeof searchStatus>;
+  last: boolean;
+}) {
   const perms = usePerms();
   const toast = useToast();
   const client = useQueryClient();
   const refresh = useRefreshAreas();
   const { nameOf } = useMembers();
-  const status = searchStatus(search, now);
   const failed = status.tone === 'danger' && search.lastErrorAt;
   const kind = `${search.personKind === 'PF' ? 'Pessoa física' : 'Pessoa jurídica'}${search.homonymRisk ? ' · possui homônimos' : ''}`;
   const scope = `${PUBLICATION_SCOPE_LABEL[search.scope]}${search.states.length ? `: ${search.states.join(', ')}` : ''}`;

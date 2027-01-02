@@ -44,6 +44,8 @@ export default function PublicationSettingsPage() {
         limit: number;
         used: number;
         provider: { name: string; automatic: boolean };
+        /** Escritório suspenso ou cancelado: a captura está parada. */
+        paused?: boolean;
       }>('/publication-searches', undefined, { signal }),
     enabled: perms.can('publications.access'),
   });
@@ -58,7 +60,10 @@ export default function PublicationSettingsPage() {
   });
   const data = q.data;
   const full = !!data && data.used >= data.limit;
-  const captureFailures = (data?.items ?? []).filter((r) => r.isActive && !!r.lastError).length;
+  // Com a captura parada, a falha guardada é antiga e não há próxima captura a prometer.
+  const captureFailures = data?.paused
+    ? 0
+    : (data?.items ?? []).filter((r) => r.isActive && !!r.lastError).length;
   const add = (
     <Button onClick={() => setForm({ initial: null })} disabled={perms.readOnly || full}>
       Cadastrar nome
@@ -84,6 +89,11 @@ export default function PublicationSettingsPage() {
           <Banner tone="gray">
             A captura automática ainda não está disponível. Use <strong>Importar</strong> em Publicações (CSV
             ou JSON).
+          </Banner>
+        )}
+        {data?.paused && !!data.items.length && (
+          <Banner tone="warning" title="A captura de publicações está pausada">
+            Ela volta quando a assinatura for regularizada e relê o período, sem perder publicações.
           </Banner>
         )}
         {captureFailures > 0 && (
@@ -173,6 +183,10 @@ export default function PublicationSettingsPage() {
                   render: (r) =>
                     !r.isActive ? (
                       <Badge status>Inativa</Badge>
+                    ) : data.paused ? (
+                      <Badge status tone="warning">
+                        Pausada
+                      </Badge>
                     ) : new Date(r.activeFrom) > new Date() ? (
                       <Badge status tone="warning">
                         Ativa a partir de {dateTime(r.activeFrom)}

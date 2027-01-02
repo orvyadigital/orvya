@@ -10,6 +10,7 @@ use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
+use App\Core\Shared\Enums;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
 use App\Models\LawsuitMonitor;
@@ -113,9 +114,9 @@ class AutoImport
             return null;
         }
         $now = Carbon::now();
-        $usable = Tenant::admin()->whereIn('id', $offices)->whereNull('deletedAt')->where(static function ($w) use ($now) {
-            $w->where('status', 'ACTIVE')->orWhere(static fn ($t) => $t->where('status', 'TRIAL')->where(static fn ($e) => $e->whereNull('trialEndsAt')->orWhere('trialEndsAt', '>', $now)));
-        })->pluck('id')->all();
+        $usable = Tenant::admin()->whereIn('id', $offices)->whereNull('deletedAt')->whereIn('status', Enums::TENANT_RUNNING_STATUSES)
+            ->where(static fn ($w) => $w->where('status', '!=', 'TRIAL')->orWhereNull('trialEndsAt')->orWhere('trialEndsAt', '>', $now))
+            ->pluck('id')->all();
         // Sem a função no plano, o job só seria pulado e recriado a cada minuto: a pendência espera a função voltar.
         $usable = array_values(array_filter($usable, static fn (string $id) => FeatureAccess::enabled('lawsuitSearch', $id)));
         $rows = LawsuitMonitor::admin()->where($pending)->whereIn('tenantId', $usable)->orderBy('updatedAt')->limit(100)->get();

@@ -134,6 +134,17 @@ class PublicationsTest extends TestCase
         $this->assertGreaterThan(47, Carbon::now()->diffInHours(Carbon::parse($renamed->json('activeFrom')), false));
     }
 
+    public function test_lista_diz_quando_a_captura_esta_parada_pela_situacao_do_escritorio(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $this->allowNames($tenant->id);
+        $c->post('/publication-searches', self::searchBody($user->id))->assertStatus(201);
+        foreach (['ACTIVE' => false, 'PAST_DUE' => false, 'SUSPENDED' => true, 'CANCELED' => true] as $status => $paused) {
+            Tenant::admin()->where('id', $tenant->id)->update(['status' => $status]);
+            $this->assertSame($paused, $c->get('/publication-searches')->json('paused'), $status);
+        }
+    }
+
     public function test_plano_sem_nomes_de_publicacao_responde_402(): void
     {
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();

@@ -7,6 +7,7 @@ use App\Core\Database\Db;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
+use App\Core\Shared\Enums;
 use App\Core\Support\Js;
 use App\Models\ProcessMonitoring;
 use App\Models\Tenant;
@@ -42,7 +43,7 @@ class MonitoringScheduler
                 $activeIds[$job['data']['id']] = true;
             }
         }
-        $tenants = Tenant::admin()->when($tenantId, static fn ($q) => $q->where('id', $tenantId))->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'TRIAL'])->get(['id', 'status', 'trialEndsAt']);
+        $tenants = Tenant::admin()->when($tenantId, static fn ($q) => $q->where('id', $tenantId))->whereNull('deletedAt')->whereIn('status', Enums::TENANT_RUNNING_STATUSES)->get(['id', 'status', 'trialEndsAt']);
         $result = ['offices' => 0, 'candidates' => 0, 'scheduled' => 0, 'quotaDeferred' => 0, 'alreadyPending' => 0, 'inFlight' => 0, 'queued' => 0, 'quotaResetsAt' => $resetAt->format('Y-m-d\TH:i:s.v\Z')];
         foreach ($tenants as $tenant) {
             if ($tenant->status === 'TRIAL' && $tenant->trialEndsAt && $tenant->trialEndsAt->lte($now)) {
@@ -112,7 +113,7 @@ class MonitoringScheduler
     public function syncAll(?string $tenantFilter = null): array
     {
         $offices = ProcessMonitoring::admin()->where('requested', true)->when($tenantFilter, static fn ($q) => $q->where('tenantId', $tenantFilter))->distinct()->pluck('tenantId')->all();
-        $tenants = Tenant::admin()->whereIn('id', $offices)->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'TRIAL'])->get(['id', 'status', 'trialEndsAt']);
+        $tenants = Tenant::admin()->whereIn('id', $offices)->whereNull('deletedAt')->whereIn('status', Enums::TENANT_RUNNING_STATUSES)->get(['id', 'status', 'trialEndsAt']);
         $batches = [];
         $monitors = 0;
         foreach ($tenants as $tenant) {

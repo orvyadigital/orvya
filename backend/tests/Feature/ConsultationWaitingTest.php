@@ -106,6 +106,19 @@ class ConsultationWaitingTest extends TestCase
         $this->assertSame(2, Alert::admin()->where('tenantId', $tenantId)->where('link', "/app/consultations/$late")->count());
     }
 
+    public function test_com_a_fatura_do_escritorio_vencida_o_aviso_segue_ate_a_suspensao(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $id = $this->consultation($t);
+        $t['client']->put("/consultations/$id/waiting", ['waitingOn' => 'CLIENT'])->assertStatus(200);
+        Consultation::admin()->where('id', $id)->update(['waitingSince' => Carbon::now()->subDays(5)]);
+        foreach (['SUSPENDED' => 0, 'PAST_DUE' => 1] as $status => $alerted) {
+            Tenant::admin()->where('id', $tenantId)->update(['status' => $status]);
+            $this->assertSame($alerted, app(ConsultationWaitAlerts::class)->run(null, $tenantId)['alerted'], $status);
+        }
+    }
+
     public function test_preferencia_desligada_e_limite_configuravel_nas_configuracoes(): void
     {
         $t = $this->createTenantWithOwner();
