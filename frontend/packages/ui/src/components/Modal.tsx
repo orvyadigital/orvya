@@ -185,13 +185,15 @@ export function Modal({
         })}
         {...(description ? {} : { 'aria-describedby': undefined })}
         data-overlay-layer={open ? '' : undefined}
-        // Superfícies com 10 px de raio (--radius); a gaveta e a tela cheia encostam nas bordas e não têm cantos.
+        data-screen={placement === 'screen' ? '' : undefined}
+        // Superfícies com 10 px de raio (--radius); a gaveta encosta nas bordas e não tem cantos. A tela cheia também, salvo onde
+        // `--screen-margin` lhe dá a margem do painel (styles/app-rhea.css).
         className={
           center
             ? undefined
             : cn(
                 'flex min-w-0 flex-col gap-0 overflow-clip p-0 max-h-dvh rounded-none',
-                placement === 'screen' && 'h-dvh',
+                placement === 'screen' && 'h-[calc(100dvh-2*var(--screen-margin,0px))]',
                 className,
               )
         }
@@ -199,7 +201,7 @@ export function Modal({
           {
             width:
               placement === 'screen'
-                ? '100vw'
+                ? 'calc(100vw - 2 * var(--screen-margin, 0px))'
                 : (width ?? (drawer ? 'var(--size-drawer-w)' : 'var(--size-modal-w)')),
             maxWidth: drawer || placement === 'screen' ? '100vw' : '100%',
             '--modal-accent': accent,

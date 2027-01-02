@@ -66,3 +66,15 @@
   --sa-sidebar-hover: color-mix(in oklab, var(--identity-navy-surface), var(--identity-navy-subtle) 60%);
   --sa-sidebar-current: var(--identity-navy-subtle);
 }
+
+/* Tela cheia (visualizadores de documentos, fotos e vídeos) com a margem e os cantos do painel do app, sobre o fundo do menu. A
+   sombra larga é esse fundo: cobre os 8 px em volta e os cantos. No celular, onde o painel não tem margem, ocupa tudo. */
+@media (min-width: 768px) {
+  :is(#app-rhea, :root[data-shell='app']) [data-slot='dialog-content'][data-screen] {
+    --screen-margin: 0.5rem;
+    border-radius: var(--rhea-radius-2xl);
+    box-shadow:
+      var(--rhea-shadow-sm),
+      0 0 0 2rem var(--sidebar);
+  }
+}
