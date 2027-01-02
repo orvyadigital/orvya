@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import themeInit from '../../public/theme-init.js?raw';
 import { DARK_MODE_ENABLED, initializeAppTheme, setAppTheme, syncAppThemeRoute } from './theme';
 
 beforeEach(() => {
@@ -28,6 +29,12 @@ it('padroniza o tema claro mesmo com a preferência escura salva, sem apagá-la'
     act(() => syncAppThemeRoute(path));
     expect(isDark()).toBe(false);
   }
+});
+
+it('a página já abre no tema que o aplicativo vai aplicar', () => {
+  localStorage.setItem('orvya.theme', 'dark');
+  new Function(themeInit)();
+  expect(isDark()).toBe(DARK_MODE_ENABLED);
 });
 
 it('continua claro ao receber a preferência escura de outra aba ou por código', () => {

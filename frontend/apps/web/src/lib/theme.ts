@@ -1,6 +1,7 @@
 /**
  * Modo escuro desligado: o app, o portal e o Super Admin ficam sempre no tema claro e a escolha do tema, no menu da
- * conta, não aparece. A preferência salva continua guardada e volta a valer se o modo escuro for religado.
+ * conta, não aparece. A preferência salva continua guardada e volta a valer se o modo escuro for religado, aqui e em
+ * `public/theme-init.js`.
  */
 export const DARK_MODE_ENABLED: boolean = false;
 
