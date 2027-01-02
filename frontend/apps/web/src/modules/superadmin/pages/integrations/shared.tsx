@@ -109,9 +109,13 @@ export interface StorageView {
   forcePathStyle: boolean;
   updatedAt: string | null;
   usedBytes: number | string;
+  /** Bucket que o atual substituiu, com arquivos ainda sem copiar. Ausente numa API anterior. */
+  previousBucket?: string | null;
   copy: {
     status: 'QUEUED' | 'RUNNING' | 'DONE' | 'DONE_WITH_ERRORS' | 'FAILED';
     bucket: string;
+    /** Bucket de onde vêm os arquivos; sem ele, do MinIO da instalação. */
+    from?: string | null;
     queuedAt: string;
     startedAt?: string;
     finishedAt?: string;

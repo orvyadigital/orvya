@@ -299,6 +299,12 @@ final class Schemas
         ]);
     }
 
+    /** Cópia para o bucket atual: dos arquivos do bucket anterior, com `previous`, ou dos que estão no MinIO da instalação. */
+    public static function storageCopy(): Schema
+    {
+        return Z::object(['previous' => Z::boolean()->default(false)]);
+    }
+
     public static function microsoftLoginSettings(): Schema
     {
         return Z::object([

@@ -64,17 +64,23 @@ class StorageService
         }
         $fingerprint = json_encode($s);
         if (($this->configured['fingerprint'] ?? null) !== $fingerprint) {
-            $this->configured = ['fingerprint' => $fingerprint, 'target' => [
-                'client' => self::clientFor([
-                    'endpoint' => $s['endpoint'] ?? null, 'region' => $s['region'], 'accessKeyId' => $s['accessKeyId'],
-                    'secretAccessKey' => $this->settings->dec($s['secretAccessKeyEnc']), 'forcePathStyle' => (bool) ($s['forcePathStyle'] ?? false),
-                ]),
-                'bucket' => $s['bucket'],
-                'source' => 'settings',
-            ]];
+            $this->configured = ['fingerprint' => $fingerprint, 'target' => $this->saved($s)];
         }
 
         return $this->configured['target'];
+    }
+
+    /** Uma conexão salva: a atual ou a que ela substituiu. @return array{client: S3Client, bucket: string, source: string} */
+    public function saved(array $s): array
+    {
+        return [
+            'client' => self::clientFor([
+                'endpoint' => $s['endpoint'] ?? null, 'region' => $s['region'], 'accessKeyId' => $s['accessKeyId'],
+                'secretAccessKey' => $this->settings->dec($s['secretAccessKeyEnc']), 'forcePathStyle' => (bool) ($s['forcePathStyle'] ?? false),
+            ]),
+            'bucket' => $s['bucket'],
+            'source' => 'settings',
+        ];
     }
 
     public function ensureBucket(): void

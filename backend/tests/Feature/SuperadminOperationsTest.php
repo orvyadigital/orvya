@@ -6,6 +6,7 @@ use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Notices;
+use App\Core\Support\Crypto;
 use App\Models\AuditLog;
 use App\Models\GlobalSetting;
 use App\Models\OutboundMessage;
@@ -13,6 +14,7 @@ use App\Models\Plan;
 use App\Models\PlatformNotice;
 use App\Models\Session;
 use App\Models\WebhookEvent;
+use App\Modules\Superadmin\PlatformConfigService;
 use App\Modules\Superadmin\RetentionService;
 use App\Modules\Superadmin\ZipBuilder;
 use Closure;
@@ -404,6 +406,72 @@ class SuperadminOperationsTest extends TestCase
             $this->assertSame([], $s3->listMultipartUploads(['Bucket' => $bucket, 'Prefix' => "$key.parcial"])['Uploads'] ?? []);
         } finally {
             $storage->remove($key);
+        }
+    }
+
+    public function test_trocar_de_bucket_guarda_o_anterior_ate_copiar_os_arquivos_dele(): void
+    {
+        $sa = $this->createSuperAdmin()['client'];
+        $tenant = $this->createTenantWithOwner()['tenant'];
+        $purged = $this->createTenantWithOwner()['tenant'];
+        $purged->update(['purgedAt' => Carbon::now()]);
+        $settings = app(SettingsService::class);
+        $storage = app(StorageService::class);
+        $local = $storage->local();
+        [$old, $new] = ['orvya-antigo-'.self::uid(), 'orvya-novo-'.self::uid()];
+        foreach ([$old, $new] as $bucket) {
+            $local['client']->createBucket(['Bucket' => $bucket]);
+        }
+        $save = static fn (string $bucket, bool $copy) => $sa->put('/superadmin/integrations/storage', [
+            'endpoint' => config('orvya.s3.endpoint'), 'region' => config('orvya.s3.region'), 'bucket' => $bucket, 'accessKeyId' => config('orvya.s3.key'),
+            'secretAccessKey' => config('orvya.s3.secret'), 'forcePathStyle' => true, 'copyExisting' => $copy,
+        ]);
+        $copy = static function () {
+            app(PlatformConfigService::class)->copyStorage(GlobalSetting::admin()->find(PlatformConfigService::STORAGE_COPY_KEY)->value['jobId']);
+        };
+        $file = "tenants/{$tenant->id}/documents/contrato.txt";
+        $erased = "tenants/{$purged->id}/documents/apagado.txt";
+        try {
+            $save($old, false)->assertOk()->assertJsonPath('previousBucket', null);
+            $storage->put($file, 'contrato', 'text/plain');
+            $storage->put($erased, 'apagado', 'text/plain');
+            $sa->post('/superadmin/integrations/storage/copy', ['previous' => true])->assertStatus(422)->assertJsonPath('error.code', 'STORAGE_NO_PREVIOUS');
+
+            $save($new, true)->assertOk()->assertJsonPath('bucket', $new)->assertJsonPath('previousBucket', $old)->assertJsonPath('copy.from', $old);
+            $this->assertNull($storage->find($file));
+            // Com a cópia na fila, outra troca é recusada antes de mudar a conexão.
+            $save($old, false)->assertStatus(409)->assertJsonPath('error.code', 'STORAGE_COPY_RUNNING');
+
+            // Cópia que falha mantém a conexão anterior, para repetir.
+            $previous = GlobalSetting::admin()->find(PlatformConfigService::STORAGE_PREVIOUS_KEY)->value;
+            $settings->set(PlatformConfigService::STORAGE_PREVIOUS_KEY, ['secretAccessKeyEnc' => Crypto::encrypt('chave-errada')] + $previous);
+            $copy();
+            $failed = $sa->get('/superadmin/integrations')->assertOk()->assertJsonPath('storage.copy.status', 'FAILED')->assertJsonPath('storage.previousBucket', $old);
+            $this->assertStringNotContainsString('secretAccessKeyEnc', $failed->getContent());
+
+            $settings->set(PlatformConfigService::STORAGE_PREVIOUS_KEY, $previous);
+            $sa->post('/superadmin/integrations/storage/copy', ['previous' => true])->assertOk()->assertJsonPath('copy.from', $old);
+            $copy();
+            $sa->get('/superadmin/integrations')->assertOk()->assertJsonPath('storage.copy.status', 'DONE')->assertJsonPath('storage.copy.copied', 1)->assertJsonPath('storage.previousBucket', null);
+            $this->assertSame('contrato', $storage->getBuffer($file));
+            $this->assertNull($storage->find($erased));
+            $this->assertNotNull($storage->find($file, ['bucket' => $old] + $local));
+
+            // Sem copiar na troca, a conexão anterior também fica guardada, até voltar ao MinIO.
+            $save($old, false)->assertOk()->assertJsonPath('previousBucket', $new);
+            $sa->del('/superadmin/integrations/storage')->assertOk()->assertJsonPath('previousBucket', null);
+            $this->assertNull(GlobalSetting::admin()->find(PlatformConfigService::STORAGE_PREVIOUS_KEY));
+        } finally {
+            foreach ([StorageService::STORAGE_SETTING_KEY, StorageService::STORAGE_SETTING_KEY.'.lastTest', PlatformConfigService::STORAGE_COPY_KEY, PlatformConfigService::STORAGE_PREVIOUS_KEY] as $key) {
+                $settings->remove($key);
+            }
+            foreach ([$old, $new] as $bucket) {
+                $at = ['bucket' => $bucket] + $local;
+                foreach ($storage->list('', null, $at)['items'] as $object) {
+                    $storage->remove($object['key'], $at);
+                }
+                $local['client']->deleteBucket(['Bucket' => $bucket]);
+            }
         }
     }
 }

@@ -244,7 +244,7 @@ class PlatformAdminController extends Controller
     #[HttpCode(200)]
     public function copyStorage()
     {
-        return $this->cfg->startStorageCopy();
+        return $this->cfg->startStorageCopy($this->body(Schemas::storageCopy())['previous']);
     }
 
     #[RequirePlatform('platform.write')]

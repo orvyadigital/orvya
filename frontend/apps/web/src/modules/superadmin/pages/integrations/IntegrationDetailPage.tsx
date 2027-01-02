@@ -46,11 +46,11 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
   const whatsappTest = useIntegrationTest('/superadmin/integrations/whatsapp/test');
   const [copyTracking, setCopyTracking] = useState<OperationTracking | null>(null);
   const storageCopy = useMutation({
-    mutationFn: () => api.post('/superadmin/integrations/storage/copy'),
+    mutationFn: (previous: boolean) => api.post('/superadmin/integrations/storage/copy', { previous }),
     onMutate: () => toast.loading('Enviando cópia dos arquivos…'),
     onSuccess: (_r, _v, id) => {
       setCopyTracking({ key: q.data?.storage.copy?.queuedAt ?? '', toastId: id });
-      toast.loading('Copiando arquivos do MinIO…', { id });
+      toast.loading('Copiando arquivos…', { id });
       void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
@@ -62,8 +62,8 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
         return {
           running:
             current.status === 'RUNNING'
-              ? `Copiando arquivos do MinIO… ${current.copied + current.skipped} processados`
-              : 'Copiando arquivos do MinIO…',
+              ? `Copiando arquivos… ${current.copied + current.skipped} processados`
+              : 'Copiando arquivos…',
         };
       if (current.status === 'DONE')
         return {
@@ -102,7 +102,7 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
           storage={d.storage}
           test={storageTest}
           copying={storageCopy.isPending}
-          onCopy={() => storageCopy.mutate()}
+          onCopy={(previous) => storageCopy.mutate(previous)}
         />
       )}
       {k === 'google' && <GoogleTab google={d.google} test={googleTest} />}

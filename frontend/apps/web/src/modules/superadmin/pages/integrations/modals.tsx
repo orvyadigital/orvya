@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CHARGE_PROVIDER_LABEL, chargeEnvironmentLabel } from '@orvya/shared';
 import {
+  Banner,
   Checkbox,
   DescriptionList,
   Disclosure,
@@ -16,6 +17,7 @@ import {
   Skeleton,
   Table,
   TextInput,
+  useConfirm,
   useToast,
   type Column,
   COLUMN_WIDTH,
@@ -244,6 +246,7 @@ export function SmtpModal({ current, onClose }: { current: Integrations['smtp'];
 }
 
 export function StorageModal({ current, onClose }: { current: StorageView; onClose: () => void }) {
+  const confirm = useConfirm();
   const s3 = current.source === 'db';
   const [v, setV] = useState({
     region: s3 ? current.region : 'sa-east-1',
@@ -253,7 +256,14 @@ export function StorageModal({ current, onClose }: { current: StorageView; onClo
     endpoint: s3 ? (current.endpoint ?? '') : '',
   });
   const [forcePathStyle, setPathStyle] = useState(s3 ? current.forcePathStyle : false);
-  const [copyExisting, setCopy] = useState(!s3);
+  const [copyLocal, setCopyLocal] = useState(!s3);
+  const [copyCurrent, setCopyCurrent] = useState(true);
+  // Com outro endereço ou bucket, os arquivos já guardados ficam no atual.
+  const moving =
+    s3 &&
+    (v.bucket.trim() !== current.bucket ||
+      v.endpoint.trim().replace(/\/+$/, '') !== (current.endpoint ?? ''));
+  const copyExisting = moving ? copyCurrent : copyLocal;
   const m = useIntegrationMutation(
     () =>
       api.put('/superadmin/integrations/storage', {
@@ -283,7 +293,21 @@ export function StorageModal({ current, onClose }: { current: StorageView; onClo
 
       confirmLabel="Testar e salvar"
       loading={m.isPending}
-      onConfirm={() => m.mutate()}
+      onConfirm={async () => {
+        if (
+          moving &&
+          !(await confirm({
+            title: `Trocar o bucket ${current.bucket}?`,
+            message: copyExisting
+              ? `Os arquivos de ${current.bucket} só voltam a abrir depois de copiados. A cópia começa em seguida, em segundo plano.`
+              : `Os documentos e anexos de ${current.bucket} deixam de abrir em todos os escritórios até serem copiados.`,
+            confirmLabel: 'Trocar de bucket',
+            danger: !copyExisting,
+          }))
+        )
+          return;
+        m.mutate();
+      }}
       disabled={
         !v.region.trim() || !v.bucket.trim() || !v.accessKeyId.trim() || (!sameKey && !v.secretAccessKey)
       }
@@ -332,10 +356,20 @@ export function StorageModal({ current, onClose }: { current: StorageView; onClo
         checked={forcePathStyle}
         onCheckedChange={(c) => setPathStyle(c === true)}
       />
+      {moving && (
+        <Banner tone="warning" title={`Os arquivos atuais continuam em ${current.bucket}`}>
+          Documentos e anexos já guardados só voltam a abrir depois de copiados para o novo bucket. Nada é
+          apagado do bucket atual.
+        </Banner>
+      )}
       <Checkbox
-        label="Copiar para o bucket os arquivos que já estão no MinIO da instalação"
+        label={
+          moving
+            ? `Copiar para o novo bucket os arquivos de ${current.bucket}`
+            : 'Copiar para o bucket os arquivos que já estão no MinIO da instalação'
+        }
         checked={copyExisting}
-        onCheckedChange={(c) => setCopy(c === true)}
+        onCheckedChange={(c) => (moving ? setCopyCurrent : setCopyLocal)(c === true)}
       />
       <p className="muted m-0">
         A credencial precisa de s3:PutObject, s3:GetObject, s3:DeleteObject e s3:ListBucket. O bucket é

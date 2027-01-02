@@ -326,7 +326,8 @@ export function StorageTab({
 }: {
   storage: StorageView;
   test: IntegrationTest;
-  onCopy: () => void;
+  /** `previous`: do bucket anterior; sem ele, do MinIO da instalação. */
+  onCopy: (previous: boolean) => void;
   copying: boolean;
 }) {
   const perms = useSaPerms();
@@ -356,7 +357,7 @@ export function StorageTab({
           ...(copy
             ? [
                 [
-                  'Cópia do MinIO',
+                  copy.from ? `Cópia de ${copy.from}` : 'Cópia do MinIO',
                   <span key="c" className="inline-flex flex-wrap items-center justify-end gap-2">
                     <StatusBadge status={copy.status} kind="generic" label={COPY_STATUS_LABEL[copy.status]} />
                     <span>
@@ -383,8 +384,23 @@ export function StorageTab({
                 Testar
               </Button>
             )}
+            {canEdit && external && storage.previousBucket && (
+              <Button
+                variant="outline"
+                loading={copying}
+                disabled={copyActive(copy)}
+                onClick={() => onCopy(true)}
+              >
+                Copiar arquivos de {storage.previousBucket}
+              </Button>
+            )}
             {canEdit && external && (
-              <Button variant="outline" loading={copying} disabled={copyActive(copy)} onClick={onCopy}>
+              <Button
+                variant="outline"
+                loading={copying}
+                disabled={copyActive(copy)}
+                onClick={() => onCopy(false)}
+              >
                 Copiar arquivos do MinIO
               </Button>
             )}
@@ -413,7 +429,11 @@ export function StorageTab({
         confirmLabel="Voltar ao MinIO"
       >
         Novos arquivos voltam a ser gravados no MinIO. Os arquivos enviados enquanto o Amazon S3 estava
-        conectado continuam só no bucket {storage.bucket} e deixam de abrir até serem copiados de volta.
+        conectado continuam só{' '}
+        {storage.previousBucket
+          ? `nos buckets ${storage.previousBucket} e ${storage.bucket}`
+          : `no bucket ${storage.bucket}`}{' '}
+        e deixam de abrir até serem copiados de volta.
       </RemovalModal>
     </>
   );

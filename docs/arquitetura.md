@@ -16,7 +16,7 @@
 | Navegador | Chromium para os conectores que exigem navegador, numa rede só com o engine | `services/court-browser` |
 | Tempo real | Relay SSE em Node; a autorização continua no PHP | `services/realtime` |
 | Orvya IA | API da Anthropic, base de conhecimento com embeddings locais | `backend/app/Modules/Captain`, serviço `embeddings` |
-| Arquivos | S3 compatível: o MinIO do Compose ou o bucket escolhido em Super Admin › Integrações | `backend/app/Core/Services/StorageService.php` |
+| Arquivos | S3 compatível: o MinIO do Compose ou o bucket escolhido em Super Admin › Integrações. Na troca de bucket, a conexão anterior fica guardada até os arquivos dela serem copiados | `backend/app/Core/Services/StorageService.php` |
 
 O site público e a central de ajuda ficam fora do app: veja [site e central de ajuda](modulos/site-externo.md).
 

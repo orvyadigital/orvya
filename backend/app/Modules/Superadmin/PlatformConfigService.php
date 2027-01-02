@@ -46,6 +46,9 @@ class PlatformConfigService
 {
     public const STORAGE_COPY_KEY = 'storage.s3.copy';
 
+    /** Conexão substituída na troca de bucket, guardada até os arquivos dela serem copiados. À tela, vai só o nome do bucket. */
+    public const STORAGE_PREVIOUS_KEY = 'storage.s3.previous';
+
     public const STORAGE_COPY_JOB = 'storage.copy';
 
     public function __construct(
@@ -332,10 +335,10 @@ class PlatformConfigService
         $v = $s?->value;
         $copy = $this->row(self::STORAGE_COPY_KEY)?->value;
         if (empty($v['bucket'])) {
-            return ['source' => 'env', 'provider' => 'MINIO', 'endpoint' => config('orvya.s3.endpoint'), 'region' => config('orvya.s3.region'), 'bucket' => config('orvya.s3.bucket'), 'accessKeyId' => null, 'secretMasked' => null, 'forcePathStyle' => true, 'updatedAt' => null, 'copy' => $copy];
+            return ['source' => 'env', 'provider' => 'MINIO', 'endpoint' => config('orvya.s3.endpoint'), 'region' => config('orvya.s3.region'), 'bucket' => config('orvya.s3.bucket'), 'accessKeyId' => null, 'secretMasked' => null, 'forcePathStyle' => true, 'updatedAt' => null, 'previousBucket' => null, 'copy' => $copy];
         }
 
-        return ['source' => 'db', 'provider' => 'S3', 'endpoint' => $v['endpoint'] ?? null, 'region' => $v['region'], 'bucket' => $v['bucket'], 'accessKeyId' => $v['accessKeyId'], 'secretMasked' => ! empty($v['secretLast4']) ? "••••{$v['secretLast4']}" : '••••', 'forcePathStyle' => $v['forcePathStyle'] ?? false, 'updatedAt' => $s->updatedAt, 'copy' => $copy];
+        return ['source' => 'db', 'provider' => 'S3', 'endpoint' => $v['endpoint'] ?? null, 'region' => $v['region'], 'bucket' => $v['bucket'], 'accessKeyId' => $v['accessKeyId'], 'secretMasked' => ! empty($v['secretLast4']) ? "••••{$v['secretLast4']}" : '••••', 'forcePathStyle' => $v['forcePathStyle'] ?? false, 'updatedAt' => $s->updatedAt, 'previousBucket' => $this->row(self::STORAGE_PREVIOUS_KEY)?->value['bucket'] ?? null, 'copy' => $copy];
     }
 
     /** Grava, lê e apaga um objeto de teste no destino. Nunca lança. */
@@ -363,10 +366,18 @@ class PlatformConfigService
             throw Errors::field('secretAccessKey', 'Informe a Secret Access Key.');
         }
         $candidate = ['endpoint' => $input['endpoint'] ?? null, 'region' => $input['region'], 'bucket' => $input['bucket'], 'accessKeyId' => $input['accessKeyId'], 'forcePathStyle' => $input['forcePathStyle']];
+        // Com outro endereço ou bucket, os arquivos ficam no atual até serem copiados.
+        $moved = ! empty($cur['bucket']) && [$cur['endpoint'] ?? null, $cur['bucket']] !== [$candidate['endpoint'], $candidate['bucket']];
+        if ($moved || $input['copyExisting']) {
+            $this->assertNoStorageCopy();
+        }
         $client = StorageService::clientFor($candidate + ['secretAccessKey' => $secret]);
         $probe = $this->probeStorage(['client' => $client, 'bucket' => $candidate['bucket'], 'source' => 'settings']);
         if (! $probe['ok']) {
             throw Errors::rule('STORAGE_TEST_FAILED', "Não foi possível gravar e ler no bucket: {$probe['error']}");
+        }
+        if ($moved) {
+            $this->settings->set(self::STORAGE_PREVIOUS_KEY, $cur, Ctx::get()->userId);
         }
         $this->settings->set(StorageService::STORAGE_SETTING_KEY, $candidate + ['secretAccessKeyEnc' => Crypto::encrypt($secret), 'secretLast4' => substr($secret, -4)], Ctx::get()->userId);
         $this->settings->set(StorageService::STORAGE_SETTING_KEY.'.lastTest', ['ok' => true, 'at' => self::nowIso()]);
@@ -376,7 +387,8 @@ class PlatformConfigService
             'after' => $candidate + (Js::truthy($given) ? ['secretAccessKey' => '[REDACTED]'] : []) + ['copyExisting' => $input['copyExisting']],
         ]);
         if ($input['copyExisting']) {
-            $this->startStorageCopy($candidate['bucket']);
+            // Um processo em andamento ainda pode gravar na conexão antiga por até 10 s: a cópia começa depois disso.
+            $this->startStorageCopy($moved, 15_000);
         }
 
         return $this->storageView();
@@ -388,20 +400,17 @@ class PlatformConfigService
         if (! $cur) {
             return $this->storageView();
         }
-        $this->settings->remove(StorageService::STORAGE_SETTING_KEY);
-        $this->settings->remove(StorageService::STORAGE_SETTING_KEY.'.lastTest');
+        foreach ([StorageService::STORAGE_SETTING_KEY, StorageService::STORAGE_SETTING_KEY.'.lastTest', self::STORAGE_PREVIOUS_KEY] as $key) {
+            $this->settings->remove($key);
+        }
         $this->audit->log(['action' => 'integration.remove', 'entity' => 'GlobalSetting', 'entityId' => StorageService::STORAGE_SETTING_KEY, 'tenantId' => null, 'before' => ['bucket' => $cur['bucket'] ?? null, 'region' => $cur['region'] ?? null, 'endpoint' => $cur['endpoint'] ?? null], 'after' => ['bucket' => config('orvya.s3.bucket'), 'endpoint' => config('orvya.s3.endpoint')]]);
 
         return $this->storageView();
     }
 
-    public function startStorageCopy(?string $bucket = null): array
+    /** Dois pedidos não podem copiar ao mesmo tempo; um estado preso sem job vivo não bloqueia. */
+    private function assertNoStorageCopy(): void
     {
-        $target = $bucket ?? ($this->row(StorageService::STORAGE_SETTING_KEY)?->value['bucket'] ?? null);
-        if (! $target) {
-            throw Errors::rule('STORAGE_NOT_CONFIGURED', 'Configure o Amazon S3 antes de copiar os arquivos.');
-        }
-        // Dois pedidos não podem copiar ao mesmo tempo; um estado preso sem job vivo não bloqueia.
         $current = $this->row(self::STORAGE_COPY_KEY)?->value;
         if (! empty($current['jobId']) && in_array($current['status'] ?? null, ['QUEUED', 'RUNNING'], true)) {
             $job = $this->jobs->find($current['jobId']);
@@ -409,16 +418,32 @@ class PlatformConfigService
                 throw Errors::conflict('STORAGE_COPY_RUNNING', 'Já existe uma cópia de arquivos em andamento. Aguarde a conclusão.');
             }
         }
+    }
+
+    /** Enfileira a cópia para o bucket atual: do anterior, quando `$previous`, ou do MinIO da instalação. `$delay` em ms. */
+    public function startStorageCopy(bool $previous = false, int $delay = 0): array
+    {
+        $target = $this->row(StorageService::STORAGE_SETTING_KEY)?->value['bucket'] ?? null;
+        if (! $target) {
+            throw Errors::rule('STORAGE_NOT_CONFIGURED', 'Configure o Amazon S3 antes de copiar os arquivos.');
+        }
+        $from = $previous ? ($this->row(self::STORAGE_PREVIOUS_KEY)?->value['bucket'] ?? null) : null;
+        if ($previous && ! $from) {
+            throw Errors::rule('STORAGE_NO_PREVIOUS', 'Não há arquivos de um bucket anterior a copiar.');
+        }
+        $this->assertNoStorageCopy();
         $jobId = 'storage-copy-'.Js::now();
-        $this->settings->set(self::STORAGE_COPY_KEY, ['status' => 'QUEUED', 'bucket' => $target, 'queuedAt' => self::nowIso(), 'copied' => 0, 'skipped' => 0, 'failed' => 0, 'jobId' => $jobId], Ctx::get()->userId);
-        $this->jobs->enqueue(self::STORAGE_COPY_JOB, [], ['attempts' => 1, 'jobId' => $jobId]);
+        $this->settings->set(self::STORAGE_COPY_KEY, ['status' => 'QUEUED', 'bucket' => $target, 'from' => $from, 'queuedAt' => self::nowIso(), 'copied' => 0, 'skipped' => 0, 'failed' => 0, 'jobId' => $jobId], Ctx::get()->userId);
+        $this->jobs->enqueue(self::STORAGE_COPY_JOB, [], ['attempts' => 1, 'jobId' => $jobId, 'delay' => $delay]);
 
         return $this->storageView();
     }
 
-    /** Copia do MinIO da instalação para o S3 configurado (pula os já copiados). */
+    /** Copia para o bucket atual os arquivos do anterior ou do MinIO da instalação (pula os já copiados). */
     public function copyStorage(?string $jobId = null): void
     {
+        // O worker pode ter em memória a conexão de antes da troca.
+        $this->settings->invalidate(StorageService::STORAGE_SETTING_KEY);
         $dest = $this->storage->target();
         $state = (array) ($this->row(self::STORAGE_COPY_KEY)?->value ?? []);
         if ($jobId && ! empty($state['jobId']) && $state['jobId'] !== $jobId) {
@@ -431,19 +456,25 @@ class PlatformConfigService
         }
         $run = array_merge($state, ['status' => 'RUNNING', 'bucket' => $dest['bucket'], 'startedAt' => self::nowIso(), 'copied' => 0, 'skipped' => 0, 'failed' => 0, 'errors' => []]);
         $this->settings->set(self::STORAGE_COPY_KEY, $run);
-        $local = $this->storage->local();
         try {
-            $tenants = Tenant::admin()->pluck('id')->all();
-            foreach (['platform/', ...array_map(static fn ($id) => "tenants/$id/", $tenants)] as $prefix) {
+            $source = empty($run['from']) ? $this->storage->local() : $this->storage->saved(
+                $this->row(self::STORAGE_PREVIOUS_KEY)?->value ?? throw Errors::rule('STORAGE_NO_PREVIOUS', 'A conexão com o bucket anterior não está mais guardada.'),
+            );
+            // O que foi apagado com um escritório excluído de vez não volta com a cópia.
+            $tenants = Tenant::admin()->whereNull('purgedAt')->pluck('id')->flip();
+            foreach (['platform/', 'tenants/'] as $prefix) {
                 $token = null;
                 do {
-                    $page = $this->storage->list($prefix, $token, $local);
+                    $page = $this->storage->list($prefix, $token, $source);
                     foreach ($page['items'] as $o) {
+                        if ($prefix === 'tenants/' && ! $tenants->has(explode('/', $o['key'], 3)[1])) {
+                            continue;
+                        }
                         try {
                             if ($this->storage->size($o['key'], $dest) === $o['size']) {
                                 $run['skipped']++;
                             } else {
-                                $src = $this->storage->get($o['key'], $local);
+                                $src = $this->storage->get($o['key'], $source);
                                 $this->storage->put($o['key'], (string) $src['body'], $src['contentType'] ?? 'application/octet-stream', $dest);
                                 $run['copied']++;
                             }
@@ -461,13 +492,16 @@ class PlatformConfigService
                 } while ($token);
             }
             $run['status'] = $run['failed'] ? 'DONE_WITH_ERRORS' : 'DONE';
+            if (! $run['failed'] && ! empty($run['from'])) {
+                $this->settings->remove(self::STORAGE_PREVIOUS_KEY);
+            }
         } catch (Throwable $e) {
             $run['status'] = 'FAILED';
             $run['errors'][] = $e->getMessage();
         }
         $run['finishedAt'] = self::nowIso();
         $this->settings->set(self::STORAGE_COPY_KEY, $run);
-        $this->audit->log(['action' => 'integration.storage.copy', 'entity' => 'GlobalSetting', 'entityId' => self::STORAGE_COPY_KEY, 'tenantId' => null, 'after' => ['bucket' => $run['bucket'], 'status' => $run['status'], 'copied' => $run['copied'], 'skipped' => $run['skipped'], 'failed' => $run['failed']]]);
+        $this->audit->log(['action' => 'integration.storage.copy', 'entity' => 'GlobalSetting', 'entityId' => self::STORAGE_COPY_KEY, 'tenantId' => null, 'after' => ['from' => $run['from'] ?? null, 'bucket' => $run['bucket'], 'status' => $run['status'], 'copied' => $run['copied'], 'skipped' => $run['skipped'], 'failed' => $run['failed']]]);
     }
 
     // ------------------------------------------------------------------ Login com Google

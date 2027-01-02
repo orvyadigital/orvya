@@ -184,6 +184,48 @@ describe('detalhe da integração', () => {
     );
   });
 
+  it('Armazenamento: outro bucket avisa, pede confirmação e leva os arquivos do atual', async () => {
+    const put = vi.spyOn(api, 'put').mockResolvedValue({});
+    renderPage('/superadmin/integrations/storage');
+    fireEvent.click(await screen.findByRole('button', { name: 'Alterar Amazon S3' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Conectar Amazon S3' });
+    const box = (name: RegExp) => within(dialog).getByRole('checkbox', { name });
+    expect(box(/no MinIO da instalação$/).getAttribute('aria-checked')).toBe('false');
+    fireEvent.change(within(dialog).getByLabelText(/^Bucket/), { target: { value: 'orvya-novo' } });
+    expect(within(dialog).getByText('Os arquivos atuais continuam em orvya-documentos')).toBeTruthy();
+    expect(box(/os arquivos de orvya-documentos$/).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Testar e salvar' }));
+    const question = await screen.findByRole('dialog', { name: 'Trocar o bucket orvya-documentos?' });
+    expect(put).not.toHaveBeenCalled();
+    fireEvent.click(within(question).getByRole('button', { name: 'Trocar de bucket' }));
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith(
+        '/superadmin/integrations/storage',
+        expect.objectContaining({ bucket: 'orvya-novo', copyExisting: true }),
+      ),
+    );
+  });
+
+  it('Armazenamento: com arquivos ainda no bucket anterior, a cópia pode partir dele', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({});
+    const { storage } = fixtures.integrations;
+    renderPage('/superadmin/integrations/storage', {
+      integrations: {
+        ...fixtures.integrations,
+        storage: {
+          ...storage,
+          previousBucket: 'orvya-antigo',
+          copy: { ...storage.copy, from: 'orvya-antigo' },
+        },
+      },
+    });
+    expect(await screen.findByText('Cópia de orvya-antigo')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar arquivos de orvya-antigo' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/superadmin/integrations/storage/copy', { previous: true }),
+    );
+  });
+
   it('Google: outro Client ID só é salvo com o segredo dele', async () => {
     const put = vi.spyOn(api, 'put').mockResolvedValue({});
     renderPage('/superadmin/integrations/google', CONFIGURED_GOOGLE);
