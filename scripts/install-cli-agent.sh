@@ -119,7 +119,8 @@ SocketMode=0660
 WantedBy=sockets.target
 UNIT
 
-# O serviço que fala com a internet: sem privilégio, sem ver os arquivos das pessoas nem sair deste servidor.
+# O serviço que fala com a internet: sem privilégio, sem ver os arquivos das pessoas nem os da instalação (o .env tem todas as
+# chaves) e sem sair deste servidor.
 cat > "$UNITS/orvya-cli.service" <<UNIT
 [Unit]
 Description=Orvya - CLI do Super Admin: o serviço entre o navegador e o terminal do root
@@ -141,6 +142,7 @@ CapabilityBoundingSet=
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
+InaccessiblePaths=-$ROOT
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectProc=invisible

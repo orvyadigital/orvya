@@ -123,7 +123,7 @@ bash scripts/orvya.sh test --filter=ContactsTest
 
 ## Outro servidor
 
-Defina no `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.production.yml`, `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `DEMO_SEED=false`, `APP_URL` em HTTPS, credenciais próprias, `ASAAS_SIMULATION_ENABLED=false` e `SMTP_HOST=` vazio, para configurar o provedor pelo painel. Em produção não há seed de demonstração, o Git pelo painel fica desligado e a área Operação do Super Admin só abre com a lista de IPs do painel preenchida (Configurações › Segurança).
+Defina no `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.production.yml`, `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `DEMO_SEED=false`, `APP_URL` em HTTPS, credenciais próprias, `ASAAS_SIMULATION_ENABLED=false` e `SMTP_HOST=` vazio, para configurar o provedor pelo painel. O arquivo tem todas as chaves da instalação: deixe-o só para o dono (`chmod 600 .env`). Em produção não há seed de demonstração, o Git pelo painel fica desligado e a área Operação do Super Admin só abre com a lista de IPs do painel preenchida (Configurações › Segurança).
 
 **Primeiro acesso.** O servidor novo nasce sem nenhuma conta. Na primeira subida, o `setup` gera o token de instalação e o mostra uma única vez no log (`docker compose logs setup`); para escolher o token, preencha `INSTALL_TOKEN` no `.env` antes, com 32 caracteres ou mais. Abra `/install` no endereço do aplicativo e informe o token para criar o Super Admin e o primeiro escritório. Se o token se perder, `bash scripts/orvya.sh artisan orvya:install-token --rotate` mostra outro.
 

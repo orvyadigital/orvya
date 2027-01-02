@@ -42,7 +42,7 @@ Navegador ⇄ WebSocket (TLS) ⇄ nginx do host ⇄ orvya-cli.service (gateway.p
 | Peça | O que faz |
 |---|---|
 | `Superadmin/System/CliController`, `CliGateway` | A situação do serviço, o ingresso da conexão (HMAC, 60 s, uma vez só) e os pedidos assinados do serviço (`POST /api/v1/superadmin/cli/event`) |
-| `scripts/cli/gateway.py` | O serviço que o nginx chama: confere origem e ingresso, conta as senhas erradas, bloqueia, retoma e leva as mensagens. Sem privilégio nenhum e sem acesso à internet |
+| `scripts/cli/gateway.py` | O serviço que o nginx chama: confere origem e ingresso, conta as senhas erradas, bloqueia, retoma e leva as mensagens. Sem privilégio nenhum, sem acesso à internet e sem ver a pasta da instalação |
 | `scripts/cli/login.sh` | Passa a senha ao `su` do servidor, o único que decide se ela vale (PAM) |
 | `scripts/cli/agent.py`, `shell.bash` | Depois da senha, como root: abre os terminais, os arquivos e os números do rodapé |
 | `frontend/apps/web/src/modules/superadmin/pages/cli/` | A tela, sobre o [xterm.js](https://xtermjs.org) 6: `lib/` (o estado, com `@vue/reactivity` ligado ao React por `lib/reactive.ts`), `components/`, `kit/` (os componentes que ela usa) e `styles/` |
