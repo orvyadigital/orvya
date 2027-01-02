@@ -802,6 +802,27 @@ class PublicationsTest extends TestCase
         $c->post("/publications/{$rejected->id}/link", ['matterId' => $foreignMatter->id])->assertStatus(422);
     }
 
+    public function test_ultimo_andamento_acompanha_a_publicacao_que_troca_de_processo_ou_e_excluida(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $from = $this->makeMatter($tenant->id, $user->id);
+        $to = $this->makeMatter($tenant->id, $user->id);
+        $c->post("/matters/{$from->id}/movements", ['contentHtml' => '<p>Petição protocolada</p>', 'date' => '2026-10-01'])->assertStatus(201);
+        $pub = Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => 'Intimação sem número.', 'publishedAt' => Carbon::parse('2026-10-22T15:00:00Z'), 'status' => 'RECEIVED']);
+        $last = static fn () => array_map(static fn (Matter $m) => $m->fresh()->lastMovementAt?->format('Y-m-d'), [$from, $to]);
+        $c->post("/publications/{$pub->id}/link", ['matterId' => $from->id])->assertOk();
+        $this->assertSame(['2026-10-22', null], $last());
+        $c->post("/publications/{$pub->id}/link", ['matterId' => $to->id])->assertOk();
+        $this->assertSame(['2026-10-01', '2026-10-22'], $last());
+        // A data mais nova que o processo já tinha não volta atrás.
+        Matter::admin()->where('id', $from->id)->update(['lastMovementAt' => Carbon::parse('2026-11-05T15:00:00Z')]);
+        $c->post("/publications/{$pub->id}/link", ['matterId' => $from->id])->assertOk();
+        $this->assertSame(['2026-11-05', null], $last());
+        $c->post("/publications/{$pub->id}/link", ['matterId' => $to->id])->assertOk();
+        $c->post("/publications/{$pub->id}/exclude")->assertOk();
+        $this->assertSame(['2026-11-05', null], $last());
+    }
+
     public function test_navegacao_entre_publicacoes_segue_a_ordem_e_os_filtros_da_lista(): void
     {
         ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();

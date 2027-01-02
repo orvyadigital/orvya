@@ -3,6 +3,7 @@
 namespace App\Modules\Publications;
 
 use App\Core\Database\Db;
+use Illuminate\Database\Query\Builder;
 
 /** Vínculo automático entre publicações e processos (publication-link.ts). */
 final class PublicationLink
@@ -58,12 +59,39 @@ final class PublicationLink
     /** O andamento de uma publicação: criado no processo dela, ou levado junto quando ela troca de processo. */
     public static function syncMovement(string $tenantId, string $publicationId): void
     {
+        $moved = self::movement($tenantId, $publicationId)->first(['matterId', 'occurredAt']);
         Db::app()->select('SELECT publication_sync_movements(?, ?)', [$tenantId, $publicationId]);
+        if ($moved) {
+            // A função só leva ao processo a data do andamento que ela cria.
+            self::refreshLastMovement($tenantId, [$moved->matterId, self::movement($tenantId, $publicationId)->value('matterId')], $moved->occurredAt);
+        }
     }
 
     /** Publicação excluída ("não é do escritório"): o texto é apagado, e o andamento dela também. */
     public static function removeMovement(string $tenantId, string $publicationId): void
     {
-        Db::app()->table('Movement')->where('tenantId', $tenantId)->where('source', 'PUBLICATION')->where('sourceKey', "publication:$publicationId")->delete();
+        $removed = self::movement($tenantId, $publicationId)->first(['matterId', 'occurredAt']);
+        if ($removed) {
+            self::movement($tenantId, $publicationId)->delete();
+            self::refreshLastMovement($tenantId, [$removed->matterId], $removed->occurredAt);
+        }
+    }
+
+    private static function movement(string $tenantId, string $publicationId): Builder
+    {
+        return Db::app()->table('Movement')->where('tenantId', $tenantId)->where('source', 'PUBLICATION')->where('sourceKey', "publication:$publicationId");
+    }
+
+    /**
+     * Última movimentação dos processos em que um andamento de `$occurredAt` saiu ou entrou. A que já era mais nova fica:
+     * pode ser a data informada pelo tribunal, sem andamento gravado.
+     *
+     * @param  list<string>  $matterIds
+     */
+    private static function refreshLastMovement(string $tenantId, array $matterIds, string $occurredAt): void
+    {
+        Db::app()->table('Matter')->where('tenantId', $tenantId)->whereIn('id', $matterIds)
+            ->where(static fn (Builder $q) => $q->whereNull('lastMovementAt')->orWhere('lastMovementAt', '<=', $occurredAt))
+            ->update(['lastMovementAt' => Db::app()->raw('(SELECT max("occurredAt") FROM "Movement" WHERE "Movement"."matterId" = "Matter".id AND "Movement"."tenantId" = "Matter"."tenantId")')]);
     }
 }
