@@ -287,7 +287,7 @@ export function VoiceBar({ voice, drag }: { voice: Voice; drag: Drag }) {
  * lixeira, o parar e o enviar. Parada, a primeira linha toca o que foi gravado.
  */
 export function VoicePanel({ voice }: { voice: Voice }) {
-  const { phase, seconds, levels, note } = voice;
+  const { phase, seconds, levels, note, sending } = voice;
   const recorded = phase === 'review' ? note : null;
   return (
     <View style={styles.panel}>
@@ -302,7 +302,13 @@ export function VoicePanel({ voice }: { voice: Voice }) {
         )}
       </View>
       <View style={styles.panelActions}>
-        <IconButton icon="trash-alt" variant="plain" label="Descartar gravação" onPress={voice.discard} />
+        <IconButton
+          icon="trash-alt"
+          variant="plain"
+          label="Descartar gravação"
+          disabled={sending}
+          onPress={voice.discard}
+        />
         {!recorded && (
           <PressScale
             to={0.88}
@@ -314,7 +320,12 @@ export function VoicePanel({ voice }: { voice: Voice }) {
             <Icon name="stop-circle" size="button" color={colors.alert} />
           </PressScale>
         )}
-        <SendButton label="Enviar mensagem de voz" onPress={() => void voice.send()} />
+        <SendButton
+          label="Enviar mensagem de voz"
+          disabled={sending}
+          busy={sending}
+          onPress={() => void voice.send()}
+        />
       </View>
     </View>
   );

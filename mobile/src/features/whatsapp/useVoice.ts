@@ -90,6 +90,9 @@ export function useVoice({
   const wanted = useRef<'held' | 'locked' | null>(null);
   /** O fim da gravação em andamento: quem mais pedir (soltar o dedo, o limite de tempo, uma ligação) recebe o mesmo arquivo. */
   const ending = useRef<Promise<VoiceNote | null> | null>(null);
+  /** Cada gravação é enviada uma vez só: enquanto o aparelho fecha o arquivo, outro toque em enviar não conta. */
+  const sent = useRef(false);
+  const [sending, setSending] = useState(false);
   const recording = phase === 'held' || phase === 'locked';
   const seconds = live.durationMillis / 1000;
 
@@ -104,6 +107,7 @@ export function useVoice({
     setPhase('idle');
     setNote(null);
     setLevels([]);
+    setSending(false);
     // O som volta ao alto-falante: com o microfone ligado, o iPhone toca pelo fone de ouvido do aparelho.
     void setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
   };
@@ -115,6 +119,7 @@ export function useVoice({
     if (phase !== 'idle') return;
     wanted.current = mode;
     ending.current = null;
+    sent.current = false;
     setPhase('asking');
     try {
       const permission = await allowed();
@@ -171,6 +176,9 @@ export function useVoice({
     wanted.current = null;
     // Ainda preparando: `start` percebe que a pessoa soltou e desiste.
     if (phase === 'asking') return onHint('Segure o microfone para gravar e solte para enviar.');
+    if (sent.current) return;
+    sent.current = true;
+    setSending(true);
     try {
       const ready = note ?? (recording ? await finish() : null);
       stopPlayback();
@@ -240,7 +248,7 @@ export function useVoice({
     [],
   );
 
-  return { phase, seconds, levels, note, start, send, lock, review, discard };
+  return { phase, seconds, levels, note, sending, start, send, lock, review, discard };
 }
 
 export type Voice = ReturnType<typeof useVoice>;
