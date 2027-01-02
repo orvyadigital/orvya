@@ -105,9 +105,11 @@ jobs:
         run: |
           printf '%s' "$ARQUIVO" > android/app/google-services.json
           node -e '
-            const { client } = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+            const fs = require("node:fs");
+            const { client } = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
             const names = client.map((item) => item.client_info.android_client_info.package_name);
             const ready = names.includes("net.orvya.android.teste");
+            if (ready) fs.appendFileSync(process.env.GITHUB_ENV, "EXPO_PUBLIC_FIREBASE=1\n");
             console.log(ready ? "Este APK recebe avisos." : "O arquivo não tem o app de teste: este APK sai sem avisos.");
           ' android/app/google-services.json
       - name: Build
@@ -189,8 +191,12 @@ jobs:
         env:
           ARQUIVO: ${{ secrets.FIREBASE_ANDROID_JSON }}
         run: |
-          if [ -n "$ARQUIVO" ]; then printf '%s' "$ARQUIVO" > android/app/google-services.json
-          else echo '::warning::Sem o arquivo do Firebase, esta versão sai sem avisos no aparelho.'; fi
+          if [ -n "$ARQUIVO" ]; then printf '%s' "$ARQUIVO" > android/app/google-services.json; fi
+          if grep -qsF '"net.orvya.android"' android/app/google-services.json; then
+            echo 'EXPO_PUBLIC_FIREBASE=1' >> "$GITHUB_ENV"
+          else
+            echo '::warning::Sem este app no arquivo do Firebase, a versão sai sem avisos no aparelho.'
+          fi
       # Sem o que outra execução guardou: o que vai para a loja é montado do zero.
       - name: Build
         env:

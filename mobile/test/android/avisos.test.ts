@@ -9,6 +9,7 @@ const mockTasks = new Map<string, (body: { data: unknown }) => Promise<void>>();
 jest.mock('expo-task-manager', () => ({
   defineTask: (name: string, run: (body: { data: unknown }) => Promise<void>) => mockTasks.set(name, run),
 }));
+jest.mock('expo-device', () => ({ isDevice: true }));
 jest.mock('expo-notifications', () => ({
   AndroidImportance: { HIGH: 6 },
   AndroidNotificationVisibility: { PRIVATE: 2 },
@@ -92,4 +93,20 @@ test('o aviso de outra pessoa, ou depois da saída, não aparece', async () => {
   await arrive();
   await arrive({});
   expect(schedule).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['com o Firebase na montagem, o app oferece os avisos', { EXPO_PUBLIC_FIREBASE: '1' }, true],
+  ['sem ele, nada chegaria, e nenhuma tela oferece', {}, false],
+  ['no emulador dos testes de tela, oferece', { EXPO_PUBLIC_ORVYA_URL: 'http://localhost:8099' }, true],
+])('%s', (_case, variables, offered) => {
+  const before = process.env;
+  process.env = { ...before, ...variables };
+  jest.isolateModules(() => {
+    const { iphone } = jest.requireActual<typeof import('@/features/notificacoes/iphone.android')>(
+      '@/features/notificacoes/iphone.android',
+    );
+    expect(iphone.supported).toBe(offered);
+  });
+  process.env = before;
 });

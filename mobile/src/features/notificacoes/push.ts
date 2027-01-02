@@ -9,7 +9,7 @@ import { nextBadge } from './pushRules';
 import { useAlertCounts } from './useUnreadCount';
 
 export interface PushPermission {
-  /** `unavailable`: aparelho que não recebe avisos (o simulador, no desenvolvimento). */
+  /** `unavailable`: aparelho que não recebe avisos (o simulador, no desenvolvimento, ou o Android sem o Firebase). */
   status: 'granted' | 'denied' | 'undetermined' | 'unavailable' | 'loading';
   /** Pede a permissão do iPhone; quem já recusou vai para os Ajustes. */
   request: () => Promise<void>;

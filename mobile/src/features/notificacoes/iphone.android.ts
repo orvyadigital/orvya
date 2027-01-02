@@ -20,8 +20,11 @@ const answerOf = ({ status, canAskAgain }: Notifications.NotificationPermissions
 export const iphone: typeof contract = {
   platform: 'ANDROID',
   addressOf: () => '/me/devices/android/current',
-  // O emulador entra pelos testes de tela, que falam com o servidor de mentira.
-  supported: Device.isDevice || !!process.env.EXPO_PUBLIC_ORVYA_URL?.startsWith('http://localhost'),
+  // Quem monta com o Firebase diz isso em EXPO_PUBLIC_FIREBASE. O emulador entra pelos testes de tela, que falam com o
+  // servidor de mentira.
+  supported:
+    (Device.isDevice && process.env.EXPO_PUBLIC_FIREBASE === '1') ||
+    !!process.env.EXPO_PUBLIC_ORVYA_URL?.startsWith('http://localhost'),
 
   permission: async () => answerOf(await Notifications.getPermissionsAsync()),
   ask: async () => {

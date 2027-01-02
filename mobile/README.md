@@ -60,7 +60,7 @@ O código das telas é um só. O que muda fica em arquivos com final `.android`,
 - **Barra, folhas, menus, relógio, toque:** `nativeBar`, `SheetFrame`, `NativeMenu`, `systemClock` e `PressScale`, em `src/components`.
 - **Voltar:** o que se abre dentro de uma tela, sem ser folha nem menu, usa `useBackClose`.
 - **Avisos:** o servidor manda só a identificação, e `src/features/notificacoes/androidNotices.ts` busca o texto e monta a
-  notificação, também com o app fechado. Precisa do arquivo do Firebase; sem ele, o app funciona sem avisos.
+  notificação, também com o app fechado. Precisa do arquivo do Firebase; sem ele, nenhuma tela oferece os avisos.
 
 `npm run test:android` roda os testes das telas na variante do Android, e os de `test/android`, o que só ela tem.
 
@@ -75,7 +75,8 @@ cd mobile/android && ./gradlew :app:assembleRelease -PorvyaTeste   # precisa de 
 ```
 
 O arquivo do Firebase (`android/app/google-services.json`) nunca é versionado: no GitHub, vem do segredo
-`FIREBASE_ANDROID_JSON`. A chave de envio da Google Play também não.
+`FIREBASE_ANDROID_JSON`. A chave de envio da Google Play também não. Quem monta com o arquivo diz isso ao app com
+`EXPO_PUBLIC_FIREBASE=1`, como o workflow faz: sem a variável, nenhuma tela oferece os avisos.
 
 ### Enviar à Google Play
 
