@@ -168,7 +168,7 @@ export default function DocumentsPanel({
                   {
                     label: 'Ler de novo',
                     disabled: d.status === 'PROCESSING' || d.status === 'PENDING',
-                    onClick: () => (d.responseCount > 0 ? setRereading(d) : void reread(d)),
+                    onClick: () => (d.responseCount > 0 && !d.resumes ? setRereading(d) : void reread(d)),
                   },
                   { label: 'Excluir', danger: true, onClick: () => setRemoving(d) },
                 ]}

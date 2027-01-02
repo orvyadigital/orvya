@@ -64,11 +64,19 @@ it('"Ler de novo" avisa que apaga as perguntas não editadas, inclusive as no ar
 });
 
 it('sem pergunta a perder, "Ler de novo" roda direto', async () => {
-  open([{ ...DOC, status: 'FAILED', responseCount: 0 }]);
-  const post = vi.spyOn(api, 'post').mockResolvedValue(DOC as never);
-  await choose('Perguntas do site', 'Ler de novo');
-  await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
-  expect(screen.queryByRole('dialog')).toBeNull();
+  // Nada na base, ou a parte já lida: a leitura só acrescenta o que falta.
+  for (const doc of [
+    { ...DOC, status: 'FAILED' as const, responseCount: 0 },
+    { ...DOC, resumes: true, error: 'A leitura parou antes do fim.' },
+  ]) {
+    open([doc]);
+    const post = vi.spyOn(api, 'post').mockResolvedValue(DOC as never);
+    await choose('Perguntas do site', 'Ler de novo');
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    cleanup();
+    vi.restoreAllMocks();
+  }
 });
 
 it('o arquivo segue inteiro, ao lado dos campos, com o tipo da extensão quando o sistema não diz', async () => {

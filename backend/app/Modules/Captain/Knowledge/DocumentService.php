@@ -43,6 +43,8 @@ class DocumentService
 
     private const PARTIAL = 'Uma parte do documento pode ter ficado fora da base. Peça para ler de novo ou divida-o em documentos menores.';
 
+    private const STOPPED = 'A leitura parou antes do fim. Peça para ler de novo: ela continua de onde parou, sem gastar créditos com a parte já lida.';
+
     /** Prazo da leitura, em segundos. */
     public const TIMEOUT = 900;
 
@@ -50,8 +52,8 @@ class DocumentService
     public const SYNC_BATCH = 20;
 
     /**
-     * Uma tentativa por leitura. Cada volta chama o modelo e consome a franquia do escritório: repetir sozinho cobraria
-     * de novo pelo mesmo documento. Quem quer tentar outra vez usa "Ler de novo" na tela.
+     * Uma tentativa por leitura: o que a para (créditos, limite de pedidos) costuma continuar valendo em seguida. Quem quer
+     * tentar outra vez usa "Ler de novo" na tela, e a leitura continua de onde parou.
      */
     private const INDEX_OPTS = ['attempts' => 1];
 
@@ -80,6 +82,8 @@ class DocumentService
             'status' => $d->status,
             'error' => $d->error,
             'responseCount' => $d->responseCount,
+            // A parte lida já está na base: ler de novo só acrescenta o que falta.
+            'resumes' => $d->status === 'READY' && str_starts_with((string) $d->error, self::STOPPED) && FaqGenerator::resumes($d->id),
             'syncEnabled' => $d->syncEnabled,
             'lastSyncedAt' => $d->lastSyncedAt?->toIso8601String(),
             'createdAt' => $d->createdAt?->toIso8601String(),
@@ -269,6 +273,7 @@ class DocumentService
             }
         }
         $d->delete();
+        $this->generator->forget($d->id);
         $this->audit->log(['action' => 'captain.document.delete', 'entity' => 'CaptainDocument', 'entityId' => $id, 'before' => ['title' => $d->title]]);
     }
 
@@ -276,7 +281,9 @@ class DocumentService
      * O trabalho de fundo: lê o conteúdo, gera as FAQs e grava.
      *
      * Como no `ResponseBuilderJob` do Chatwoot, as FAQs anteriores deste documento que ninguém editou saem antes de as
-     * novas entrarem; as editadas à mão ficam.
+     * novas entrarem; as editadas à mão ficam, e também as que voltam iguais, com a aprovação que já tinham.
+     *
+     * O documento que não cabe no prazo é lido em mais de uma volta ({@see ReadingPaused}).
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -293,6 +300,7 @@ class DocumentService
         $wasEmpty = $d->error === self::EMPTY;
         $wasPartial = $d->error === self::PARTIAL;
         $d->update(['status' => 'PROCESSING', 'error' => null, 'lastSyncAttemptedAt' => Carbon::now()]);
+        $faqs = [];
         try {
             $read = $this->source->read($d);
             // O texto lido fica guardado: é o que a releitura compara e o que a tela mostra.
@@ -312,14 +320,22 @@ class DocumentService
 
                 return ['status' => 'UNCHANGED', 'faqs' => $kept];
             }
-            ['faqs' => $faqs, 'complete' => $complete] = $this->generator->generate($d, $read['text'], $read['attachments']);
+            ['faqs' => $faqs, 'complete' => $complete, 'stopped' => $stopped] = $this->generator->generate($d, $read['text'], $read['attachments']);
+            if ($stopped !== null) {
+                throw $stopped;
+            }
+        } catch (ReadingPaused) {
+            $d->update(['status' => 'PENDING']);
+            $this->jobs->enqueue(self::JOB, ['documentId' => $d->id, 'force' => $force, '__tenantId' => $d->tenantId], self::INDEX_OPTS);
+
+            return ['status' => 'PAUSED'];
         } catch (Throwable $e) {
-            // Só o recado escrito para a pessoa aparece na tela; o detalhe de uma falha inesperada fica no job.
-            $d->update(['status' => 'FAILED', 'error' => $e instanceof AppError ? mb_substr($e->getMessage(), 0, 500) : 'Não foi possível ler este documento. Tente de novo.']);
+            $this->stop($d, $faqs, $e);
 
             throw $e;
         }
         if ($faqs === []) {
+            $this->generator->forget($d->id);
             $d->update(['status' => 'FAILED', 'error' => self::EMPTY]);
 
             return ['status' => 'EMPTY'];
@@ -332,8 +348,44 @@ class DocumentService
             'responseCount' => $written,
             'lastSyncedAt' => Carbon::now(),
         ]);
+        $this->generator->forget($d->id);
 
         return ['status' => 'READY', 'faqs' => $written];
+    }
+
+    /**
+     * A leitura parou por uma falha. As perguntas da parte já lida entram na base (o escritório pagou por elas), menos
+     * quando tirariam as de uma leitura anterior: essas só saem quando a nova terminar.
+     *
+     * @param  list<array{question: string, answer: string}>  $faqs
+     */
+    private function stop(CaptainDocument $d, array $faqs, Throwable $e): void
+    {
+        // Só o recado escrito para a pessoa aparece na tela; o detalhe de uma falha inesperada fica no job.
+        $reason = $e instanceof AppError ? $e->getMessage() : null;
+        $error = $faqs === [] ? ($reason ?? 'Não foi possível ler este documento. Tente de novo.') : self::STOPPED.($reason === null ? '' : " Motivo: $reason");
+        $patch = ['status' => 'FAILED', 'error' => mb_substr($error, 0, 500)];
+        if ($faqs !== [] && self::outdated($d, $faqs) === []) {
+            $patch = ['status' => 'READY', 'responseCount' => $this->replaceResponses($d, $faqs, null), 'lastSyncedAt' => Carbon::now()] + $patch;
+        }
+        $d->update($patch);
+    }
+
+    /**
+     * As perguntas do documento que a leitura nova não traz iguais: saem da base, menos as editadas à mão.
+     *
+     * @param  list<array{question: string, answer: string}>  $faqs
+     * @return list<string>
+     */
+    private static function outdated(CaptainDocument $d, array $faqs): array
+    {
+        $new = [];
+        foreach ($faqs as $faq) {
+            $new[$faq['question']."\n".$faq['answer']] = true;
+        }
+
+        return CaptainResponse::query()->where('documentId', $d->id)->where('edited', false)->get(['id', 'question', 'answer'])
+            ->reject(static fn (CaptainResponse $r) => isset($new[$r->question."\n".$r->answer]))->pluck('id')->values()->all();
     }
 
     /**
@@ -342,7 +394,7 @@ class DocumentService
      */
     private function replaceResponses(CaptainDocument $d, array $faqs, ?string $hash): int
     {
-        CaptainResponse::query()->where('documentId', $d->id)->where('edited', false)->delete();
+        CaptainResponse::query()->whereIn('id', self::outdated($d, $faqs))->delete();
         $kept = CaptainResponse::query()->where('documentId', $d->id)->pluck('question')->all();
         $keptFingerprints = array_map(static fn (string $q) => mb_strtolower(trim($q)), $kept);
         foreach ($faqs as $faq) {

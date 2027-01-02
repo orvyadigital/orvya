@@ -44,6 +44,8 @@ export interface KnowledgeDocument {
   status: DocumentStatus;
   error: string | null;
   responseCount: number;
+  /** A leitura parou no meio, com a parte lida já na base: ler de novo só acrescenta o que falta. */
+  resumes?: boolean;
   syncEnabled: boolean;
   lastSyncedAt: string | null;
   createdAt: string | null;

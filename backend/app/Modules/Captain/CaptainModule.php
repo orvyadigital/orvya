@@ -34,8 +34,7 @@ class CaptainModule extends ServiceProvider
         $jobs = $this->app->make(JobsService::class);
         $documents = fn (): DocumentService => $this->app->make(DocumentService::class);
         $responses = fn (): ResponseService => $this->app->make(ResponseService::class);
-        // Ler um documento é chamar o modelo várias vezes: o prazo é largo. Quem enfileira pede uma tentativa só,
-        // porque repetir gastaria a franquia do escritório de novo pelo mesmo documento.
+        // Ler um documento é chamar o modelo várias vezes: o prazo é largo, e o que não cabe nele fica para outra volta.
         $jobs->register(DocumentService::JOB, static fn (array $d) => $documents()->index($d), ['timeout' => DocumentService::TIMEOUT]);
         $jobs->cron(DocumentService::REEMBED_JOB, '*/10 * * * *', static fn () => ['gravados' => $responses()->reembedMissing()]);
         $jobs->cron(DocumentService::SYNC_JOB, '23 4 * * *', static fn () => $documents()->syncDue());

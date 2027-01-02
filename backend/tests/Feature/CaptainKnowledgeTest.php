@@ -649,6 +649,103 @@ class CaptainKnowledgeTest extends TestCase
         $this->assertCount(4, $this->llm->calls);
     }
 
+    /** Um texto de três partes, uma chamada ao modelo para cada. */
+    private static function longText(): string
+    {
+        return implode("\n\n", array_map(static fn (int $n) => "Regra $n do escritório sobre atendimento ao cliente.", range(1, 1200)));
+    }
+
+    /** As partes pedidas ao modelo, na ordem. @return list<string> */
+    private function partsAsked(): array
+    {
+        return array_map(static function (array $c) {
+            preg_match('/parte \d de \d/', $c['messages'][0]['content'], $m);
+
+            return $m[0] ?? '';
+        }, $this->llm->calls);
+    }
+
+    public function test_leitura_que_para_no_meio_entrega_a_parte_lida_e_continua_dali(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $url = '/captain/knowledge/assistants/'.$assistantId.'/documents';
+        $id = $t['client']->post($url, ['kind' => 'TEXT', 'content' => self::longText()])->assertStatus(201)->json('id');
+        $ler = static fn () => app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $id, 'force' => true, '__tenantId' => $t['tenant']->id]);
+        $para = function () use ($ler, $t, $url): array {
+            try {
+                $ler();
+                $this->fail('A leitura deveria ter parado.');
+            } catch (AppError) {
+                return $t['client']->get($url)->assertOk()->json('items.0');
+            }
+        };
+        $perguntas = static fn () => CaptainResponse::admin()->where('documentId', $id)->orderBy('question')->pluck('question')->all();
+
+        // A segunda parte falhou: a primeira, já paga, entra na base.
+        $this->scriptFaqs([['Qual o horário?', 'Das 9h às 18h.']]);
+        $this->llm->script[] = ['throw' => ['LIMIT', 'rate_limit_error']];
+        $item = $para();
+        $this->assertSame(['READY', 1, true], [$item['status'], $item['responseCount'], $item['resumes']]);
+        $this->assertStringContainsString('continua de onde parou', $item['error']);
+        $this->assertStringContainsString('pedidos demais', $item['error']);
+        $faq = CaptainResponse::admin()->where('documentId', $id)->sole();
+        $t['client']->post('/captain/knowledge/responses/'.$faq->id.'/approve')->assertOk();
+
+        // Ler de novo pede só o que falta, e a pergunta já aprovada continua no ar.
+        $this->scriptFaqs([['Qual o prazo?', 'Cinco dias.']]);
+        $this->scriptFaqs([['Quem atende?', 'A secretaria.']]);
+        $this->assertSame(['status' => 'READY', 'faqs' => 3], $ler());
+        $this->assertSame(['parte 1 de 3', 'parte 2 de 3', 'parte 2 de 3', 'parte 3 de 3'], $this->partsAsked());
+        $this->assertSame(['APPROVED', null], [$faq->refresh()->status, CaptainDocument::admin()->find($id)->error]);
+
+        // A leitura acabou: a próxima começa do início, e as perguntas de antes só saem quando ela terminar.
+        $this->llm->calls = [];
+        $this->scriptFaqs([['Que horas abre?', 'Às 9h.']]);
+        $this->llm->script[] = ['throw' => ['UPSTREAM', 'overloaded_error']];
+        $item = $para();
+        $this->assertSame(['FAILED', 3, false], [$item['status'], $item['responseCount'], $item['resumes']]);
+        $this->assertSame(['Qual o horário?', 'Qual o prazo?', 'Quem atende?'], $perguntas());
+        $this->scriptFaqs([]);
+        $this->scriptFaqs([['Quem recebe?', 'A recepção.']]);
+        $this->assertSame(['status' => 'READY', 'faqs' => 2], $ler());
+        $this->assertSame(['parte 1 de 3', 'parte 2 de 3', 'parte 2 de 3', 'parte 3 de 3'], $this->partsAsked());
+        $this->assertSame(['Que horas abre?', 'Quem recebe?'], $perguntas());
+    }
+
+    public function test_documento_que_nao_cabe_no_prazo_continua_em_outra_volta(): void
+    {
+        // Cada chamada leva cinco minutos: cabem duas numa volta.
+        $this->llm = new class extends FakeOfficeLlm
+        {
+            public function run(string $apiKey, string $model, string $system, array $messages, mixed ...$rest): array
+            {
+                Carbon::setTestNow(Carbon::now()->addMinutes(5));
+
+                return parent::run($apiKey, $model, $system, $messages, ...$rest);
+            }
+        };
+        $this->app->instance(OfficeLlm::class, $this->llm);
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $id = $t['client']->post('/captain/knowledge/assistants/'.$assistantId.'/documents', ['kind' => 'TEXT', 'content' => self::longText()])->assertStatus(201)->json('id');
+        foreach (['Qual o horário?', 'Qual o prazo?', 'Quem atende?'] as $question) {
+            $this->scriptFaqs([[$question, 'Está no manual.']]);
+        }
+        $jobs = app(JobsService::class);
+        $ler = static fn () => $jobs->runNow(DocumentService::JOB, ['documentId' => $id, '__tenantId' => $t['tenant']->id]);
+        $naFila = static fn () => count(array_filter($jobs->records(), static fn (array $j) => ($j['data']['documentId'] ?? null) === $id));
+
+        $before = $naFila();
+        $this->assertSame(['status' => 'PAUSED'], $ler());
+        $this->assertSame(['PENDING', $before + 1], [CaptainDocument::admin()->find($id)->status, $naFila()]);
+        $this->assertSame(['status' => 'READY', 'faqs' => 3], $ler());
+        $this->assertSame(['parte 1 de 3', 'parte 2 de 3', 'parte 3 de 3'], $this->partsAsked());
+        Carbon::setTestNow();
+    }
+
     public function test_desvio_da_pagina_passa_pela_mesma_conferencia_do_endereco(): void
     {
         $visited = [];

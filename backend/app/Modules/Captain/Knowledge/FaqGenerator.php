@@ -4,8 +4,11 @@ namespace App\Modules\Captain\Knowledge;
 
 use App\Models\CaptainDocument;
 use App\Modules\Captain\Office\OfficeAccountService;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
 /**
  * Transforma o conteúdo de um documento em perguntas e respostas, como o `FaqGeneratorService` do Captain do Chatwoot:
@@ -14,6 +17,9 @@ use RuntimeException;
  * Conteúdo longo vai em partes, uma chamada por parte (é o que o `PaginatedFaqGeneratorService` do Chatwoot faz com as
  * páginas de um PDF). Cada parte diz se ainda havia conteúdo adiante (a resposta cortada pelo tamanho também conta), e a
  * chamada seguinte continua dali, sabendo as perguntas já feitas. Perguntas repetidas entre as partes entram uma só vez.
+ *
+ * Cada chamada é cobrada ao terminar, e o que ela trouxe fica guardado até a leitura acabar ({@see forget()}): a que para
+ * no meio, por uma falha, pelo prazo ou porque o processo caiu, continua dali na vez seguinte, sem cobrar de novo.
  */
 class FaqGenerator
 {
@@ -25,6 +31,12 @@ class FaqGenerator
 
     /** Teto de FAQs por documento. */
     public const MAX_FAQS = 300;
+
+    /** Até quando uma volta começa outra chamada, em segundos: a última precisa caber em {@see DocumentService::TIMEOUT}. */
+    private const CALL_UNTIL = 550;
+
+    /** Por quanto tempo a leitura que parou pode continuar: passa da renovação mensal dos créditos. */
+    private const KEEP = 35 * 86400;
 
     private const SYSTEM = <<<'TXT'
         Você escreve as perguntas frequentes da base de conhecimento de um escritório de advocacia brasileiro. Sua
@@ -69,6 +81,8 @@ class FaqGenerator
         alcançou; `false` quando você cobriu tudo o que recebeu.
         TXT;
 
+    private int $startedAt = 0;
+
     public function __construct(private OfficeAccountService $account) {}
 
     /**
@@ -79,24 +93,64 @@ class FaqGenerator
      * pergunta aproveitada, é falha: quem relê a página precisa tentar de novo.
      *
      * `complete` é falso quando alguma parte pode não ter virado pergunta (um teto foi atingido ou uma resposta se perdeu).
+     * `stopped` é o que parou a leitura no meio ({@see ReadingPaused}, se foi só o prazo); `faqs` traz o que já havia.
      *
      * @param  list<array{name: string, mime: string, bytes: string}>  $attachments
-     * @return array{faqs: list<array{question: string, answer: string}>, complete: bool}
+     * @return array{faqs: list<array{question: string, answer: string}>, complete: bool, stopped: Throwable|null}
      */
     public function generate(CaptainDocument $d, string $text, array $attachments = []): array
     {
-        return $attachments !== [] ? $this->fromAttachment($d, $attachments) : $this->fromText($d, $text);
+        $this->startedAt = Carbon::now()->getTimestamp();
+        $collected = new FaqCollection;
+        try {
+            $complete = $attachments !== [] ? $this->fromAttachment($d, $attachments, $collected) : $this->fromText($d, $text, $collected);
+        } catch (Throwable $e) {
+            if (! $e instanceof ReadingPaused) {
+                // Quem pede para ler de novo quer também a parte cuja resposta não se aproveitou.
+                Cache::put(self::key($d->id), array_filter(self::done($d->id), static fn (array $pass) => $pass['valid']), self::KEEP);
+            }
+
+            return ['faqs' => $collected->all(), 'complete' => false, 'stopped' => $e];
+        }
+        $faqs = $collected->all();
+        if ($faqs === [] && ! $complete) {
+            throw new RuntimeException('A resposta da geração de perguntas veio fora do formato.');
+        }
+
+        return ['faqs' => $faqs, 'complete' => $complete, 'stopped' => null];
+    }
+
+    /** A leitura acabou e as perguntas estão na base (ou o documento saiu dela): a próxima começa do início. */
+    public function forget(string $documentId): void
+    {
+        Cache::forget(self::key($documentId));
+    }
+
+    /** Há uma leitura parada no meio que a próxima continua? */
+    public static function resumes(string $documentId): bool
+    {
+        return self::done($documentId) !== [];
+    }
+
+    private static function key(string $documentId): string
+    {
+        return 'captain:document-reading:'.$documentId;
+    }
+
+    /** @return array<string, array{faqs: list<array{question: string, answer: string}>, hasMore: bool, valid: bool, cut: bool}> as chamadas já feitas da leitura que não acabou */
+    private static function done(string $documentId): array
+    {
+        return (array) Cache::get(self::key($documentId), []);
     }
 
     /**
      * Documento de texto: nós mesmos cortamos o conteúdo em partes e mandamos cada uma.
      *
-     * @return array{faqs: list<array{question: string, answer: string}>, complete: bool}
+     * @return bool leu tudo?
      */
-    private function fromText(CaptainDocument $d, string $text): array
+    private function fromText(CaptainDocument $d, string $text, FaqCollection $collected): bool
     {
         $slices = self::slice($text);
-        $collected = new FaqCollection;
         $parts = count($slices);
         $complete = true;
         // As continuações usam o que sobra do teto de chamadas depois de reservada uma para cada parte.
@@ -108,7 +162,7 @@ class FaqGenerator
                 $complete = $complete && $pass['valid'];
                 $before = $collected->count();
                 if ($collected->addAll($pass['faqs'])) {
-                    return self::result($collected, false);
+                    return false;
                 }
                 $asked = [...$asked, ...array_column($pass['faqs'], 'question')];
                 // Sem pergunta nova, insistir só gastaria crédito.
@@ -117,7 +171,7 @@ class FaqGenerator
             $complete = $complete && ! $more && ! $pass['cut'];
         }
 
-        return self::result($collected, $complete);
+        return $complete;
     }
 
     /**
@@ -125,11 +179,10 @@ class FaqGenerator
      * volta. Sem isso um PDF longo pararia na primeira resposta.
      *
      * @param  list<array{name: string, mime: string, bytes: string}>  $attachments
-     * @return array{faqs: list<array{question: string, answer: string}>, complete: bool}
+     * @return bool leu tudo?
      */
-    private function fromAttachment(CaptainDocument $d, array $attachments): array
+    private function fromAttachment(CaptainDocument $d, array $attachments, FaqCollection $collected): bool
     {
-        $collected = new FaqCollection;
         $complete = false;
         for ($part = 1; $part <= self::MAX_PASSES; $part++) {
             $pass = $this->onePass($d, '', $part, 0, $attachments, array_column($collected->all(), 'question'));
@@ -141,22 +194,11 @@ class FaqGenerator
             }
         }
 
-        return self::result($collected, $complete);
-    }
-
-    /** @return array{faqs: list<array{question: string, answer: string}>, complete: bool} */
-    private static function result(FaqCollection $collected, bool $complete): array
-    {
-        $faqs = $collected->all();
-        if ($faqs === [] && ! $complete) {
-            throw new RuntimeException('A resposta da geração de perguntas veio fora do formato.');
-        }
-
-        return ['faqs' => $faqs, 'complete' => $complete];
+        return $complete;
     }
 
     /**
-     * Uma chamada ao modelo.
+     * Uma chamada ao modelo, ou o que ela já trouxe antes de a leitura parar.
      *
      * `$parts` é quantas partes o texto tem; 0 quando é anexo e o número de voltas não se sabe de antemão.
      *
@@ -166,6 +208,13 @@ class FaqGenerator
      */
     private function onePass(CaptainDocument $d, string $text, int $part, int $parts, array $attachments, array $asked): array
     {
+        $key = hash('sha256', serialize([$text, $asked, array_map(static fn (array $f) => hash('sha256', $f['bytes']), $attachments)]));
+        if (isset(self::done($d->id)[$key])) {
+            return self::done($d->id)[$key];
+        }
+        if (Carbon::now()->getTimestamp() - $this->startedAt > self::CALL_UNTIL) {
+            throw new ReadingPaused;
+        }
         $header = "Documento: «{$d->title}»";
         if ($parts > 1) {
             $header .= " — parte $part de $parts (as outras vão em outras chamadas: `temMais` é só sobre esta)";
@@ -182,8 +231,10 @@ class FaqGenerator
         }
         // Cortada, a resposta ainda serve: `parse` aproveita as perguntas que chegaram inteiras.
         $r = $this->account->run('knowledge', 'faq:'.$d->id, self::SYSTEM, [$message], [], null, 8000, partial: true);
+        $pass = self::parse($r['text']);
+        Cache::put(self::key($d->id), [$key => $pass] + self::done($d->id), self::KEEP);
 
-        return self::parse($r['text']);
+        return $pass;
     }
 
     /**
