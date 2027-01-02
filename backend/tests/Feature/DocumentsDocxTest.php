@@ -288,7 +288,7 @@ class DocumentsDocxTest extends TestCase
         $this->assertSame('', $fill['values']['Valor_acordado']);
         $this->assertArrayNotHasKey('Nome_pessoa', $fill['values']);
         $batch = $c->post('/documents/batch', ['ids' => [$doc->json('id'), 'inexistente'], 'action' => 'DELETE']);
-        $batch->assertExactJson(['updated' => [$doc->json('id')], 'failed' => ['inexistente']]);
+        $batch->assertExactJson(['updated' => [$doc->json('id')], 'failed' => ['inexistente'], 'errors' => [['id' => 'inexistente', 'message' => 'Documento não encontrado.']]]);
         $this->assertNotNull(Document::admin()->find($doc->json('id'))->deletedAt);
         $this->assertSame(strlen($bigger), $this->used($tenant->id));
     }
