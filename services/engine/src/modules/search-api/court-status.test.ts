@@ -135,12 +135,21 @@ describe('nova verificação de dia', () => {
     expect(metrics.map((row) => [row.scopeKey, row.metric, row.value]).sort()).toEqual([['TJAM', 'probe_ok', 1], ['TJCE', 'probe_ok', 1]]);
   });
 
-  it('conta recusada pelo tribunal não é tentada de novo', async () => {
+  it.each(['searchApi.probes.retry', 'searchApi.probes'])('conta recusada pelo tribunal não é tentada de novo (%s)', async (job) => {
     court('TJRJ', { hours: 6, ok: false }, { useAccount: true });
     court('TJSC', { hours: 6, ok: false }, { useAccount: true });
     refused.push('TJRJ');
-    await service()['searchApi.probes.retry']();
+    await service()[job]();
     expect(testPublicCourt.mock.calls).toEqual([['TJSC']]);
+  });
+
+  it('a conta recusada no teste de um tribunal não é enviada no dos outros que a usam', async () => {
+    for (const name of ['JFPR', 'JFSC', 'JFRS']) court(name, { hours: 6, ok: true }, { useAccount: true });
+    testPublicCourt.mockImplementationOnce(async () => {
+      refused.push('JFPR', 'JFSC', 'JFRS');
+      return { ok: false, message: 'Senha recusada.', steps: [] };
+    });
+    expect(await service()['searchApi.probes']()).toEqual({ tested: 1 });
   });
 
   it('um teste que não conclui não impede os seguintes', async () => {

@@ -400,21 +400,22 @@ export class SearchApiService {
   }
   /**
    * Os tribunais em vermelho são testados de novo em horário comercial: de madrugada, muitos estão em manutenção, e a
-   * falha ficava no painel até a semana seguinte. Conta recusada fica de fora: repetir a senha poderia bloqueá-la.
+   * falha ficava no painel até a semana seguinte.
    */
   async retryDownCourts() {
-    const down: PublicCourt[] = [];
-    for (const court of await downCourts()) {
-      const account = isAccountCourt(court) ? await courtAccountView(court) : null;
-      if (!account?.useAccount || !account.refused) down.push(court);
-    }
-    return this.probeCourts(down);
+    return this.probeCourts(await downCourts());
   }
+  /**
+   * Conta recusada fica de fora, inclusive a que acabou de ser recusada no teste de outro tribunal: repetir a senha poderia
+   * bloqueá-la.
+   */
   async probeCourts(selected: readonly PublicCourt[] = PUBLIC_COURTS) {
     let tested = 0;
     const day = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
     for (const court of selected) {
       if (!(await getIntegration(PUBLIC_COURT_DEFS[court].integration)).enabled) continue;
+      const account = isAccountCourt(court) ? await courtAccountView(court) : null;
+      if (account?.useAccount && account.refused) continue;
       const result = await courts.testPublicCourt(court).catch((error) => {
         logServerFailure(`publicCourts:probe/${court}`, error);
         return null;

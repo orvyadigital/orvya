@@ -60,7 +60,9 @@ import { PUBLIC_ERROR_MESSAGES, PublicCourtError, type PublicCourtErrorCode } fr
  *   três seções do TRF4, `ssoRealm`); a vaga que encontra outro login em andamento espera por ele e
  *   segue pelo SSO que ele deixou;
  * - recusa do usuário/senha ou do código, ou pedido de ação na conta, suspende o login automático até
- *   salvar a conta de novo ou clicar em "Testar conexão";
+ *   salvar a conta de novo ou clicar em "Testar conexão"; a recusa vale para todos os perfis do realm
+ *   com a mesma credencial, e o pedido de ação, que pode ser de um sistema só, para o perfil que o
+ *   recebeu (`suspendedBy`);
  * - no máximo um envio de credenciais a cada `loginCooldownMs` por perfil fora do teste (15 min; 2
  *   min por vaga no TRF4; a renovação silenciosa pelo SSO não conta), 15 min em qualquer perfil (por
  *   vaga no TRF4) depois de um login cuja sessão caiu sem servir uma consulta (o laço) e, no TRF4,
@@ -710,7 +712,10 @@ async function updateStored(
   );
 }
 
-/** Conta salva de novo no painel: a mesma conta só retira a suspensão; outra descarta a sessão. */
+/**
+ * Conta salva de novo no painel: a mesma conta só retira a suspensão; outra descarta a sessão. A recusa
+ * da conta salva sai também dos outros perfis do realm (`clearPeerRefusals`).
+ */
 export async function resetCourtSession(
   court: AccountCourt,
   options: { keepSession: boolean },
@@ -727,6 +732,7 @@ export async function resetCourtSession(
         ? { ...stored, refused: null, singleLaneSince: null }
         : emptySession(account.fingerprint, stored),
     );
+    await clearPeerRefusals(profile, account.fingerprint);
   }
 }
 
@@ -1128,14 +1134,19 @@ function lastTotpStep(realm: StoredSession[]): number | null {
   return known.length ? Math.max(...known) : null;
 }
 
-/**
- * Sessões guardadas do realm: a do perfil e as dos outros perfis do mesmo `ssoRealm` (passo TOTP e
- * envios de credenciais; os cookies de outro perfil não são usados).
- */
-async function realmSessions(profile: AccountProfile, stored: StoredSession): Promise<StoredSession[]> {
-  const peers = Object.values(ACCOUNT_PROFILES).filter(
+/** Os outros perfis do mesmo `ssoRealm`. */
+function realmPeers(profile: AccountProfile): AccountProfile[] {
+  return Object.values(ACCOUNT_PROFILES).filter(
     (peer) => peer !== profile && peer.ssoRealm !== undefined && peer.ssoRealm === profile.ssoRealm,
   );
+}
+
+/**
+ * Sessões guardadas do realm: a do perfil e as dos outros perfis do mesmo `ssoRealm` (passo TOTP,
+ * envios de credenciais e recusa da mesma conta; os cookies de outro perfil não são usados).
+ */
+async function realmSessions(profile: AccountProfile, stored: StoredSession): Promise<StoredSession[]> {
+  const peers = realmPeers(profile);
   if (!peers.length) return [stored];
   const rows = await db.globalSetting.findMany({
     where: { key: { in: peers.map((peer) => peer.settingKey) } },
@@ -1151,6 +1162,20 @@ async function realmSessions(profile: AccountProfile, stored: StoredSession): Pr
         ).stored,
     ),
   ];
+}
+
+/** O que suspende o login do perfil, nas sessões do realm (`realmSessions`): a suspensão dele ou a conta já recusada em outro. */
+function suspendedBy([own, ...peers]: StoredSession[]): Refusal | null {
+  return own.refused ?? peers.find((peer) => peer.refused?.code === 'ACCOUNT_REFUSED')?.refused ?? null;
+}
+
+/** A conta foi aceita ou salva de novo: a recusa dela nos outros perfis do realm deixa de valer. */
+async function clearPeerRefusals(profile: AccountProfile, fingerprint: string): Promise<void> {
+  for (const peer of realmPeers(profile))
+    if ((await readStored(peer, fingerprint)).refused?.code === 'ACCOUNT_REFUSED')
+      await updateStored(peer, fingerprint, (stored, sameAccount) =>
+        sameAccount ? { ...stored, refused: null } : null,
+      );
 }
 
 /**
@@ -1239,6 +1264,9 @@ async function login(
   const jar = new HostCookies(structuredClone(stored.cookies));
   const appHost = new URL(profile.appOrigin).host;
   const realm = await realmSessions(profile, stored);
+  // Conta recusada em outro perfil do realm não é enviada de novo daqui; só a renovação silenciosa, que não a envia, segue.
+  const refused = diagnostic ? null : suspendedBy(realm);
+  if (refused && !profile.ssoRenewal) throw refusalError(profile, refused);
   const waitMs = credentialWait(profile, stored, realm, Date.now(), lane);
   // Sem renovação silenciosa (TRF4 ou login nativo do TJMS), no intervalo nem abre o login.
   if (waitMs > 0 && !diagnostic && !profile.ssoRenewal)
@@ -1250,7 +1278,7 @@ async function login(
   let sentCredentials = false;
   try {
     await performLogin(profile, account, jar, {
-      allowCredentials: diagnostic || waitMs === 0,
+      allowCredentials: diagnostic || (waitMs === 0 && !refused),
       lastStep: lastTotpStep(realm),
       beforeCredentials: async () => {
         sentCredentials = true;
@@ -1279,12 +1307,14 @@ async function login(
         loggedAt: null,
         refused: { code, at: Date.now() },
       }));
+    if (code === 'LOGIN_COOLDOWN' && refused) throw refusalError(profile, refused);
     if (error instanceof LoginStepError)
       throw code === 'ACCOUNT_REFUSED' || code === 'ACCOUNT_ACTION'
         ? refusalError(profile, { code, at: Date.now() })
         : new PublicCourtError(error.code, error.message, error.retryAfterMs);
     throw error;
   }
+  if (sentCredentials) await clearPeerRefusals(profile, fingerprint);
   const { [appHost]: appCookies = {}, ...sso } = jar.hosts;
   const now = Date.now();
   return updateStored(profile, fingerprint, (latest) => ({
@@ -1587,6 +1617,7 @@ export async function courtAccountView(court: AccountCourt): Promise<CourtAccoun
   const username = normalizeUsername(profile, state.config.accountUsername);
   const account = readCourtAccount(state, profile);
   const stored = account ? await readStored(profile, account.fingerprint) : null;
+  const refused = stored ? suspendedBy(await realmSessions(profile, stored)) : null;
   const iso = (value: number | null | undefined) => (value ? new Date(value).toISOString() : null);
   return {
     system: profile.system,
@@ -1601,7 +1632,7 @@ export async function courtAccountView(court: AccountCourt): Promise<CourtAccoun
     loggedAt: iso(stored?.loggedAt),
     lastUsedAt: iso(stored?.lastUsedAt),
     lastLoginAttemptAt: iso(stored?.lastLoginAttemptAt),
-    refused: stored?.refused ? refusalError(profile, stored.refused).message : null,
+    refused: refused ? refusalError(profile, refused).message : null,
   };
 }
 
@@ -1656,7 +1687,9 @@ export async function accountCredentialView(court: AccountCourt): Promise<Accoun
       .filter((value): value is number => typeof value === 'number' && value > 0);
     return times.length ? new Date(Math.max(...times)).toISOString() : null;
   };
-  const refused = sessions.find((stored) => stored.refused)?.refused ?? null;
+  const refused =
+    sessions.find((stored) => stored.refused)?.refused ??
+    (account ? suspendedBy(await realmSessions(profile, sessions[profiles.indexOf(profile)])) : null);
   const changedAt = state.config.credentialsChangedAt;
   return {
     court,
