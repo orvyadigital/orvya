@@ -215,15 +215,13 @@ export function useActivityActions({
       const { deleted } = await api.del<{ deleted: number }>(`/activities/${activity.id}`, undefined, {
         query: { scope: scope === 'following' ? scope : null },
       });
-      if (deleted > 1)
-        toast.success(`${plural(deleted, 'atividade foi excluída', 'atividades foram excluídas')}.`, { id });
-      else
-        toast.success(`A ${noun} foi excluída.`, {
-          id,
-          // Com as próximas, a série também foi encerrada: devolver só esta data não a retomaria.
-          action:
-            scope === 'this' ? { label: 'Desfazer', onPress: () => void restore(activity.id) } : undefined,
-        });
+      toast.success(
+        deleted > 1
+          ? `${plural(deleted, 'atividade foi excluída', 'atividades foram excluídas')}.`
+          : `A ${noun} foi excluída.`,
+        // As próximas que saíram junto voltam com ela, e a série é retomada.
+        { id, action: { label: 'Desfazer', onPress: () => void restore(activity.id) } },
+      );
       await settle('delete');
     } catch (error) {
       failed(error, activity, id);
@@ -238,12 +236,8 @@ export function useActivityActions({
     if (inSeries(activity)) {
       const scope = await ask({
         title,
-        // O servidor cria as datas seguintes a partir do primeiro evento.
-        message: `O que for excluído ficará na lixeira por 30 dias.${
-          activity.recurrenceParentId
-            ? ''
-            : ' Este é o primeiro evento da série: excluindo somente ele, as datas que já estão na agenda continuam, mas não aparecem novas.'
-        }`,
+        message:
+          'Excluindo somente esta, a série continua. O que for excluído ficará na lixeira por 30 dias.',
         answers: [
           { value: 'this' as const, label: 'Excluir somente esta', destructive: true },
           { value: 'following' as const, label: 'Excluir esta e as próximas', destructive: true },

@@ -303,37 +303,31 @@ describe('menu do toque longo', () => {
     expect(server.sent('POST /activities/a1/restore')).toHaveLength(1);
   });
 
-  test('numa série, pergunta se a exclusão vale para as próximas', async () => {
+  test('numa série, pergunta se a exclusão vale para as próximas, e desfazer traz todas', async () => {
     chooseFromMenus('Excluir');
     const { offered } = alertAnswers('Excluir esta e as próximas');
     await open([activity({ recurrenceParentId: 'a0', recurrenceRule: 'WEEKLY' })], {
       'DELETE /activities/a1': { deleted: 9 },
+      'POST /activities/a1/restore': detail(),
     });
     await longPress();
     expect(offered).toEqual([['Excluir somente esta', 'Excluir esta e as próximas', 'Cancelar']]);
     expect(await screen.findByText('9 atividades foram excluídas.')).toBeTruthy();
     expect(server.sent('DELETE /activities/a1')[0].query.get('scope')).toBe('following');
-    // As demais datas não voltam uma a uma: não há o que desfazer.
-    expect(screen.queryByText('Desfazer')).toBeNull();
+    // O servidor devolve com ela as que saíram junto.
+    await fireEvent.press(screen.getByText('Desfazer'));
+    expect(await screen.findByText('Ação desfeita.')).toBeTruthy();
+    expect(server.sent('POST /activities/a1/restore')).toHaveLength(1);
   });
 
-  test('encerrar a série na última data também não oferece desfazer', async () => {
-    chooseFromMenus('Excluir');
-    alertAnswers('Excluir esta e as próximas');
-    await open([activity({ recurrenceParentId: 'a0', recurrenceRule: 'WEEKLY' })], {
-      'DELETE /activities/a1': { deleted: 1 },
-    });
-    await longPress();
-    expect(await screen.findByText('A atividade foi excluída.')).toBeTruthy();
-    expect(screen.queryByText('Desfazer')).toBeNull();
-  });
-
-  test('avisa que, sem o primeiro evento, a série para de criar datas', async () => {
+  test('excluir só uma data, mesmo a primeira, não encerra a série', async () => {
     chooseFromMenus('Excluir');
     const { asked } = alertAnswers('Cancelar');
     await open([activity({ recurrenceRule: 'WEEKLY' })]);
     await longPress();
-    expect(asked[0]).toContain('Este é o primeiro evento da série');
+    expect(asked).toEqual([
+      'Deseja excluir esta atividade? Excluindo somente esta, a série continua. O que for excluído ficará na lixeira por 30 dias.',
+    ]);
   });
 });
 
