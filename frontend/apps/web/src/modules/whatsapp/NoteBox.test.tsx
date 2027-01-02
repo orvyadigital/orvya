@@ -30,8 +30,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function show(node: ReactNode) {
-  vi.spyOn(api, 'get').mockResolvedValue([{ id: 'u2', name: 'Rui Costa' }] as never);
+async function show(node: ReactNode, people = [{ id: 'u2', name: 'Rui Costa' }]) {
+  vi.spyOn(api, 'get').mockResolvedValue(people as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
@@ -56,6 +56,39 @@ it('a nota do rascunho é salva com quem ela menciona e entra na conversa', asyn
   );
   await waitFor(() => expect(getDraft('c1:nota')).toBe(''));
   expect(client.getQueryData(keys.events('c1'))).toEqual([note]);
+});
+
+const TEAM = [
+  { id: 'u3', name: 'Ana' },
+  { id: 'u4', name: 'Ana Maria' },
+  { id: 'u5', name: 'Bruno' },
+];
+
+it('a nota que volta do rascunho avisa só quem ela cita pelo nome inteiro', async () => {
+  setDraft('c1:nota', '@Ana Maria, confira');
+  const post = vi.spyOn(api, 'post').mockResolvedValue(note);
+  await show(<NoteBox conversationId="c1" active />, TEAM);
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar nota' }));
+  await waitFor(() => expect(post).toHaveBeenCalledOnce());
+  expect(post.mock.calls[0]![1]).toMatchObject({ mentionIds: ['u4'] });
+});
+
+it('marcar mais alguém não esquece quem já estava no rascunho', async () => {
+  setDraft('c1:nota', '@Bruno');
+  const post = vi.spyOn(api, 'post').mockResolvedValue(note);
+  await show(<NoteBox conversationId="c1" active />, TEAM);
+  const box = screen.getByRole('textbox', { name: 'Nota interna' });
+  act(() => box.focus());
+  if (document.activeElement !== box) fireEvent.focus(box);
+  // O jsdom não digita em contenteditable: o texto entra pelo colar.
+  fireEvent.paste(box, {
+    clipboardData: { getData: (kind: string) => (kind === 'text/plain' ? ' @ana m' : '') },
+  });
+  await screen.findByRole('listbox', { name: 'Pessoas para mencionar' });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar nota' }));
+  await waitFor(() => expect(post).toHaveBeenCalledOnce());
+  expect(post.mock.calls[0]![1]).toMatchObject({ mentionIds: ['u4', 'u5'] });
 });
 
 it('apagar a nota pede confirmação', async () => {

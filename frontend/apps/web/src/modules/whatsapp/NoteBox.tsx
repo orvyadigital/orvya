@@ -6,6 +6,7 @@ import { keys, usePeople, type ConversationEvent } from './api';
 import { getDraft, setDraft } from './drafts';
 import { EmojiPicker } from './EmojiPicker';
 import { Inserters } from './Inserters';
+import { mentionsIn } from './mentions';
 
 const MAX_NOTE = 5000;
 const draftKey = (id: string) => `${id}:nota`;
@@ -21,15 +22,20 @@ export function NoteBox({ conversationId: id, active }: { conversationId: string
   const emojiAnchor = useRef<HTMLSpanElement>(null);
   const [emoji, setEmoji] = useState(false);
   useEffect(() => setDraft(draftKey(id), text), [id, text]);
-  const options = (people.data ?? []).map((p) => ({ id: p.id, label: p.name }));
+  const staff = people.data ?? [];
+  const options = staff.map((p) => ({ id: p.id, label: p.name }));
+  /** Os marcados agora e, como o rascunho de antes de trocar de conversa volta só como texto, quem ele cita pelo nome inteiro. */
+  const notified = () => {
+    const marked = mentions.current;
+    const named = new Set(mentionsIn(text, staff).map((p) => p.name));
+    staff.filter((p) => marked.includes(p.id)).forEach((p) => named.delete(p.name));
+    return [...marked, ...staff.filter((p) => named.has(p.name)).map((p) => p.id)];
+  };
   const save = useMutation({
     mutationFn: () =>
       api.post<ConversationEvent>(`/whatsapp/conversations/${id}/notes`, {
         body: text.trim(),
-        // O rascunho de antes de trocar de conversa volta só como texto: a menção é achada pelo nome.
-        mentionIds: mentions.current.length
-          ? mentions.current
-          : options.filter((o) => text.includes(`@${o.label}`)).map((o) => o.id),
+        mentionIds: notified(),
       }),
     onSuccess: (note) => {
       qc.setQueryData<ConversationEvent[]>(keys.events(id), (list) =>
