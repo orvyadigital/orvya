@@ -128,6 +128,16 @@ export function SignupPage() {
   };
 
   if (settings.data?.signupEnabled === false) return <SignupClosed />;
+  // Quem volta de um provedor escolheu se cadastrar por lá, mesmo com um código por e-mail esperando nesta aba.
+  const provider = (['google', 'microsoft', 'apple'] as const).find((name) => params.get(name) === '1');
+  if (provider)
+    return (
+      <ProviderSignup
+        provider={provider}
+        notice={params.get('aviso') === 'sem-conta'}
+        onRestart={() => updatePending(null)}
+      />
+    );
   if (pending) {
     return (
       <ConfirmEmailStep
@@ -145,8 +155,6 @@ export function SignupPage() {
       />
     );
   }
-  const provider = (['google', 'microsoft', 'apple'] as const).find((name) => params.get(name) === '1');
-  if (provider) return <ProviderSignup provider={provider} notice={params.get('aviso') === 'sem-conta'} />;
   return <EmailSignup settings={settings.data} draft={draft} setDraft={setDraft} onPending={updatePending} />;
 }
 
@@ -779,7 +787,16 @@ const PROVIDERS = {
  * Pelo Google (`/signup?google=1`), pela Microsoft (`?microsoft=1`) ou pela Apple (`?apple=1`): identidade e e-mail confirmados pelo provedor.
  * Nome confirmado (com o celular opcional) e carteira de processos, que já cria a conta, sem senha nem código.
  */
-function ProviderSignup({ provider, notice }: { provider: keyof typeof PROVIDERS; notice: boolean }) {
+function ProviderSignup({
+  provider,
+  notice,
+  onRestart,
+}: {
+  provider: keyof typeof PROVIDERS;
+  notice: boolean;
+  /** "Usar outro e-mail" recomeça o cadastro, sem o código por e-mail que estivesse esperando. */
+  onRestart: () => void;
+}) {
   const texts = PROVIDERS[provider];
   const info = useQuery({
     queryKey: [provider, 'signup'],
@@ -839,6 +856,7 @@ function ProviderSignup({ provider, notice }: { provider: keyof typeof PROVIDERS
         ...(volume ? { processVolume: volume } : {}),
         ...(hasOrigin(origin) ? { origin } : {}),
       });
+      storePendingSignup(null);
       await refresh();
       navigate(welcomePath(), { replace: true });
     } catch (error) {
@@ -877,6 +895,7 @@ function ProviderSignup({ provider, notice }: { provider: keyof typeof PROVIDERS
       problems={problems}
       setProblems={setProblems}
       onNext={() => go('volume')}
+      onRestart={onRestart}
     />
   );
 }
@@ -893,6 +912,7 @@ function ProviderIdentityStep({
   problems,
   setProblems,
   onNext,
+  onRestart,
 }: {
   provider: keyof typeof PROVIDERS;
   email: string;
@@ -902,6 +922,7 @@ function ProviderIdentityStep({
   problems: Problems;
   setProblems: Dispatch<SetStateAction<Problems>>;
   onNext: () => void;
+  onRestart?: () => void;
 }) {
   const texts = PROVIDERS[provider];
   const phoneInput = useRef<HTMLInputElement>(null);
@@ -960,7 +981,9 @@ function ProviderIdentityStep({
           </Button>
         </form>
         <Button variant="link" asChild className="self-center">
-          <Link to="/signup">Usar outro e-mail</Link>
+          <Link to="/signup" onClick={onRestart}>
+            Usar outro e-mail
+          </Link>
         </Button>
       </AccessCard>
     </AccessPage>

@@ -280,6 +280,46 @@ it('celular em branco não vai no cadastro e o número digitado torto trava ante
   );
 });
 
+/** Cadastro por e-mail que ficou esperando o código nesta aba. */
+const keepWaitingSignup = () =>
+  sessionStorage.setItem(
+    'orvya.signup.verification',
+    JSON.stringify({
+      token: 't'.repeat(43),
+      email: 'antigo@example.com',
+      expiresAt: minutes(15),
+      resendAt: minutes(1),
+    }),
+  );
+
+it.each(['google', 'microsoft', 'apple'])(
+  'quem volta do provedor (%s) segue por ele, mesmo com um código por e-mail esperando',
+  async (provider) => {
+    keepWaitingSignup();
+    const get = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url, ...rest) =>
+      url === `/auth/${provider}/signup`
+        ? ({ email: 'mariana@example.com', name: 'Mariana Costa' } as never)
+        : get(url, ...rest),
+    );
+    open(`/signup?${provider}=1&aviso=sem-conta`);
+    expect(await screen.findByText('mariana@example.com')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Confirme o seu e-mail' })).toBeNull();
+    // Outro e-mail recomeça o cadastro, sem voltar ao código antigo.
+    fireEvent.click(screen.getByRole('link', { name: 'Usar outro e-mail' }));
+    expect(await screen.findByLabelText(/^Qual é seu e-mail\?/)).toBeTruthy();
+    expect(sessionStorage.getItem('orvya.signup.verification')).toBeNull();
+  },
+);
+
+it('se o provedor não der certo, voltar ao cadastro continua no código que estava esperando', async () => {
+  keepWaitingSignup();
+  open('/signup?google=1');
+  fireEvent.click(await screen.findByRole('link', { name: 'Voltar ao cadastro' }));
+  expect(await screen.findByRole('heading', { name: 'Confirme o seu e-mail' })).toBeTruthy();
+  expect(screen.getByText('antigo@example.com')).toBeTruthy();
+});
+
 it('o rodapé do acesso não consulta nem anuncia a situação dos tribunais', async () => {
   open('/login');
   expect(await screen.findByText(/Todos os direitos reservados/)).toBeTruthy();
