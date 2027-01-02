@@ -118,7 +118,10 @@ function SearchMonitorButton() {
       >
         <Icon name={APP_NAV_ICONS.searches} aria-hidden />
         {activity && (
-          <ActivityDot state={activity} className="absolute! -top-0.5 -right-0.5 ring-background" />
+          <ActivityDot
+            state={activity}
+            className="absolute! -top-0.5 -right-0.5 ring-background md:ring-(--sa-sidebar)"
+          />
         )}
       </NavLink>
     </IconButton>
@@ -240,10 +243,10 @@ function Header() {
     <header
       data-app-header=""
       data-slot="console-header"
-      className="sticky top-(--shell-top-offset)! z-40 flex h-16 shrink-0 items-center gap-2 bg-background px-4"
+      className="sticky top-(--shell-top-offset)! z-40 flex h-16 shrink-0 items-center gap-2 bg-background px-4 md:h-12 md:px-0"
     >
       <SidebarTrigger
-        className="mr-auto -ml-1"
+        className="mr-auto -ml-1 md:ml-0"
         aria-label={menuLabel}
         title={menuLabel}
         aria-controls="main-navigation"
@@ -350,7 +353,7 @@ export function AppShell() {
           {notice.banner}
           <MainNavigation />
           {/* A partir de 768 px, cada parte é um bloco solto sobre o fundo do menu, a 8 px das outras (02/01/2027, pedido do dono,
-              como na Intercom): a barra do topo, a página e o que ela tiver ao lado. O desenho está em app-rhea.css. */}
+              como na Intercom): a página e o que ela tiver ao lado. Os botões da barra do topo ficam soltos sobre o fundo. O desenho está em app-rhea.css. */}
           <div
             data-slot="console-panel"
             className="relative flex min-w-0 flex-1 flex-col bg-background md:min-h-[calc(100dvh-var(--shell-top-offset)-var(--shell-bottom-offset))]!"

@@ -44,7 +44,7 @@ export function CaptainLauncher() {
             aria-hidden
             data-slot="credits-dot"
             className={cn(
-              'pointer-events-none absolute top-0 right-0 size-2 rounded-full ring-2 ring-background',
+              'pointer-events-none absolute top-0 right-0 size-2 rounded-full ring-2 ring-background md:ring-(--sa-sidebar)',
               state === 'blocked' ? 'bg-destructive' : 'bg-warning',
             )}
           />

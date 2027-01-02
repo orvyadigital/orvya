@@ -78,18 +78,30 @@
     --block-shadow: var(--rhea-shadow-current);
 
     [data-slot='console-panel'] {
-      --shell-header-h: 4.5rem;
+      --shell-header-h: 3.5rem;
       border-radius: 0;
       background-color: transparent;
       box-shadow: none;
     }
-    :is([data-slot='console-header'], .app-block),
+    /* A barra do topo não é bloco (02/01/2027, pedido do dono): só os botões e a pesquisa, soltos. O fundo, da cor do menu, cobre a
+       página que rola por baixo. */
+    [data-slot='console-header'] {
+      border-radius: 0;
+      background-color: var(--sidebar);
+    }
+    [data-slot='console-header']
+      [data-size^='icon']:is(:hover:not(:disabled), [aria-expanded='true'], [aria-current='page']):not(
+        [data-slot='sidebar-trigger']
+      ) {
+      background-color: var(--sa-sidebar-hover) !important;
+    }
+    .app-block,
     [data-slot='page-block']:not(:has([data-full-bleed], [data-blocks])) {
       border-radius: var(--block-radius);
       background-color: var(--background);
       box-shadow: var(--block-shadow);
     }
-    /* A página rola por baixo da barra: esta faixa, presa, cobre com o fundo o vão entre as duas e arredonda os cantos de cima. */
+    /* A página rola por baixo da barra: esta faixa, presa, cobre com o fundo o vão embaixo dela e arredonda os cantos de cima. */
     :is(
       [data-slot='page-block']:not(:has([data-full-bleed], [data-blocks])),
       .app-block[data-scrolls]
