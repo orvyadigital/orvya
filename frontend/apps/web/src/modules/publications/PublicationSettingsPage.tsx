@@ -14,6 +14,7 @@ import {
   useToast,
   COLUMN_WIDTH,
 } from '@orvya/ui';
+import { ErrorCard } from '@/components/ErrorCard';
 import { SettingsActions } from '@/components/SettingsSection';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -36,6 +37,7 @@ export default function PublicationSettingsPage() {
     !r.recipientIds.length ||
     (!!members && !members.some((m) => m.status === 'ACTIVE' && r.recipientIds.includes(m.userId)));
   const [form, setForm] = useState<{ initial: PublicationSearch | null } | null>(null);
+  const canAccess = perms.can('publications.access');
   const q = useQuery({
     queryKey: ['publication-searches'],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -47,7 +49,7 @@ export default function PublicationSettingsPage() {
         /** Escritório suspenso ou cancelado: a captura está parada. */
         paused?: boolean;
       }>('/publication-searches', undefined, { signal }),
-    enabled: perms.can('publications.access'),
+    enabled: canAccess,
   });
   const del = useMutation({
     mutationFn: (id: string) => api.del(`/publication-searches/${id}`),
@@ -58,7 +60,7 @@ export default function PublicationSettingsPage() {
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
-  const data = q.data;
+  const data = canAccess ? q.data : undefined;
   const full = !!data && data.used >= data.limit;
   // Com a captura parada, a falha guardada é antiga e não há próxima captura a prometer.
   const captureFailures = data?.paused
@@ -108,7 +110,15 @@ export default function PublicationSettingsPage() {
             O diário oficial não respondeu. A próxima captura relê o período, sem perder publicações.
           </Banner>
         )}
-        {q.isLoading ? null : !data?.items.length ? (
+        {!canAccess ? (
+          <EmptyState
+            illustration="lock"
+            title="Você não tem acesso às publicações"
+            description="Seu perfil não permite ver publicações. Fale com o administrador do escritório."
+          />
+        ) : q.isError && !data ? (
+          <ErrorCard error={q.error} onRetry={() => q.refetch()} />
+        ) : !data ? null : !data.items.length ? (
           <EmptyState
             illustration="publications"
             title="Você ainda não cadastrou nomes para receber publicações"

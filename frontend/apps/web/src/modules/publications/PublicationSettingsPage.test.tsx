@@ -9,9 +9,15 @@ import PublicationSettingsPage from './PublicationSettingsPage';
 import { SearchFormModal } from './SearchFormModal';
 import type { PublicationSearch } from './types';
 
+const auth = vi.hoisted(() => ({ access: true }));
 vi.mock('@/lib/auth', async (original) => ({
   ...(await original<typeof import('@/lib/auth')>()),
-  usePerms: () => ({ can: () => true, feature: () => true, planFeature: () => true, readOnly: false }),
+  usePerms: () => ({
+    can: () => auth.access,
+    feature: () => true,
+    planFeature: () => true,
+    readOnly: false,
+  }),
 }));
 
 vi.mock('@/modules/admin/AdminLayout', () => ({
@@ -21,6 +27,7 @@ vi.mock('@/modules/admin/AdminLayout', () => ({
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  auth.access = true;
 });
 
 const search = (id: string, extra: Partial<PublicationSearch> = {}): PublicationSearch => ({
@@ -104,6 +111,31 @@ it('com o escritório suspenso, a pesquisa aparece pausada, e não ativa nem com
   expect(screen.getByText('Inativa')).toBeTruthy();
   expect(screen.queryByText('Ativa')).toBeNull();
   expect(screen.queryByText(/falhou|Falha na captura/)).toBeNull();
+});
+
+it('falha ao carregar os nomes mostra o erro, e não que nenhum nome foi cadastrado', async () => {
+  let fail = true;
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
+    if (path !== '/publication-searches') return members;
+    if (fail) throw new Error('fora do ar');
+    return { items: [search('ok')], limit: 5, used: 1, provider: { name: 'DJEN', automatic: true } };
+  }) as typeof api.get);
+  renderWith(<PublicationSettingsPage />);
+  const retry = await screen.findByRole('button', { name: 'Tentar novamente' });
+  expect(screen.queryByText(/Você ainda não cadastrou nomes/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Cadastrar nome' })).toBeNull();
+  fail = false;
+  fireEvent.click(retry);
+  expect(await screen.findByText('Nome ok')).toBeTruthy();
+});
+
+it('sem permissão para as publicações, a página diz isso e não consulta os nomes', async () => {
+  auth.access = false;
+  const get = vi.spyOn(api, 'get').mockImplementation((async () => members) as typeof api.get);
+  renderWith(<PublicationSettingsPage />);
+  expect(await screen.findByText('Você não tem acesso às publicações')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Cadastrar nome' })).toBeNull();
+  expect(get).not.toHaveBeenCalledWith('/publication-searches', undefined, expect.anything());
 });
 
 it('ao salvar, tira dos destinatários quem não está mais ativo no escritório', async () => {
