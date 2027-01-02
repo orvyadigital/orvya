@@ -17,6 +17,9 @@ final class Schemas
 
     public const MAX_EMAIL_BODY = 5000;
 
+    /** Resposta rápida: cabe numa mensagem da conversa, com folga para os dados do cliente. */
+    public const MAX_QUICK_BODY = 4000;
+
     /** O texto vai no endereço do wa.me: longo demais, o aplicativo corta. */
     public const MAX_WHATSAPP_BODY = 2000;
 
@@ -30,7 +33,7 @@ final class Schemas
     {
         return Z::object([
             'shortcut' => self::shortcut(),
-            'body' => Z::string()->trim()->max(4000, 'Máximo de 4.000 caracteres')->default(''),
+            'body' => Z::string()->trim()->max(self::MAX_QUICK_BODY, 'Máximo de 4.000 caracteres')->default(''),
             'removeAttachment' => Z::string()->max(1)->optional()->nullable(),
         ]);
     }
@@ -41,10 +44,11 @@ final class Schemas
             'kind' => Z::enum(self::KINDS)->default('TEMPLATE'),
             'name' => Z::string('Obrigatório')->trim()->min(1, 'Obrigatório')->max(80, 'Máximo de 80 caracteres'),
             'subject' => Z::string()->trim()->max(self::MAX_SUBJECT, 'Máximo de '.self::MAX_SUBJECT.' caracteres')->optional()->nullable(),
-            'body' => Z::string('Obrigatório')->trim()->min(1, 'Obrigatório')->max(self::MAX_EMAIL_BODY, 'Máximo de '.self::MAX_EMAIL_BODY.' caracteres'),
+            // Em branco, só na resposta rápida com anexo: quem confere é o serviço.
+            'body' => Z::string('Obrigatório')->trim()->max(self::MAX_EMAIL_BODY, 'Máximo de '.self::MAX_EMAIL_BODY.' caracteres'),
             // Só na resposta rápida. Quem não o envia (apps e telas anteriores) não apaga o que está salvo.
             'shortcut' => self::shortcut()->optional()->nullable(),
-        ]);
+        ])->refine(static fn ($v) => $v['kind'] !== 'QUICK' || mb_strlen($v['body']) <= self::MAX_QUICK_BODY, ['path' => ['body'], 'message' => 'Máximo de 4.000 caracteres']);
     }
 
     public static function listQuery(): Schema

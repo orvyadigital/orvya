@@ -20,8 +20,15 @@ import {
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useEditorGuard } from '@/lib/useEditorGuard';
-import { cleanShortcut, SHORTCUT_MAX } from '@/modules/whatsapp/shortcut';
+import { cleanShortcut, replyMax, replyTooLong, SHORTCUT_MAX } from '@/modules/whatsapp/shortcut';
 import { refreshTemplates, useMessageTemplates, type MessageTemplate } from './api';
+
+const Attachment = ({ name }: { name: string }) => (
+  <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
+    <Icon name="paperclip" size="sm" aria-label="Anexo" />
+    <span className="min-w-0 truncate">{name}</span>
+  </span>
+);
 
 /** Configurações › Respostas rápidas: os textos que a barra (/) traz nas conversas do WhatsApp. */
 export default function QuickRepliesTab() {
@@ -73,7 +80,12 @@ export default function QuickRepliesTab() {
               key: 'body',
               header: 'Texto',
               width: COLUMN_WIDTH.primary,
-              render: (t) => <span className="line-clamp-2 text-muted-foreground">{t.body}</span>,
+              render: (t) => (
+                <>
+                  {t.body && <span className="line-clamp-2 text-muted-foreground">{t.body}</span>}
+                  {t.attachment && <Attachment name={t.attachment.name} />}
+                </>
+              ),
             },
           ]}
           actions={(t) => (
@@ -124,6 +136,8 @@ function QuickReplyModal({ template, onClose }: { template?: MessageTemplate; on
   const [shortcut, setShortcut] = useState(template?.shortcut ?? '');
   const [body, setBody] = useState(template?.body ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const attachment = template?.attachment;
+  const bodyMax = replyMax(!!attachment);
   const save = useMutation({
     mutationFn: () => {
       const payload = { kind: 'QUICK', name, subject: null, body, shortcut: shortcut || null };
@@ -149,7 +163,9 @@ function QuickReplyModal({ template, onClose }: { template?: MessageTemplate; on
     if (save.isPending) return;
     const next: Record<string, string> = {};
     if (!name.trim()) next.name = 'Obrigatório';
-    if (!body.trim()) next.body = 'Obrigatório';
+    const tooLong = replyTooLong(body, !!attachment);
+    if (!body.trim() && !attachment) next.body = 'Obrigatório';
+    else if (tooLong) next.body = tooLong;
     setErrors(next);
     if (Object.keys(next).length === 0) save.mutate();
   };
@@ -195,21 +211,22 @@ function QuickReplyModal({ template, onClose }: { template?: MessageTemplate; on
         </Field>
         <Field
           label="Texto"
-          required
+          required={!attachment}
           htmlFor="mt-body"
           error={errors.body}
-          counter={{ value: body.length, max: 5000 }}
+          counter={{ value: body.length, max: bodyMax }}
           hint="Variáveis: {{cliente.nome}}, {{processo.titulo}}, {{processo.numero}}, {{escritorio.nome}}, {{data.hoje}}."
         >
           <Textarea
             id="mt-body"
             value={body}
             rows={8}
-            maxLength={5000}
+            maxLength={bodyMax}
             invalid={!!errors.body}
             onChange={(e) => setBody(e.target.value)}
           />
         </Field>
+        {attachment && <Attachment name={attachment.name} />}
       </FormStack>
     </Modal>
   );

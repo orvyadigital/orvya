@@ -52,12 +52,14 @@ class MessagesService
     public function listTemplates(): array
     {
         return MessageTemplate::query()->orderByRaw("kind = 'QUICK'")->orderByRaw('lower(name)')->orderBy('id')
-            ->get(['id', 'kind', 'name', 'shortcut', 'subject', 'body', 'updatedAt'])->map(static fn (MessageTemplate $t) => $t->toArray())->all();
+            ->get(['id', 'kind', 'name', 'shortcut', 'subject', 'body', 'attachment', 'updatedAt'])
+            ->map(static fn (MessageTemplate $t) => array_merge($t->toArray(), ['attachment' => is_array($t->attachment) ? ['name' => $t->attachment['name'] ?? 'arquivo'] : null]))->all();
     }
 
     /** @param array{kind: string, name: string, subject?: string|null, body: string} $b */
     public function createTemplate(array $b): MessageTemplate
     {
+        self::assertBody($b);
         if (MessageTemplate::query()->count() >= Schemas::MAX_TEMPLATES) {
             throw Errors::rule('MESSAGE_TEMPLATE_LIMIT', 'O escritório pode ter até '.Schemas::MAX_TEMPLATES.' modelos de mensagem.');
         }
@@ -71,6 +73,7 @@ class MessagesService
     public function updateTemplate(string $id, array $b): MessageTemplate
     {
         $t = $this->template($id);
+        self::assertBody($b, $t->attachment);
         $before = ['kind' => $t->kind, 'name' => $t->name, 'subject' => $t->subject, 'body' => $t->body];
         $attachment = $t->attachment;
         self::uniqueShortcut(static fn () => $t->update(self::templateData($b) + ($b['kind'] === 'QUICK' ? [] : ['attachment' => null])));
@@ -102,6 +105,14 @@ class MessagesService
             return $save();
         } catch (UniqueConstraintViolationException) {
             throw Errors::field('shortcut', 'Já existe uma resposta rápida com este atalho.');
+        }
+    }
+
+    /** Só a resposta rápida com anexo fica sem texto. @param array<string, mixed> $b */
+    private static function assertBody(array $b, mixed $attachment = null): void
+    {
+        if ($b['body'] === '' && ($b['kind'] !== 'QUICK' || ! is_array($attachment))) {
+            throw Errors::field('body', 'Obrigatório');
         }
     }
 

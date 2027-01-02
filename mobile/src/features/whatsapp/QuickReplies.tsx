@@ -1,4 +1,4 @@
-import { cleanShortcut, fileProblem, SHORTCUT_MAX } from '@orvya/shared/whatsapp';
+import { cleanShortcut, fileProblem, replyMax, replyTooLong, SHORTCUT_MAX } from '@orvya/shared/whatsapp';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
@@ -26,7 +26,7 @@ import { keys, useQuickReplies } from './api';
 import { InfoGroup, InfoScreen } from './InfoParts';
 import type { QuickReply } from './types';
 
-const BODY_MAX = 4000;
+const BODY_MAX = replyMax(false);
 const MAX_PHOTO_BYTES = 5 * 1_048_576;
 const SHORTCUT = /^[\p{L}\p{N}_.-]+$/u;
 const VARIABLES = [
@@ -268,8 +268,10 @@ export function QuickReplyForm({ draft, onClose }: { draft: ReplyDraft | null; o
     },
   });
   const submit = () => {
-    if (SHORTCUT.test(shortcut)) save.mutate();
-    else setErrors({ shortcut: 'Use letras, números, hífen, ponto ou sublinhado.' });
+    const tooLong = replyTooLong(body, !!attached);
+    if (!SHORTCUT.test(shortcut)) setErrors({ shortcut: 'Use letras, números, hífen, ponto ou sublinhado.' });
+    else if (tooLong) setErrors({ body: tooLong });
+    else save.mutate();
   };
   return (
     <Sheet open={!!draft} onClose={onClose} onClosed={() => setShown(null)} locked={save.isPending} tall>

@@ -55,7 +55,7 @@ Na mesma tela você escolhe se recebe as reações, se toca som e se a mensagem 
 
 ## Respostas rápidas
 
-Digite `/` na caixa de mensagem, ou na legenda ao enviar fotos e documentos, e escolha. O texto entra ali para você revisar; nada é enviado sozinho. Na legenda entra só o texto: o anexo da resposta rápida não vai junto. Para cadastrar, use **Nova resposta rápida**, no pé da lista. As que já existem no WhatsApp do celular não vêm para o Orvya.
+Digite `/` na caixa de mensagem, ou na legenda ao enviar fotos e documentos, e escolha. O texto entra ali para você revisar; nada é enviado sozinho. Na legenda entra só o texto: o anexo da resposta rápida não vai junto. Para cadastrar, use **Nova resposta rápida**, no pé da lista. O texto vai até 4.000 caracteres ou, com anexo, até 1.024. As que já existem no WhatsApp do celular não vêm para o Orvya.
 
 ## Orvya IA nas conversas
 

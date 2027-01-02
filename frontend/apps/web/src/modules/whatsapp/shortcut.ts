@@ -1,1 +1,1 @@
-export { cleanShortcut, SHORTCUT_MAX } from '@orvya/shared/whatsapp';
+export { cleanShortcut, replyMax, replyTooLong, SHORTCUT_MAX } from '@orvya/shared/whatsapp';

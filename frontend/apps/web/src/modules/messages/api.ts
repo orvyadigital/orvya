@@ -14,6 +14,8 @@ export interface MessageTemplate {
   shortcut?: string | null;
   subject: string | null;
   body: string;
+  /** Arquivo da resposta rápida, posto pela conversa. Ausente numa API anterior. */
+  attachment?: { name: string } | null;
 }
 
 export interface ContactMessage {

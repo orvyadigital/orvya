@@ -155,6 +155,7 @@ it('a resposta rápida começada pergunta antes de fechar; em branco ou salva, f
 
   await open();
   const body = () => screen.getByRole('textbox', { name: /^Texto/ }) as HTMLTextAreaElement;
+  expect(body().maxLength).toBe(4000);
   fireEvent.change(body(), { target: { value: 'O prazo corre.' } });
   fireEvent.keyDown(document, { key: 'Escape' });
   fireEvent.click(
@@ -171,5 +172,27 @@ it('a resposta rápida começada pergunta antes de fechar; em branco ou salva, f
   expect(post).toHaveBeenCalledWith(
     '/message-templates',
     expect.objectContaining({ name: 'Prazo', body: 'O prazo corre.' }),
+  );
+});
+
+it('a resposta rápida só com anexo mostra o arquivo e muda de nome sem texto', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({ id: 'q3' } as never);
+  const attachment = { name: 'tabela.pdf' };
+  mockGet({
+    '/message-templates': [{ id: 'q3', kind: 'QUICK', name: 'Tabela', subject: null, body: '', attachment }],
+  });
+  mount(<QuickRepliesTab />);
+  expect(await screen.findByText('tabela.pdf')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Editar Tabela' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Editar resposta rápida' }));
+  expect(dialog.getByText('tabela.pdf')).toBeTruthy();
+  expect(dialog.getByRole<HTMLTextAreaElement>('textbox', { name: /^Texto/ }).maxLength).toBe(1024);
+  fireEvent.change(dialog.getByRole('textbox', { name: /^Nome/ }), { target: { value: 'Honorários' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/message-templates/q3',
+      expect.objectContaining({ name: 'Honorários', body: '' }),
+    ),
   );
 });

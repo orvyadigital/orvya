@@ -60,6 +60,22 @@ class MessagesTest extends TestCase
         $this->assertSame(1, MessageTemplate::admin()->where('tenantId', $t['tenant']->id)->count());
     }
 
+    public function test_resposta_rapida_cabe_na_conversa_e_so_o_anexo_dispensa_o_texto(): void
+    {
+        $client = $this->createTenantWithOwner()['client'];
+        $quick = ['kind' => 'QUICK', 'name' => 'Tabela'];
+        $client->post('/message-templates', $quick + ['body' => str_repeat('a', 4001)])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'body');
+        $client->post('/message-templates', $quick + ['body' => ' '])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'body');
+        $client->post('/message-templates', ['name' => 'Modelo', 'body' => str_repeat('a', 5000)])->assertStatus(201);
+        $id = $client->post('/message-templates', $quick + ['body' => str_repeat('a', 4000)])->assertStatus(201)->json('id');
+        $client->put("/message-templates/$id", $quick + ['body' => ''])->assertStatus(422);
+
+        MessageTemplate::admin()->findOrFail($id)->update(['attachment' => ['key' => 'guardado', 'name' => 'tabela.pdf', 'size' => 10]]);
+        $client->put("/message-templates/$id", ['name' => 'Tabela de honorários', 'body' => ''] + $quick)->assertStatus(200);
+        $row = collect($client->get('/message-templates')->json())->firstWhere('id', $id);
+        $this->assertSame(['Tabela de honorários', '', ['name' => 'tabela.pdf']], [$row['name'], $row['body'], $row['attachment']]);
+    }
+
     public function test_email_com_variaveis_fica_no_historico_do_contato_e_do_processo(): void
     {
         $t = $this->createTenantWithOwner(['name' => 'Silva Advogados']);

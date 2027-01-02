@@ -70,6 +70,15 @@ test('o confirmar espera o atalho e a mensagem, e a nova resposta é enviada', a
   await waitFor(() => expect(server.sent('POST /quick-replies')).toHaveLength(1));
 });
 
+test('com anexo, o texto que não cabe na legenda não é salvo', async () => {
+  const attachment = { name: 'tabela.pdf', mime: 'application/pdf', type: 'document', size: 1000 };
+  await open('/conversas/respostas', [reply({ body: 'a'.repeat(1025), attachment })]);
+  await press(/^boasvindas: /);
+  await press('Salvar');
+  expect(await screen.findByText('O texto pode ter até 1.024 caracteres com o anexo.')).toBeTruthy();
+  expect(server.sent('POST /quick-replies/r1')).toEqual([]);
+});
+
 test('o confirmar espera também a mídia que ainda está chegando', async () => {
   const slow = slowPick();
   jest.spyOn(files, 'pickDocuments').mockReturnValue(slow.files);

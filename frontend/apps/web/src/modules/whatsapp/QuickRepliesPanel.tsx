@@ -26,9 +26,8 @@ import { EmojiPicker } from './EmojiPicker';
 import { fileProblem } from './format';
 import { FormattedLine, FormattedText } from './FormattedText';
 import { matchReplies } from './quickTrigger';
-import { cleanShortcut, SHORTCUT_MAX } from './shortcut';
+import { cleanShortcut, replyMax, replyTooLong, SHORTCUT_MAX } from './shortcut';
 
-const BODY_MAX = 4000;
 const SHORTCUT = /^[\p{L}\p{N}_.-]+$/u;
 const VARIABLES = [
   { token: '{{cliente.nome}}', label: 'Nome do cliente', sample: 'Maria Souza' },
@@ -191,6 +190,7 @@ function ReplyForm({ draft, onClose }: { draft: ReplyDraft; onClose: () => void 
   const picker = useRef<HTMLInputElement>(null);
   const emojiButton = useRef<HTMLSpanElement>(null);
   const kept = !file && !removed ? reply?.attachment : null;
+  const bodyMax = replyMax(!!(file || kept));
   const preview = useMemo(
     () => VARIABLES.reduce((text, v) => text.split(v.token).join(v.sample), body.trim()),
     [body],
@@ -199,7 +199,7 @@ function ReplyForm({ draft, onClose }: { draft: ReplyDraft; onClose: () => void 
   const insert = (text: string) => {
     const start = area.current?.selectionStart ?? body.length;
     const end = area.current?.selectionEnd ?? start;
-    setBody((body.slice(0, start) + text + body.slice(end)).slice(0, BODY_MAX));
+    setBody((body.slice(0, start) + text + body.slice(end)).slice(0, replyMax(false)));
     requestAnimationFrame(() => {
       area.current?.focus({ preventScroll: true });
       area.current?.setSelectionRange(start + text.length, start + text.length);
@@ -235,7 +235,9 @@ function ReplyForm({ draft, onClose }: { draft: ReplyDraft; onClose: () => void 
     const next: Record<string, string> = {};
     if (!shortcut) next.shortcut = 'Obrigatório';
     else if (!SHORTCUT.test(shortcut)) next.shortcut = 'Use letras, números, hífen, ponto ou sublinhado.';
+    const tooLong = replyTooLong(body, !!(file || kept));
     if (!body.trim() && !file && !kept) next.body = 'Escreva a mensagem ou anexe um arquivo.';
+    else if (tooLong) next.body = tooLong;
     setErrors(next);
     if (!Object.keys(next).length) save.mutate();
   };
@@ -286,14 +288,14 @@ function ReplyForm({ draft, onClose }: { draft: ReplyDraft; onClose: () => void 
           required
           htmlFor="qr-body"
           error={errors.body}
-          counter={{ value: body.length, max: BODY_MAX }}
+          counter={{ value: body.length, max: bodyMax }}
         >
           <Textarea
             ref={area}
             id="qr-body"
             rows={7}
             value={body}
-            maxLength={BODY_MAX}
+            maxLength={bodyMax}
             invalid={!!errors.body}
             onChange={(e) => setBody(e.target.value)}
           />
