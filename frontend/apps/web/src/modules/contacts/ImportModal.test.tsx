@@ -79,6 +79,25 @@ it('mapeia as colunas com prévia e envia o mapeamento escolhido', async () => {
   );
 });
 
+it('depois da coluna Z vem a AA, como na planilha', async () => {
+  const header = Array.from({ length: 28 }, (_, i) => `Coluna ${i + 1}`);
+  vi.spyOn(api, 'upload').mockResolvedValue({
+    header,
+    rows: [header],
+    total: 1,
+    mapping: { name: 0 },
+  } as never);
+  renderModal(<ImportModal onClose={vi.fn()} />);
+  await pick('contatos.csv');
+  fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
+  const select = (await screen.findByLabelText('Telefone')) as HTMLSelectElement;
+  expect([...select.options].slice(-3).map((option) => option.text)).toEqual([
+    'Z · Coluna 26',
+    'AA · Coluna 27',
+    'AB · Coluna 28',
+  ]);
+});
+
 it('sem a coluna do número CNJ, não deixa importar processos', async () => {
   vi.spyOn(api, 'upload').mockResolvedValue({
     header: ['Cliente'],

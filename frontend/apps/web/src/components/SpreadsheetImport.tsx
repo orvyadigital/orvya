@@ -28,8 +28,9 @@ export interface ImportOutcome {
 
 type Mapping = Record<string, number | ''>;
 
+/** A letra da coluna como na planilha: depois da Z vem a AA (a importação lê até 60 colunas). */
 const COLUMN_LETTER = (i: number) =>
-  String.fromCharCode(65 + (i % 26)) + (i >= 26 ? String(Math.floor(i / 26)) : '');
+  (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + (i % 26));
 
 /**
  * Importação de planilha (CSV ou XLSX) em três passos: arquivo (com o modelo para baixar), colunas (cada campo do
