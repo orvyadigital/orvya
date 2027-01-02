@@ -89,6 +89,22 @@ describe('destaques', () => {
     expect(marked(highlightSegments('Aguarde o prazo de manifestação.', { rules: true }))).toEqual([]);
   });
 
+  test.each([
+    'prazo improrrogável de 10 dias',
+    'prazo de até 5 dias',
+    'prazo de 15 (15) dias',
+    'prazo de vinte e cinco dias',
+    'prazo de 10 dias contínuos',
+  ])('marca as redações que o servidor também lê: %s', (phrase) => {
+    const segments = highlightSegments(`Manifeste-se no ${phrase}, sob pena de preclusão.`, { rules: true });
+    expect(marked(segments)).toEqual([['deadline', phrase]]);
+  });
+
+  test('o horário entra com a data, mesmo com o dia da semana no meio', () => {
+    const segments = highlightSegments('Audiência em 10/03/2027 (quarta-feira), 14h30.', { rules: true });
+    expect(marked(segments)).toEqual([['date', '10/03/2027 (quarta-feira), 14h30']]);
+  });
+
   test('marca o termo pesquisado, e no encontro de dois fica o que começa antes', () => {
     expect(marked(highlightSegments(text, { query: 'INTIMAÇÃO', rules: false }))).toEqual([
       ['match', 'Intimação'],

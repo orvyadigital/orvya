@@ -25,7 +25,7 @@ final class PublicationRules
         'cinquenta' => 50, 'sessenta' => 60, 'setenta' => 70, 'oitenta' => 80, 'noventa' => 90, 'cem' => 100, 'cento' => 100, 'duzentos' => 200, 'trezentos' => 300,
     ];
 
-    /** Palavras entre "prazo" e "de N dias" ("prazo comum e improrrogável de"); o destaque do texto no app usa as mesmas (publicationText.ts). */
+    /** Palavras entre "prazo" e "de N dias" ("prazo comum e improrrogável de"); o destaque do texto usa as mesmas (packages/shared/src/publications.ts). */
     private const DEADLINE_KINDS = 'legal|comum|sucessivo|improrrogavel|maximo|peremptorio|preclusivo|fatal|impreterivel|simples|razoavel|suplementar|adicional|derradeiro|ultimo|final|processual|novo';
 
     /** Contagem em dias de calendário. */

@@ -13,6 +13,18 @@ export function publicationDay(publishedAt: string): string {
   return (pure ? at : new Date(at.getTime() - 3 * 3_600_000)).toISOString().slice(0, 10);
 }
 
+/**
+ * O que a leitura destaca no texto da publicação: as expressões que as regras do servidor leem para sugerir atividades
+ * (PublicationRules::suggestFromText). "Prazo de 15 (quinze) dias úteis", com as variações da redação, e datas dd/mm/aaaa,
+ * com o horário quando vem logo depois (e não a duração nem a antecedência). Também a data por extenso.
+ */
+export const DEADLINE_IN_TEXT =
+  /prazo(?:[\s,]+(?:e\s+)?(?:legal|comum|sucessivo|improrrogável|improrrogavel|máximo|maximo|peremptório|peremptorio|preclusivo|fatal|impreterível|impreterivel|simples|razoável|razoavel|suplementar|adicional|derradeiro|último|ultimo|final|processual|novo))*[\s,]+de\s+(?:até\s+|ate\s+)?(?:\d{1,3}|[a-zà-ü]+(?:\s+e\s+[a-zà-ü]+){0,2})\s*(?:\(\s*(?:\d{1,3}|[a-zà-ü\s]+)\s*\)\s*)?dias?(?![a-zà-ü])(?:[\s,–—-]*\(?(?:contad[oa]s?\s+)?(?:em\s+dias\s+)?(?:úteis|uteis|corridos|contínuos|continuos|consecutivos|ininterruptos)\)?)?/giu;
+export const DATE_IN_TEXT =
+  /\b\d{2}\/\d{2}\/\d{4}(?:(?:(?!anteced|prazo|dura[çc]|toler)[^\d.;]){1,40}?(?:[01]?\d|2[0-3])\s*(?::\s*[0-5]\d(?!\d)|h(?:oras?|rs|s)?(?:[\s:]*(?:e\s+)?[0-5]\d(?:\s*m(?:in(?:utos)?)?)?)?(?![a-z0-9]))(?!(?:\s*(?:e\s+)?(?:\d{1,2}|meia))?(?:\s*m(?:in(?:utos)?)?)?\s+(?:de\s+(?:anteced|dura[çc])|antes|mais\s+cedo|reservad)))?/giu;
+export const LONG_DATE_IN_TEXT =
+  /\b\d{1,2}\s+de\s+(?:janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+\d{4}/giu;
+
 const suggestedDay = (x: PublicationSuggestion) => x.dueDate ?? x.startAt?.slice(0, 10) ?? '';
 
 /** Atos dos prazos sugeridos pelas regras (PublicationRules::DEADLINE_TOPICS). */

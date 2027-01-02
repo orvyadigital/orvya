@@ -1,3 +1,4 @@
+import { DATE_IN_TEXT, DEADLINE_IN_TEXT, LONG_DATE_IN_TEXT } from '@orvya/shared';
 import { parseHtml, type HtmlNode, type HtmlTag } from '@/lib/html';
 
 /** Leitura do texto de uma publicação: do conteúdo guardado ao que aparece na tela. As mesmas regras do web. */
@@ -59,14 +60,6 @@ export interface TextSegment {
   kind?: HighlightKind;
 }
 
-// As expressões que o servidor lê para sugerir atividades (PublicationRules::suggestFromText): "prazo de 15 (quinze) dias
-// úteis" e datas dd/mm/aaaa, com o horário quando vem logo depois. Também a data por extenso.
-const DEADLINE =
-  /prazo\s+(?:legal\s+|comum\s+|sucessivo\s+)?de\s+(?:\d{1,3}|[a-zà-ü]+)\s*(?:\([a-zà-ü\s]+\)\s*)?dias?(?:\s+(?:úteis|uteis|corridos))?/giu;
-const DATE = /\b\d{2}\/\d{2}\/\d{4}(?:,?\s+(?:às|as)\s+\d{1,2}\s*(?:h|:)\s*\d{0,2}(?:min)?)?/giu;
-const LONG_DATE =
-  /\b\d{1,2}\s+de\s+(?:janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+\d{4}/giu;
-
 /**
  * Trechos do texto com os destaques: o termo pesquisado na lista (`query`) e, com `rules`, os prazos e as datas. Quando
  * dois se sobrepõem, fica o que começa antes; no empate, o termo pesquisado.
@@ -83,9 +76,9 @@ export function highlightSegments(
   const term = query.trim();
   if (term.length >= 2) collect(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'), 'match', 0);
   if (rules) {
-    collect(DEADLINE, 'deadline', 1);
-    collect(DATE, 'date', 2);
-    collect(LONG_DATE, 'date', 2);
+    collect(DEADLINE_IN_TEXT, 'deadline', 1);
+    collect(DATE_IN_TEXT, 'date', 2);
+    collect(LONG_DATE_IN_TEXT, 'date', 2);
   }
   ranges.sort((a, b) => a.start - b.start || a.rank - b.rank || b.end - a.end);
   const segments: TextSegment[] = [];
