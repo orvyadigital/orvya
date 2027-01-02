@@ -7,6 +7,7 @@ use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
+use App\Core\Services\StorageService;
 use App\Models\CaptainAssistant;
 use App\Models\CaptainDocument;
 use App\Models\CaptainResponse;
@@ -463,8 +464,13 @@ class CaptainKnowledgeTest extends TestCase
         $outro = $t['client']->post('/captain/knowledge/assistants', ['name' => 'Para excluir'])->assertStatus(201);
         $t['client']->post('/captain/knowledge/assistants/'.$outro->json('id').'/scenarios', ['title' => 'Cliente pede andamento', 'instruction' => 'Consulte o processo e resuma o último andamento.'])->assertStatus(201);
         $t['client']->post('/captain/knowledge/assistants/'.$outro->json('id').'/responses', ['question' => 'Pergunta qualquer do escritório?', 'answer' => 'Resposta qualquer.'])->assertStatus(201);
+        $arquivo = $t['client']->post('/captain/knowledge/assistants/'.$outro->json('id').'/documents', ['kind' => 'UPLOAD', 'fileName' => 'manual.txt', 'mimeType' => 'text/plain', 'data' => base64_encode('Atendimento das 9h às 18h.')])->assertStatus(201);
+        $key = (string) CaptainDocument::admin()->where('id', $arquivo->json('id'))->value('storageKey');
+        $guardado = static fn () => rescue(static fn () => app(StorageService::class)->getBuffer($key), null, false);
+        $this->assertNotNull($guardado());
         $t['client']->del('/captain/knowledge/assistants/'.$outro->json('id'))->assertStatus(204);
         $this->assertSame(0, CaptainResponse::admin()->where('assistantId', $outro->json('id'))->count());
+        $this->assertNull($guardado(), 'o arquivo do documento sai do armazenamento');
     }
 
     public function test_cenarios_entram_nas_instrucoes_do_copilot_quando_ligados(): void

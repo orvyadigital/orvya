@@ -5,11 +5,14 @@ namespace App\Modules\Captain\Knowledge;
 use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
+use App\Core\Services\StorageService;
 use App\Models\CaptainAssistant;
 use App\Models\CaptainDocument;
 use App\Models\CaptainResponse;
 use App\Models\CaptainScenario;
 use App\Modules\Captain\Office\OfficePolicy;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Assistentes do Captain no escritório e os cenários de cada um, como no Captain do Chatwoot: o assistente guarda o
@@ -25,7 +28,7 @@ class AssistantService
 
     public const DEFAULT_NAME = 'Assistente do escritório';
 
-    public function __construct(private AuditService $audit, private OfficePolicy $policy) {}
+    public function __construct(private AuditService $audit, private OfficePolicy $policy, private StorageService $storage) {}
 
     /** O assistente padrão do escritório, criado na primeira chamada. */
     public function ensureDefault(): CaptainAssistant
@@ -149,8 +152,20 @@ class AssistantService
         if ($a->isDefault) {
             throw Errors::rule('CAPTAIN_ASSISTANT_DEFAULT', 'Este é o assistente padrão do escritório: escolha outro como padrão antes de excluí-lo.');
         }
-        // Os documentos, as FAQs e os cenários saem junto (ON DELETE CASCADE).
+        $documents = CaptainDocument::query()->where('assistantId', $a->id)->pluck('storageKey', 'id')->all();
+        // Os documentos, as FAQs e os cenários saem junto (ON DELETE CASCADE); o que eles guardam fora do banco sai aqui.
         $a->delete();
+        foreach ($documents as $documentId => $key) {
+            FaqGenerator::forget($documentId);
+            if ($key === null) {
+                continue;
+            }
+            try {
+                $this->storage->remove($key);
+            } catch (Throwable $e) {
+                Log::warning('Assistente: o arquivo do documento excluído continua no armazenamento', ['documento' => $documentId, 'arquivo' => $key, 'mensagem' => $e->getMessage()]);
+            }
+        }
         $this->audit->log(['action' => 'captain.assistant.delete', 'entity' => 'CaptainAssistant', 'entityId' => $id, 'before' => ['name' => $a->name]]);
     }
 

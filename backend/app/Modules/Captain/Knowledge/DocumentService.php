@@ -276,7 +276,7 @@ class DocumentService
             }
         }
         $d->delete();
-        $this->generator->forget($d->id);
+        FaqGenerator::forget($d->id);
         $this->audit->log(['action' => 'captain.document.delete', 'entity' => 'CaptainDocument', 'entityId' => $id, 'before' => ['title' => $d->title]]);
     }
 
@@ -370,7 +370,7 @@ class DocumentService
             throw $e;
         }
         if ($faqs === []) {
-            $this->generator->forget($d->id);
+            FaqGenerator::forget($d->id);
             $d->update(['status' => 'FAILED', 'error' => self::EMPTY]);
 
             return ['status' => 'EMPTY'];
@@ -383,7 +383,7 @@ class DocumentService
             'responseCount' => $written,
             'lastSyncedAt' => Carbon::now(),
         ]);
-        $this->generator->forget($d->id);
+        FaqGenerator::forget($d->id);
 
         return ['status' => 'READY', 'faqs' => $written];
     }

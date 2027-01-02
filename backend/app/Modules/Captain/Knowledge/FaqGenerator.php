@@ -122,7 +122,7 @@ class FaqGenerator
     }
 
     /** A leitura acabou e as perguntas estão na base (ou o documento saiu dela): a próxima começa do início. */
-    public function forget(string $documentId): void
+    public static function forget(string $documentId): void
     {
         Cache::forget(self::key($documentId));
     }
