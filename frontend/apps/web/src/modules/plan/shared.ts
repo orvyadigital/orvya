@@ -25,7 +25,7 @@ export const isInvoiceOpen = (invoice: Pick<PlanInvoice, 'status'>) =>
   (INVOICE_OPEN as readonly string[]).includes(invoice.status);
 
 export interface SubscriptionView {
-  mode: 'SIMULATED' | 'SANDBOX' | 'PRODUCTION';
+  mode: 'SIMULATED' | 'SANDBOX' | 'PRODUCTION' | 'DISCONNECTED';
   /** A API aceita o cartão digitado no Orvya (`POST /subscription/invoices/:id/card`); ausente nas versões anteriores. */
   cardInApp?: boolean;
   tenant: {

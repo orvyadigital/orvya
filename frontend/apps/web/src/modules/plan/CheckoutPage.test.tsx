@@ -156,6 +156,15 @@ function fillCard(number = '4539656048392220') {
   fireEvent.change(field(/Número do endereço/), { target: { value: '100' } });
 }
 
+it('sem a conexão com o provedor, diz que a contratação está indisponível, e não que é um teste', async () => {
+  renderPage(undefined, (path) =>
+    path === '/subscription/checkout/preview' ? preview({ mode: 'DISCONNECTED' }) : undefined,
+  );
+  expect(await screen.findByText('Contratação indisponível no momento')).toBeTruthy();
+  expect(screen.queryByText(/^Ambiente/)).toBeNull();
+  expect((await payButton()).hasAttribute('disabled')).toBe(true);
+});
+
 describe('cupom no checkout', () => {
   it('aplica, mostra o desconto sem aviso de condições alteradas e pode remover', async () => {
     renderPage();

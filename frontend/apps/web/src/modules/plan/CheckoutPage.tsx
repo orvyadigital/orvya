@@ -610,6 +610,8 @@ function Checkout({
     Number(quote.data?.discount ?? 0) - Number(quote.data?.coupon?.discount ?? 0),
   );
   const mode = quote.data?.mode ?? view.mode;
+  // Sem a conexão com o provedor não há como emitir a cobrança; o plano sem cobrança continua podendo ser ativado.
+  const unavailable = quote.data?.mode === 'DISCONNECTED' && !registered && !free;
   const lines: SummaryLine[] = [];
   if (registered || quote.data) {
     lines.push([
@@ -684,7 +686,12 @@ function Checkout({
               ]}
             />
           )}
-          {mode !== 'PRODUCTION' && !paid && (
+          {unavailable && !paid && (
+            <Banner tone="warning" title="Contratação indisponível no momento">
+              Não é possível emitir a cobrança agora. Tente mais tarde ou fale com o suporte.
+            </Banner>
+          )}
+          {(mode === 'SIMULATED' || mode === 'SANDBOX') && !paid && (
             <Banner
               tone="info"
               title={mode === 'SIMULATED' ? 'Ambiente de demonstração' : 'Ambiente sandbox'}
@@ -909,7 +916,7 @@ function Checkout({
               size="lg"
               icon={<Icon name="lock" />}
               loading={busy}
-              disabled={registered ? stuck : !quoteReady}
+              disabled={registered ? stuck : !quoteReady || unavailable}
             >
               {paying ? 'Processando pagamento…' : ctaLabel}
             </Button>
