@@ -62,7 +62,8 @@ class MetricsService
         $paying = $this->paying();
         $monthStart = self::monthStart(substr(B::todaySP(), 0, 7));
         $invoices = static fn () => PlatformInvoice::admin()->whereHas('subscription.tenant', static fn ($t) => $t->whereNull('deletedAt'));
-        $received = $invoices()->whereIn('status', B::PAID_STATUSES)->where('paidAt', '>=', $monthStart);
+        // O que entrou no mês continua contando depois da exclusão do escritório, como nas métricas e no painel.
+        $received = PlatformInvoice::admin()->whereIn('status', B::PAID_STATUSES)->where('paidAt', '>=', $monthStart);
         $open = $invoices()->whereIn('status', array_values(array_diff(B::OPEN_STATUSES, ['OVERDUE'])));
         $overdue = $invoices()->where('status', 'OVERDUE');
         $money = static fn ($v) => number_format((float) $v, 2, '.', '');

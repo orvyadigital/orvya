@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\OutboundMessage;
 use App\Models\PlatformInvoice;
+use App\Models\Tenant;
 use App\Modules\Subscription\BillingUtil as B;
 use App\Modules\Superadmin\OverviewService;
 use Tests\TestCase;
@@ -60,6 +61,11 @@ class FaturaPlataformaDinheiroTest extends TestCase
             $this->assertEqualsWithDelta(200.0, $valor - $antes[$onde], 0.001, $onde);
         }
         $this->fatura($t['first'])->update(['refundedValue' => '100.00']);
+        foreach ($mes() as $onde => $valor) {
+            $this->assertEqualsWithDelta(100.0, $valor - $antes[$onde], 0.001, $onde);
+        }
+        // O escritório excluído depois não leva embora o dinheiro que já entrou.
+        Tenant::admin()->where('id', $t['tenant']->id)->update(['deletedAt' => now()]);
         foreach ($mes() as $onde => $valor) {
             $this->assertEqualsWithDelta(100.0, $valor - $antes[$onde], 0.001, $onde);
         }
