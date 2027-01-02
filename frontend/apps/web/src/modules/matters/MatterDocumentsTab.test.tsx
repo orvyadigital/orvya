@@ -119,6 +119,8 @@ it.each(['FILE', 'LINK'])(
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith('/documents/doc'));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['documents'] }));
+    // A quantidade na aba da ficha acompanha a lista.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['matters', 'matter', 'overview'] });
     expect(
       (screen.getByRole('checkbox', { name: 'Selecionar doc' }) as HTMLInputElement).getAttribute(
         'aria-checked',

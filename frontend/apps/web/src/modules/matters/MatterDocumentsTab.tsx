@@ -134,7 +134,11 @@ export function MatterDocumentsTab({
               ]
             : []),
         ]}
-        onBulkComplete={() => qc.invalidateQueries({ queryKey: ['documents'] })}
+        onBulkComplete={() => {
+          void qc.invalidateQueries({ queryKey: ['documents'] });
+          // A quantidade ao lado do nome da aba vem da ficha do processo.
+          void qc.invalidateQueries({ queryKey: ['matters', matterId, 'overview'] });
+        }}
         caption="Documentos do processo"
         rows={rows}
         loading={list.isLoading || list.isPlaceholderData}
