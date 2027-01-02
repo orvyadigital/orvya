@@ -29,8 +29,8 @@ import type { Credentials, FailedSend, FailureFilters } from './types';
 // Peças comuns das páginas WhatsApp e SMS do ODSign.
 
 /**
- * `useOdsAction` que relê as telas também quando o ODSign recusa: várias ações destes canais fazem parte do pedido e
- * respondem com o que faltou (criar os modelos recomendados, atualizar o saldo, testar a conexão).
+ * `useOdsAction` que relê as telas em toda recusa, mesmo a que aponta um campo: várias ações destes canais fazem parte do
+ * pedido e respondem com o que faltou (criar os modelos recomendados, atualizar o saldo, testar a conexão).
  */
 export function useMessageAction() {
   const { run: send, ...rest } = useOdsAction();

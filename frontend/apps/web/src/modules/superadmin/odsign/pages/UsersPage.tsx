@@ -20,7 +20,7 @@ import { ErrorCard } from '../../ui';
 import { FilterSectionLayout } from '../../kit';
 import { useOds, useOdsPage, type OdsPage } from '../client';
 import { odsPath } from '../paths';
-import { loadOdsAccounts, OdsBadge, OdsPagination, useOdsFilters } from '../ui';
+import { loadOdsAccounts, OdsBadge, OdsPagination, useOdsFilters, useOdsSelection } from '../ui';
 import { odsUserStatus, useOdsUserActions, type OdsUserBulk } from '../shared/actions';
 import { ImpersonateModal, MoveUsersModal, UserDrawer } from '../shared/drawers';
 import { CustomersHeader } from '../shared/CustomersHeader';
@@ -41,11 +41,11 @@ export default function UsersPage() {
   const q = useOdsPage<Props>('/usuarios', f.query);
   const { canWrite } = useOds();
   const actions = useOdsUserActions();
-  const [selected, setSelected] = useState<string[]>([]);
+  const p = q.data;
+  const [selected, setSelected] = useOdsSelection(p?.users.data);
   const [editing, setEditing] = useState<OdsUserRow | 'new' | null>(null);
   const [impersonating, setImpersonating] = useState<OdsImpersonateTarget | null>(null);
   const [moving, setMoving] = useState(false);
-  const p = q.data;
   const account =
     f.values.account && p?.filters.account_name
       ? { id: Number(f.values.account), name: p.filters.account_name }

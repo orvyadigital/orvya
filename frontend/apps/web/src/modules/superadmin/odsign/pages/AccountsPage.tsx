@@ -20,7 +20,7 @@ import { ErrorCard } from '../../ui';
 import { FilterSectionLayout } from '../../kit';
 import { useOds, useOdsPage, type OdsPage } from '../client';
 import { odsPath } from '../paths';
-import { OdsBadge, OdsPagination, useOdsFilters } from '../ui';
+import { OdsBadge, OdsPagination, useOdsFilters, useOdsSelection } from '../ui';
 import { useOdsAccountActions } from '../shared/actions';
 import { AccountDrawer } from '../shared/drawers';
 import { CustomersHeader } from '../shared/CustomersHeader';
@@ -49,9 +49,9 @@ export default function AccountsPage() {
   const { canWrite } = useOds();
   const actions = useOdsAccountActions();
   const navigate = useNavigate();
-  const [selected, setSelected] = useState<string[]>([]);
-  const [editing, setEditing] = useState<OdsAccountRow | 'new' | null>(null);
   const p = q.data;
+  const [selected, setSelected] = useOdsSelection(p?.accounts.data);
+  const [editing, setEditing] = useState<OdsAccountRow | 'new' | null>(null);
   const filter = (patch: Parameters<typeof f.set>[0]) => {
     setSelected([]);
     f.set(patch);

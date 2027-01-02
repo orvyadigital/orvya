@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, Button, Pagination, type AcOption, type BadgeTone } from '@orvya/ui';
 import { api } from '@/lib/api';
@@ -71,6 +71,16 @@ export function useOdsFilters<K extends string>(keys: readonly K[], keep: readon
   );
   const query = useMemo<OdsQuery>(() => ({ ...values, ...(page > 1 ? { page } : {}) }), [values, page]);
   return { values, page, query, set, clear, active: clearable.some((k) => values[k]) };
+}
+
+/** As linhas marcadas de uma lista. A que sai dela, excluída ou fora do filtro depois de uma mudança, deixa de contar. */
+export function useOdsSelection(rows: readonly { id: number }[] | undefined) {
+  const [marked, setSelected] = useState<string[]>([]);
+  const selected = useMemo(
+    () => marked.filter((id) => rows?.some((row) => String(row.id) === id)),
+    [marked, rows],
+  );
+  return [selected, setSelected] as const;
 }
 
 /** Paginação de uma lista do ODSign (o tamanho da página é o de lá). */

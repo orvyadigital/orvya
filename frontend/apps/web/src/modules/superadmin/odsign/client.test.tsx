@@ -75,6 +75,18 @@ describe('ações no ODSign', () => {
     expect(http.response).toHaveBeenCalledTimes(1);
   });
 
+  it('na recusa sem campo a corrigir, relê as páginas: uma parte pode ter sido feita', async () => {
+    const reread = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    const refusal = '3 contas excluídas. 1 não foi excluída.';
+    http.response.mockRejectedValue(new ApiError(422, 'VALIDATION_ERROR', refusal, { fieldErrors: [] }));
+    open();
+    fireEvent.click(screen.getByText('Excluir'));
+    expect(await screen.findByText(refusal)).toBeTruthy();
+    expect(reread).toHaveBeenCalledWith({ queryKey: ['ods', 'page'] });
+    expect(http.response).toHaveBeenCalledTimes(1);
+    reread.mockRestore();
+  });
+
   it.each([
     ['o ODSign não confirma', new ApiError(502, 'UPSTREAM_ERROR', 'Sem resposta.')],
     ['a conexão cai', new TypeError('Failed to fetch')],

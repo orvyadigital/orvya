@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Badge,
@@ -13,7 +12,7 @@ import {
 } from '@orvya/ui';
 import { money, plural } from '@/lib/format';
 import { FilterSectionLayout } from '../../kit';
-import { ODS_KEY, useOds } from '../client';
+import { useOds } from '../client';
 import { odsPath } from '../paths';
 import { OdsKpis, OdsPagination } from '../ui';
 import { useOdsAsk } from '../shared/actions';
@@ -54,7 +53,6 @@ export function UsageTab({
 }) {
   const { has, canWrite } = useOds();
   const { askRun, pending } = useOdsAsk();
-  const client = useQueryClient();
   const navigate = useNavigate();
   const { stats, counts } = usage;
   const clear = () => f.set({ usage_q: null, usage_page: null });
@@ -74,8 +72,8 @@ export function UsageTab({
     { label: USAGE_KIND[i.kind], value: monthName(i.month) },
     { label: 'Total', value: money(i.total) },
   ];
-  const charge = async (i: UsageInvoiceRow) => {
-    await askRun(
+  const charge = (i: UsageInvoiceRow) =>
+    askRun(
       {
         title: 'Cobrar esta fatura agora?',
         details: about(i),
@@ -87,9 +85,6 @@ export function UsageTab({
       'POST',
       `/cobrancas/uso/${i.id}/cobrar`,
     );
-    // O cartão recusado também muda a fatura (tentativas e próxima data).
-    void client.invalidateQueries({ queryKey: [...ODS_KEY, 'page', '/cobrancas'] });
-  };
   const waive = (i: UsageInvoiceRow) =>
     askRun(
       {

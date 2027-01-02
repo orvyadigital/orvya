@@ -250,7 +250,8 @@ const UNCONFIRMED =
 
 /**
  * Uma ação no ODSign: avisa o andamento, mostra a mensagem de lá, pede "Confirme que é você" quando precisa (e repete o pedido),
- * guarda os erros por campo em `errors` e relê as telas do ODSign. Devolve o resultado, ou null se não deu certo.
+ * guarda os erros por campo em `errors` e relê as telas do ODSign, também na falha que não aponta um campo. Devolve o
+ * resultado, ou null se não deu certo.
  */
 export function useOdsAction() {
   const toast = useToast();
@@ -301,9 +302,11 @@ export function useOdsAction() {
         // A entrada venceu no meio: a página volta a pedir a conta do ODSign.
         if (e instanceof ApiError && ['ODSIGN_SIGN_IN', 'ODSIGN_OFF'].includes(e.code))
           void client.invalidateQueries({ queryKey: [...ODS_KEY, 'connection'] });
-        // Sem confirmação, as páginas são relidas: é nelas que a pessoa confere antes de repetir.
+        // Sem confirmação, é nas páginas relidas que a pessoa confere antes de repetir. Na recusa, uma parte pode ter sido
+        // feita: um lote com uma conta que fica, uma cobrança que o cartão não aceitou.
         const unconfirmed = unanswered(e);
-        if (unconfirmed) void client.invalidateQueries({ queryKey: [...ODS_KEY, 'page'] });
+        if (!(e instanceof ApiError) || !Object.keys(e.fieldErrors).length)
+          void client.invalidateQueries({ queryKey: [...ODS_KEY, 'page'] });
         toast.error(unconfirmed ? UNCONFIRMED : errorMessage(e), { id });
         return null;
       } finally {
