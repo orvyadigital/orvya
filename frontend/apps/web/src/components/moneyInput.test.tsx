@@ -129,6 +129,14 @@ it('telefone, CEP, CPF e CNPJ formatam ao digitar ou colar', () => {
   expect(masks.cpfCnpj('11.222.333/0001-81')).toBe('11.222.333/0001-81');
 });
 
+it('um dígito a mais no telefone do DDD 55 é ignorado, e o DDI colado continua saindo', () => {
+  expect(masks.phone('(55) 99999-88881')).toBe('(55) 99999-8888');
+  expect(masks.phone('(551) 99999-8888')).toBe('(55) 19999-9888');
+  expect(masks.phone('+55 (55) 99999-8888')).toBe('(55) 99999-8888');
+  expect(masks.phone('5545999998888')).toBe('(45) 99999-8888');
+  expect(masks.phone('(55) 45 3333-4444')).toBe('(45) 3333-4444');
+});
+
 it('CNPJ alfanumérico: aceita letras, passa a maiúsculas e só dígitos no fim', () => {
   expect(masks.cnpj('12abc34501de35')).toBe('12.ABC.345/01DE-35');
   expect(masks.cnpj('12.abc.345/01de-3x')).toBe('12.ABC.345/01DE-3');
