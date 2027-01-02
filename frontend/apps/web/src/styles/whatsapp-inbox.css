@@ -261,6 +261,7 @@
   pointer-events: auto;
 }
 .wa-card:is([data-picking], [data-picked], :has(> .wa-card-check:focus-within)) .wa-card-face,
+.wa-card[data-menu] .wa-card-time,
 .wa-card:has(> .wa-card-actions:is(:focus-within, :has([aria-expanded='true']))) .wa-card-time {
   visibility: hidden;
 }
