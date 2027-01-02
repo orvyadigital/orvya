@@ -57,16 +57,17 @@ function setup() {
       </FeedbackProvider>
     </QueryClientProvider>,
   );
-  return { onClose, search: screen.getByRole('combobox', { name: 'Procurar modelo' }) };
+  return { onClose, list: screen.getByRole('listbox', { name: 'Modelos' }) };
 }
 
-it('lista só os aprovados, procura e escolhe com Enter, sem enviar', async () => {
+it('lista só os aprovados, sem pesquisa, e escolhe com as setas e Enter, sem enviar', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
-  const { search } = setup();
+  const { list } = setup();
   expect(await screen.findAllByRole('option')).toHaveLength(2);
-  fireEvent.change(search, { target: { value: 'audiencia' } });
-  expect(screen.getAllByRole('option')).toHaveLength(1);
-  fireEvent.keyDown(search, { key: 'Enter' });
+  expect(screen.queryByRole('combobox')).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(list));
+  fireEvent.keyDown(list, { key: 'ArrowDown' });
+  fireEvent.keyDown(list, { key: 'Enter' });
   const dialog = await screen.findByRole('dialog', { name: 'Lembrete de audiência' });
   expect(dialog.textContent).toContain('Sua audiência é amanhã.');
   expect(post).not.toHaveBeenCalled();
@@ -91,9 +92,9 @@ it('o envio leva os campos, e Voltar reabre a lista', async () => {
 });
 
 it('Escape e o clique fora fecham a lista', async () => {
-  const { onClose, search } = setup();
+  const { onClose, list } = setup();
   await screen.findAllByRole('option');
-  fireEvent.keyDown(search, { key: 'Escape' });
+  fireEvent.keyDown(list, { key: 'Escape' });
   expect(onClose).toHaveBeenLastCalledWith(true);
   fireEvent.pointerDown(document.body);
   expect(onClose).toHaveBeenCalledTimes(2);

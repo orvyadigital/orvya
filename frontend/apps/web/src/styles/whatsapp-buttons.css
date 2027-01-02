@@ -143,6 +143,10 @@
     ):is(:hover:not(:disabled), [aria-expanded='true']) {
     background: var(--wa-button-hover) !important;
   }
+  /* No pé das listas sobre a caixa (modelos e respostas rápidas), sem fundo até o mouse chegar (02/01/2027, pedido do dono). */
+  .wa-chat .wa-list-foot [data-slot='button'][data-variant='ghost'][data-size='sm']:not(:hover) {
+    background: transparent !important;
+  }
   :is(.wa-chat, .wa-dialog)
     [data-slot='button'][data-variant='default']:not([data-size^='icon'], [data-size='inline']),
   .wa-notebox [data-slot='button'][data-variant='link'] {
