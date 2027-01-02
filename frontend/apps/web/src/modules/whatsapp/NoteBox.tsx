@@ -3,7 +3,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Icon, MentionInput, useToast, type MentionInputHandle } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { keys, usePeople, type ConversationEvent } from './api';
-import { ExpandButton, type BoxSize } from './BoxCard';
 import { getDraft, setDraft } from './drafts';
 import { EmojiPicker } from './EmojiPicker';
 import { Inserters } from './Inserters';
@@ -12,15 +11,7 @@ const MAX_NOTE = 5000;
 const draftKey = (id: string) => `${id}:nota`;
 
 /** Nota interna: só a equipe vê, e o @ avisa a pessoa. Vale também com a janela de 24 horas fechada. */
-export function NoteBox({
-  conversationId: id,
-  active,
-  size,
-}: {
-  conversationId: string;
-  active: boolean;
-  size?: BoxSize;
-}) {
+export function NoteBox({ conversationId: id, active }: { conversationId: string; active: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
   const people = usePeople(id, active);
@@ -47,7 +38,6 @@ export function NoteBox({
       void qc.invalidateQueries({ queryKey: keys.lists });
       mentions.current = [];
       setText('');
-      size?.onExpand(false);
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -92,7 +82,6 @@ export function NoteBox({
             ]}
           />
         }
-        beside={size && <ExpandButton {...size} />}
       />
       <EmojiPicker
         anchor={emojiAnchor}

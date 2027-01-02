@@ -36,7 +36,6 @@ import { AssistantLogo } from '@/modules/captain/brand';
 import type { ConversationDetail, Message, QuickReply } from './api';
 import { AttachIcon } from './AttachIcon';
 import { AudioPlayer } from './AudioPlayer';
-import { ExpandButton, type BoxSize } from './BoxCard';
 import { getDraft, setDraft, watchDraft } from './drafts';
 import { EmojiPicker } from './EmojiPicker';
 import { FormatBar, styleOfKey } from './FormatBar';
@@ -51,7 +50,7 @@ import { useSlashReplies, type OpenReplies } from './useSlashReplies';
 import { MAX_SECONDS, useRecorder } from './useRecorder';
 
 /** Inserções na barra enquanto a pessoa não escolher as dela. */
-const PINNED = ['emoji', 'attach', 'voice', 'suggest'];
+const PINNED = ['emoji', 'attach', 'suggest'];
 
 const MAX_FILES = 10;
 const MAX_TEXT = 4096;
@@ -82,12 +81,10 @@ export interface ComposerProps {
   onSentThen?: (then: SentThen) => void;
   /** A conversa abaixo do cabeçalho: recebe os arquivos arrastados e é coberta pela tela de envio. */
   stage?: HTMLElement | null;
-  /** Ampliar a caixa; ausente onde ela não cresce. */
-  size?: BoxSize;
 }
 
 /**
- * Caixa da resposta: o campo em cima e, embaixo, os comandos e as inserções que a pessoa fixou (Inserters), com o ampliar e o
+ * Caixa da resposta: o campo em cima e, embaixo, os comandos e as inserções que a pessoa fixou (Inserters), com o microfone e o
  * enviar à direita. Arquivos anexados abrem a tela de envio (SendStage).
  */
 export function Composer(props: ComposerProps) {
@@ -141,7 +138,6 @@ function Box({
   onManageReplies,
   onSentThen,
   stage,
-  size,
 }: ComposerProps) {
   const id = conversation.id;
   const qc = useQueryClient();
@@ -170,16 +166,11 @@ function Box({
   const lead = useRef<string | null>(null);
   const confirm = useConfirm();
   const recorder = useRecorder((message) => toast.error(message));
-  /** O painel das respostas rápidas fica na página: a janela ampliada sai da frente. */
-  const manageReplies: OpenReplies = (open) => {
-    size?.onExpand(false);
-    onManageReplies(open);
-  };
   const quick = useSlashReplies({
     conversationId: id,
     input,
     onInserted: (reply) => reply.attachment && setWithFile(reply),
-    onManage: manageReplies,
+    onManage: onManageReplies,
   });
   const mentions = useMentions({ conversation, input });
   const items: StageItem[] = [
@@ -192,12 +183,6 @@ function Box({
     })),
   ];
   const attached = items.length;
-  // Os arquivos abrem a tela de envio, que cobre a conversa: a janela da caixa sai da frente.
-  const onExpand = size?.onExpand;
-  const staged = attached > 0;
-  useEffect(() => {
-    if (staged) onExpand?.(false);
-  }, [staged, onExpand]);
   if (!items.some((i) => i.id === lead.current)) lead.current = items[0]?.id ?? null;
   const captionOf = (itemId: string) =>
     captions[itemId] ?? (itemId === lead.current && !withFile ? text : '');
@@ -338,7 +323,6 @@ function Box({
     mentions.hide();
     setDraft(id, '');
     onReplyDone();
-    onExpand?.(false);
   };
 
   /** Um arquivo por mensagem, como no aplicativo, cada um com a legenda dele; a resposta cita na primeira. */
@@ -473,17 +457,6 @@ function Box({
       disabled: full,
       run: () => pickFrom(source),
     })),
-    // A voz vai sozinha: com texto na caixa, o microfone espera.
-    {
-      key: 'voice',
-      label: 'Gravar mensagem de voz',
-      icon: <Icon name="microphone" />,
-      disabled: !!text.trim() || !!withFile,
-      run: () => {
-        setEmoji(false);
-        void recorder.start();
-      },
-    },
     // Só com a caixa vazia: a sugestão é a mensagem inteira.
     ...(canSuggest && (!text.trim() || suggest.isPending)
       ? [
@@ -503,10 +476,7 @@ function Box({
             key: 'template',
             label: 'Enviar modelo',
             icon: <Icon name="whatsapp" />,
-            run: () => {
-              onExpand?.(false);
-              onTemplate();
-            },
+            run: onTemplate,
           },
         ]
       : []),
@@ -691,7 +661,19 @@ function Box({
           <Inserters box="reply" pinned={PINNED} items={inserters} />
         </PromptInputTools>
         <div data-composer-area="submit" className="flex items-center gap-1">
-          {size && <ExpandButton {...size} />}
+          {/* A voz vai sozinha: com texto na caixa, o microfone espera. */}
+          <IconButton
+            label="Gravar mensagem de voz"
+            size="icon-xs"
+            className="no-fill wa-mini-button"
+            disabled={!!text.trim() || !!withFile}
+            onClick={() => {
+              setEmoji(false);
+              void recorder.start();
+            }}
+          >
+            <Icon name="microphone" />
+          </IconButton>
           <div className="wa-send">
             <PromptInputSubmit title={undefined} disabled={!canSend} size="sm">
               Enviar

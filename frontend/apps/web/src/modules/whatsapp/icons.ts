@@ -8,8 +8,8 @@ import { PIN_PATH } from '@/components/PinIcon';
  * conversa, nos menus e no visualizador (`IconSetProvider` em ConversationsPage); os nomes que faltam seguem o catálogo do app.
  *
  * Alguns nomes do catálogo não têm aqui o desenho que o nome diz: `share-alt` é o encaminhar, `expand` é o aumentar o zoom,
- * `times-circle` é o limpar conversa, `archive` é o fechar conversa, `inbox` também é o reabrir, `sort-desc` é a seta das
- * escolhas, e `external-link` e `window-minimize` aumentam e diminuem a caixa de resposta.
+ * `times-circle` é o limpar conversa, `archive` é o fechar conversa, `inbox` também é o reabrir, e `sort-desc` é a seta das
+ * escolhas.
  */
 export const WHATSAPP_ICONS: IconSet = {
   viewBox: '0 0 24 24',
@@ -63,9 +63,6 @@ export const WHATSAPP_ICONS: IconSet = {
     list: 'M3 5h5v14H3zM10 5h11v14H10z',
     table: 'M3 5h5v14H3zM9.5 5h5v14h-5zM16 5h5v14h-5z',
     'sort-desc': 'M6 9l6 7 6-7z',
-    'external-link': 'M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z',
-    'window-minimize':
-      'M22 3.41L16.71 8.7 20 12h-8V4l3.29 3.29L20.59 2 22 3.41zM3.41 22l5.29-5.29L12 20v-8H4l3.29 3.29L2 20.59 3.41 22z',
 
     // Situação da mensagem
     // Os dois sinais são desenho do Orvya, de traço arredondado, na proporção dos do WhatsApp.

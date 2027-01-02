@@ -346,7 +346,7 @@ export function InboxCommandsProvider({
 /** Onde as teclas têm outro uso, e as camadas que ficam com todas elas. */
 const OWN_KEYS = 'input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"]';
 const LAYER =
-  '[data-overlay-layer], [role="dialog"]:not([data-floating], .wa-box-card), [role="alertdialog"], [role="menu"]';
+  '[data-overlay-layer], [role="dialog"]:not([data-floating]), [role="alertdialog"], [role="menu"]';
 
 interface Option {
   group: string;

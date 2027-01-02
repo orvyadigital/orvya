@@ -44,7 +44,6 @@ import {
   type Summary,
 } from './api';
 import { closeNotifications } from './browserPush';
-import { BoxCard } from './BoxCard';
 import { Bubble } from './Bubble';
 import { Composer } from './Composer';
 import { ForwardModal, MAX_FORWARD } from './ForwardModal';
@@ -104,8 +103,6 @@ export function Thread({
     [messages, events, query.isSuccess, query.hasNextPage, records],
   );
   const commands = useInboxCommands();
-  const [expanded, setExpanded] = useState(false);
-  const size = { expanded, onExpand: setExpanded };
   const outbox = useOutbox(id);
   const toast = useToast();
   const context = useContextMenu();
@@ -380,7 +377,7 @@ export function Thread({
         )}
         {/* Escondida, e não desmontada, durante a escolha: o texto e os arquivos da caixa continuam lá. */}
         <div className="px-3 pb-3" hidden={picking}>
-          <BoxCard mode={writing} {...size}>
+          <div className="wa-box-card" data-mode={writing}>
             {canWrite && (
               <div className="wa-box-head">
                 <ModeMenu mode={mode} onMode={onMode} />
@@ -398,7 +395,7 @@ export function Thread({
             )}
             {canWrite && (
               <div className="wa-write" hidden={writing !== 'note'}>
-                <NoteBox conversationId={id} active={writing === 'note'} size={size} />
+                <NoteBox conversationId={id} active={writing === 'note'} />
               </div>
             )}
             {/* Escondida, e não desmontada, durante a nota, pelo mesmo motivo. */}
@@ -420,7 +417,6 @@ export function Thread({
                   onTemplate={qr ? undefined : () => onTemplates(true)}
                   onManageReplies={onManageReplies}
                   stage={picking || writing === 'note' ? null : stage}
-                  size={size}
                   onSentThen={(then) =>
                     then === 'close'
                       ? commands.change([conversation], { status: 'CLOSED' })
@@ -429,7 +425,7 @@ export function Thread({
                 />
               </Foot>
             </div>
-          </BoxCard>
+          </div>
         </div>
       </div>
       {viewing && (

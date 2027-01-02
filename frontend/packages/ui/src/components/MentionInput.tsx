@@ -67,7 +67,6 @@ export function MentionInput({
   textSubmit = false,
   submitting,
   tools,
-  beside,
   ref,
 }: {
   value: string;
@@ -84,9 +83,8 @@ export function MentionInput({
   submitLabel?: string;
   textSubmit?: boolean;
   submitting?: boolean;
-  /** Na linha do botão com texto: as ferramentas, à esquerda, e o que fica logo antes dele. */
+  /** Na linha do botão com texto: as ferramentas, à esquerda. */
   tools?: ReactNode;
-  beside?: ReactNode;
   ref?: Ref<MentionInputHandle>;
 }) {
   const toast = useToast();
@@ -329,7 +327,6 @@ export function MentionInput({
         <div data-slot="mention-input-actions" className="mt-2 flex items-center gap-1">
           {tools}
           <span className="ml-auto" />
-          {beside}
           <Button
             variant="link"
             size="sm"

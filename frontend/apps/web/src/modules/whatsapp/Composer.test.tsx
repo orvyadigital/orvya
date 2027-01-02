@@ -112,16 +112,9 @@ it('as ferramentas ficam embaixo do campo e, à direita, o enviar; com texto, a 
   const button = (name: string) => screen.getByRole('button', { name });
   const area = (name: string) =>
     button(name).closest('[data-composer-area]')?.getAttribute('data-composer-area');
-  for (const name of [
-    'Comandos',
-    'Emojis',
-    'Anexar arquivo',
-    'Gravar mensagem de voz',
-    'Sugerir resposta',
-    'Mais opções',
-  ])
+  for (const name of ['Comandos', 'Emojis', 'Anexar arquivo', 'Sugerir resposta', 'Mais opções'])
     expect(area(name)).toBe('tools');
-  expect(area('Enviar')).toBe('submit');
+  for (const name of ['Gravar mensagem de voz', 'Enviar']) expect(area(name)).toBe('submit');
   expect(button('Enviar').hasAttribute('disabled')).toBe(true);
   type('Olá');
   expect(button('Enviar').hasAttribute('disabled')).toBe(false);
@@ -346,7 +339,6 @@ it('o Mais opções traz todas as inserções, e o alfinete põe e tira cada uma
     'Fotos e vídeos',
     'Áudio',
     'Documento do Orvya',
-    'Gravar mensagem de voz',
     'Enviar modelo',
   ]);
   const pin = (name: string) => screen.getByRole('button', { name, hidden: true });
@@ -359,7 +351,6 @@ it('o Mais opções traz todas as inserções, e o alfinete põe e tira cada uma
   expect(inBar('Emojis')).toBeNull();
   expect(JSON.parse(localStorage.getItem('orvya.whatsapp.pins.reply')!)).toEqual([
     'attach',
-    'voice',
     'suggest',
     'replies',
   ]);

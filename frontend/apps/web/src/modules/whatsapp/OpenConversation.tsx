@@ -83,6 +83,7 @@ export function OpenConversation({
   const [records, setRecords] = useStoredFlag('orvya.whatsapp.records', false);
   const [mode, setMode] = useState<WriteMode>('reply');
   const panelId = useId();
+  const section = useRef<HTMLElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const [templates, setTemplates] = useState(false);
   const [replies, setReplies] = useState<{ draft: ReplyDraft | null } | null>(null);
@@ -100,8 +101,9 @@ export function OpenConversation({
   const write = (next: WriteMode) => {
     setMode(next);
     requestAnimationFrame(() =>
-      // No documento, e não na página: a caixa ampliada fica fora dela.
-      document.querySelector<HTMLElement>('.wa-write:not([hidden]) [contenteditable="true"]')?.focus(),
+      section.current
+        ?.querySelector<HTMLElement>('.wa-write:not([hidden]) [contenteditable="true"]')
+        ?.focus(),
     );
   };
   // Os comandos e os atalhos agem sobre a conversa da tela.
@@ -189,7 +191,7 @@ export function OpenConversation({
   );
   return (
     <>
-      <section aria-label={`Conversa com ${c.name}`} className="wa-panel wa-thread">
+      <section ref={section} aria-label={`Conversa com ${c.name}`} className="wa-panel wa-thread">
         <header className="wa-bar">
           <IconButton
             label={over ? 'Fechar a conversa aberta' : 'Voltar para a lista'}
