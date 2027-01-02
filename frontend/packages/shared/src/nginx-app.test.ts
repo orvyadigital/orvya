@@ -87,9 +87,9 @@ describe('modelo do proxy do servidor', () => {
     expect(block).toContain('access_log off;');
   });
 
-  it('atende só os hosts do app, sem o site nem o CORS da sessão', () => {
-    expect(host).not.toMatch(/server_name[^;]*\s(?:www\.)?orvya\.net[\s;]/);
-    expect(host).toMatch(/server_name app\.orvya\.net;/);
+  it('atende só o endereço do app, sem o site nem o CORS da sessão', () => {
+    // O Super Admin também: o serviço da CLI só aceita o endereço do APP_URL.
+    expect(new Set(host.match(/server_name [^;]+;/g))).toEqual(new Set(['server_name app.orvya.net;']));
     expect(host).not.toContain('$http_origin');
     expect(host).not.toContain('Access-Control-Allow-Origin');
     expect(read('host-proxy.conf')).not.toContain('Access-Control-Allow-Origin');

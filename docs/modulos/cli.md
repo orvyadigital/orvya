@@ -95,7 +95,7 @@ Quando a página disser que o servidor está em outra versão, rode o instalador
 |---|---|
 | O serviço não respondeu | `systemctl status orvya-cli` e `journalctl -u 'orvya-cli*'` |
 | O nginx ainda não encaminha | Colar o trecho no arquivo do site |
-| Instalado para outro endereço | Conferir o `APP_URL` do `.env` e instalar de novo |
+| Só atende o endereço do `APP_URL` | Abrir o Super Admin por esse endereço; se ele mudou no `.env`, instalar de novo |
 | Não reconheceu este aplicativo | A chave ou o relógio não confere: instalar de novo |
 | O servidor não abriu o terminal | O root sem senha ou o `su` recusado: `journalctl -u 'orvya-cli*'` |
 

@@ -163,7 +163,7 @@ function CliDoor({ path }: { path: string }) {
         );
       else if (status === 404)
         setFault(
-          'O serviço da CLI foi instalado para outro endereço. Confira o APP_URL e rode o instalador de novo.',
+          'O serviço da CLI só atende o endereço do APP_URL. Abra o Super Admin por ele ou, se ele mudou, rode o instalador de novo.',
         );
       else if (status === 403)
         setFault(
