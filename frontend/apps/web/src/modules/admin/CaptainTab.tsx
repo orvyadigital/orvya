@@ -151,9 +151,9 @@ export default function CaptainTab() {
   const [limit, setLimit] = useState('');
   const [saving, setSaving] = useState(false);
   const a = q.data;
-  useEffect(() => {
-    if (a) setLimit(a.monthlyCreditLimit != null ? String(a.monthlyCreditLimit) : '');
-  }, [a]);
+  const savedLimit = a?.monthlyCreditLimit ? String(a.monthlyCreditLimit) : '';
+  // Só quando o teto salvo muda: as outras opções da página salvam na hora e não apagam o teto que está sendo digitado.
+  useEffect(() => setLimit(savedLimit), [savedLimit]);
 
   const save = async (body: Record<string, unknown>, message: string) => {
     setSaving(true);
@@ -190,7 +190,6 @@ export default function CaptainTab() {
     );
 
   const u = a.usage;
-  const savedLimit = a.monthlyCreditLimit ? String(a.monthlyCreditLimit) : '';
   return (
     // Cada seção é um item do menu das configurações (adminTabs.tsx).
     <div className="flex min-w-0 flex-1 flex-col gap-5">

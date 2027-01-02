@@ -136,6 +136,17 @@ it('salva e limpa o teto de créditos do mês', async () => {
   await waitFor(() => expect(put).toHaveBeenCalledWith('/captain/account', { monthlyCreditLimit: 300 }));
 });
 
+it('trocar quem pode usar não apaga o teto que está sendo digitado', async () => {
+  open({}, '/app/config/captain/access');
+  const field = await screen.findByLabelText<HTMLInputElement>('Teto de créditos por mês');
+  vi.spyOn(api, 'put').mockResolvedValue({ ...ACCOUNT, members: 'ADMINS' } as never);
+  fireEvent.change(field, { target: { value: '500' } });
+  const admins = screen.getByLabelText('Só administradores');
+  fireEvent.click(admins);
+  await waitFor(() => expect(admins.getAttribute('aria-checked')).toBe('true'));
+  expect(field.value).toBe('500');
+});
+
 it('fora do plano, explica que o Orvya IA não está disponível', async () => {
   open({ available: false });
   expect(await screen.findByText(/não está disponível no plano do escritório/)).toBeTruthy();
