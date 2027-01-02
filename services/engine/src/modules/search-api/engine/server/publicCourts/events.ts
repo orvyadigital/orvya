@@ -390,11 +390,15 @@ export async function todayCount(court: PublicCourt): Promise<number> {
   return db.publicLookupEvent.count({ where: { court, kind: { not: 'TEST' }, createdAt: { gte: since } } });
 }
 
-/** Registros com mais de 2 anos saem (rotina de hora em hora do worker). */
+/**
+ * Registros com mais de 2 anos saem (rotina de hora em hora do worker). Os minutos das fontes do CNJ seguem o mesmo
+ * prazo, porque o painel também os soma em "Todo o período".
+ */
 export async function cleanupPublicEvents(): Promise<void> {
   const limit = new Date(Date.now() - 730 * 86_400_000);
   await db.publicLookupEvent.deleteMany({ where: { createdAt: { lt: limit } } });
   await db.captchaSolve.deleteMany({ where: { createdAt: { lt: limit } } });
+  await db.apiRateMetric.deleteMany({ where: { minute: { lt: limit } } });
   const ids = await db.publicCollection.findMany({
     where: { expiresAt: { lt: new Date(Date.now() - 7 * 86_400_000) } },
     select: { id: true },

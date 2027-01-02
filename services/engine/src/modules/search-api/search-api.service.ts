@@ -29,6 +29,7 @@ import {
 } from './engine/server/publicCourts/courtAccount';
 import { checkCaptchaBalance } from './engine/server/publicCourts/captcha';
 import { cleanupPublicEvents, type StatsPeriod } from './engine/server/publicCourts/events';
+import { cleanupRequestLeases } from './engine/server/cnj/coalescing';
 import { resetDjenClient, testDjen } from './engine/server/cnj/djen';
 import { runDailyList, testDailyList } from './engine/server/cnj/dailyList';
 import { clearJusbrRefusal, clearJusbrSession, keepJusbrSessionAlive } from './engine/server/jusbr/session';
@@ -60,7 +61,10 @@ export class SearchApiService {
     jobs.cron('searchApi.probes', '0 4 * * 1', () => this.probeCourts());
     jobs.cron('searchApi.probes.retry', '0 11,15 * * 1-5', () => this.retryDownCourts());
     jobs.cron('searchApi.metrics', '15 3 * * *', () => this.recordMetrics());
-    jobs.cron('searchApi.cleanup', '30 3 * * *', () => cleanupPublicEvents());
+    jobs.cron('searchApi.cleanup', '30 * * * *', async () => {
+      await cleanupPublicEvents();
+      await cleanupRequestLeases();
+    });
   }
   async weeklyOabRerun() {
     return (await getIntegration('JUSBR')).config.weeklyOabRerun === 'ON';

@@ -15,7 +15,7 @@ class SearchApiModule extends ServiceProvider
         'searchApi.probes' => '0 4 * * 1',
         'searchApi.probes.retry' => '0 11,15 * * 1-5',
         'searchApi.metrics' => '15 3 * * *',
-        'searchApi.cleanup' => '30 3 * * *',
+        'searchApi.cleanup' => '30 * * * *',
     ];
 
     public function boot(): void

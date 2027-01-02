@@ -196,7 +196,7 @@ Corpo: `{ context?, data? }`. Resposta: `{ result }`. Quem agenda é o Laravel, 
 | `searchApi.probes` | `0 4 * * 1` | Testa os conectores ativos |
 | `searchApi.probes.retry` | `0 11,15 * * 1-5` | Testa de novo os que estão em vermelho no painel |
 | `searchApi.metrics` | `15 3 * * *` | Grava métricas diárias |
-| `searchApi.cleanup` | `30 3 * * *` | Limpa eventos antigos |
+| `searchApi.cleanup` | `30 * * * *` | Limpa eventos antigos e as páginas do DJEN já usadas, vencidas há mais de uma hora |
 | `searchApi.publications` | `0 */2 * * *` | Captura publicações no DJEN e as põe na fila de avisos; devolve `synced` e `failed` (situação por pesquisa, gravada pelo Laravel) |
 
 ## Build e desenvolvimento

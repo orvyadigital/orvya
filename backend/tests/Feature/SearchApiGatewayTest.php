@@ -169,7 +169,7 @@ class SearchApiGatewayTest extends TestCase
         foreach ([
             'searchApi.publications' => '0 */2 * * *', 'searchApi.sessions' => '* * * * *', 'searchApi.captcha.balance' => '0 */6 * * *',
             'searchApi.dailyList' => '35 * * * *', 'searchApi.probes' => '0 4 * * 1', 'searchApi.probes.retry' => '0 11,15 * * 1-5', 'searchApi.quota.reconcile' => '0 */8 * * *',
-            'searchApi.metrics' => '15 3 * * *', 'searchApi.cleanup' => '30 3 * * *',
+            'searchApi.metrics' => '15 3 * * *', 'searchApi.cleanup' => '30 * * * *',
             'monitors.auto-import.recover' => '* * * * *', 'monitors.search.recover' => '* * * * *', 'monitors.sync' => '* * * * *', 'monitors.oab.weekly' => '0 5 * * 0',
         ] as $name => $pattern) {
             $this->assertSame($pattern, $crons[$name] ?? null, $name);

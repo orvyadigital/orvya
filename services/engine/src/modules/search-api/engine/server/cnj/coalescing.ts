@@ -28,6 +28,21 @@ export function requestFingerprint(parts: unknown): string {
 /** Maior resultado guardado para os consumidores sobrepostos (caracteres do JSON, ~4 MB). */
 const MAX_SHARED_RESULT_CHARS = 4 * 1024 * 1024;
 
+/** Limpeza em lotes pequenos (cada linha pode ter alguns MB); o que passar do teto sai na rodada seguinte. */
+const CLEANUP_BATCH = 200;
+const CLEANUP_MAX_BATCHES = 50;
+
+/** Apaga os resultados que já ninguém lê: valem segundos, e a folga de 1 hora deixa de fora a reserva em uso. */
+export async function cleanupRequestLeases(): Promise<void> {
+  for (let batch = 0; batch < CLEANUP_MAX_BATCHES; batch++) {
+    const removed = await db.$executeRaw`
+      DELETE FROM "ApiRequestLease" WHERE "key" IN (
+        SELECT "key" FROM "ApiRequestLease" WHERE "expiresAt" < now() - interval '1 hour'
+        ORDER BY "expiresAt" LIMIT ${CLEANUP_BATCH}::integer FOR UPDATE SKIP LOCKED)`;
+    if (removed < CLEANUP_BATCH) return;
+  }
+}
+
 /** Uma execução por consulta entre instâncias; resultados completos curtos, nunca erros/parciais. */
 export async function coalesceCnj<T>(
   service: CnjService,
