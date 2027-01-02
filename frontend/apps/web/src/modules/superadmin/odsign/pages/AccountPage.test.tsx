@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -18,6 +18,7 @@ vi.mock('@/lib/api', async (original) => {
 });
 afterEach(() => {
   cleanup();
+  http.response.mockReset();
   Object.assign(perms, { canWrite: true, canBillingRead: true, canPlatform: true });
 });
 
@@ -153,6 +154,10 @@ it('com uma ação da cobrança em andamento, as outras esperam a resposta', asy
   });
   await openMenu('Ações da cobrança de 10/12/2026');
   fireEvent.click(screen.getByRole('menuitem', { name: 'Reenviar link' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Reenviar o link da cobrança?' }));
+  expect(dialog.getByText('contato@example.test')).toBeTruthy();
+  expect(http.response).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByRole('button', { name: 'Reenviar link' }));
   await waitFor(() => expect(http.response).toHaveBeenCalledTimes(1));
   await openMenu('Ações da cobrança de 10/12/2026');
   const waits = (name: string) =>
@@ -160,6 +165,21 @@ it('com uma ação da cobrança em andamento, as outras esperam a resposta', asy
   for (const name of ['Reenviar link', 'Marcar como paga', 'Cancelar cobrança'])
     expect(waits(name), name).toBe(true);
   expect(waits('Abrir link de pagamento')).toBe(false);
+});
+
+it('o link de senha só sai depois de confirmar quem vai receber', async () => {
+  http.response.mockReturnValue(new Promise(() => {}));
+  open({ users: [ANA] }, 'users');
+  await openMenu('Ações para Ana Souza');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Enviar link de senha' }));
+  const dialog = within(
+    await screen.findByRole('dialog', { name: 'Enviar o link de senha para Ana Souza?' }),
+  );
+  expect(dialog.getByText('ana@example.test')).toBeTruthy();
+  expect(http.response).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByRole('button', { name: 'Enviar link' }));
+  await waitFor(() => expect(http.response).toHaveBeenCalledTimes(1));
+  expect(http.response.mock.calls[0]![1]).toContain('/usuarios/7/senha-link');
 });
 
 it('quem só consulta abre pela conta o acesso de atendimento, sem nada que mude a conta', async () => {

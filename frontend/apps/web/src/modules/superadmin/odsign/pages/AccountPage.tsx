@@ -581,7 +581,7 @@ function AccountDetail({
             rows={payments}
             rowKey={(x) => String(x.id)}
             getRowLabel={(x) => `cobrança de ${date(x.due_date)}`}
-            rowMenu={canBilling ? (x) => paymentActions.menu(x) : undefined}
+            rowMenu={canBilling ? (x) => paymentActions.menu(x, { email: a.email }) : undefined}
             rowMenuLabel={(x) => `Ações da cobrança de ${date(x.due_date)}`}
             empty={<EmptyState compact title="Nenhuma cobrança" />}
           />

@@ -56,7 +56,7 @@ export function useOdsAccountActions() {
         body: [
           ...(owed
             ? [
-                `Os ${money(owed)} de uso são dispensados. Para receber antes, cancele e use Cobrar já o uso, na aba Cobranças.`,
+                `Os ${money(owed)} de uso são dispensados. Para receber antes, cancele e use Cobrar já o uso, na aba Faturas.`,
               ]
             : []),
           ...DELETE_ACCOUNT,
@@ -129,7 +129,18 @@ export function useOdsUserActions() {
       confirm: 'Excluir',
       danger: true,
     })) && !!(await run('DELETE', `/usuarios/${u.id}`));
-  const resetLink = (u: { id: number }) => run('POST', `/usuarios/${u.id}/senha-link`);
+  const resetLink = async (u: Pick<OdsUserRow, 'id' | 'name' | 'email'>) =>
+    (await ask({
+      title: `Enviar o link de senha para ${u.name}?`,
+      details: [
+        { label: 'Usuário', value: u.name },
+        { label: 'E-mail', value: u.email },
+      ],
+      body: [
+        'A pessoa recebe um e-mail com o link para criar outra senha. Até ela criar, a de hoje continua valendo.',
+      ],
+      confirm: 'Enviar link',
+    })) && !!(await run('POST', `/usuarios/${u.id}/senha-link`));
   /** Menu ⋮ de um usuário de cliente, igual na lista, na conta e no perfil. Quem só consulta tem o que não muda nada. */
   const menu = (
     u: OdsUserRow,
@@ -263,8 +274,18 @@ export function useOdsPaymentActions() {
       confirm: 'Cancelar cobrança',
       danger: true,
     })) && !!(await run('POST', `/cobrancas/${p.id}/cancelar`));
-  /** Com uma ação em andamento, as que mudam ou reenviam a cobrança esperam a resposta. */
-  const menu = (p: OdsPayment, opts: { account?: boolean } = {}): MenuItem[] => {
+  const resend = async (p: OdsPayment, email?: string | null) =>
+    (await ask({
+      title: 'Reenviar o link da cobrança?',
+      details: [...about(p), ...(email ? [{ label: 'E-mail', value: email }] : [])],
+      body: ['O e-mail cadastrado na conta recebe agora o valor, o vencimento e o link de pagamento.'],
+      confirm: 'Reenviar link',
+    })) && !!(await run('POST', `/cobrancas/${p.id}/reenviar`));
+  /**
+   * Com uma ação em andamento, as que mudam ou reenviam a cobrança esperam a resposta. `email`: o da conta, quando a página o
+   * tem, para quem reenvia ver o destino.
+   */
+  const menu = (p: OdsPayment, opts: { account?: boolean; email?: string | null } = {}): MenuItem[] => {
     const link = !!p.invoice_url && !p.debiting;
     const open = !odsSettled(p) && !p.debiting;
     return [
@@ -277,7 +298,7 @@ export function useOdsPaymentActions() {
         label: 'Reenviar link',
         hidden: !link,
         disabled: pending,
-        onClick: () => void run('POST', `/cobrancas/${p.id}/reenviar`),
+        onClick: () => void resend(p, opts.email),
       },
       { label: 'Marcar como paga', hidden: !open, disabled: pending, onClick: () => void pay(p) },
       {
