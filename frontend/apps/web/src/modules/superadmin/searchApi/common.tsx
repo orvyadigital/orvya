@@ -111,6 +111,14 @@ const LABELS: Record<string, string> = {
   DONE: 'Concluída',
   RUNNING: 'Em execução',
 };
+const CAPTCHA_KINDS: Record<string, string> = {
+  IMAGE: 'Imagem',
+  TURNSTILE: 'Cloudflare Turnstile',
+  RECAPTCHA_V2: 'reCAPTCHA',
+  RECAPTCHA_V3: 'reCAPTCHA v3',
+  TENCENT: 'Tencent',
+};
+export const captchaKind = (value: string) => CAPTCHA_KINDS[value] ?? value;
 /** Em execução no azul de informação, como nos demais selos de situação do app (`StatusBadge`). */
 const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger' | 'info'> = {
   WORKING: 'success',

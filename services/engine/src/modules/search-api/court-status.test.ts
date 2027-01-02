@@ -5,6 +5,7 @@ type Row = Record<string, unknown>;
 let events: Row[] = [];
 let settings: Record<string, unknown> = {};
 let metrics: Row[] = [];
+let stats: Row[] = [];
 const refused: string[] = [];
 const testPublicCourt = vi.fn();
 
@@ -24,7 +25,7 @@ vi.mock('./engine/server/db', () => ({
   db: new Proxy({}, {
     get: (_, model: string) =>
       model === '$queryRaw'
-        ? async () => []
+        ? async (sql: TemplateStringsArray) => (sql.join('').includes('http_requests') ? stats : [])
         : new Proxy({}, {
             get: (__, method: string) => async (args: { where: Row & { key?: string }; take?: number }) => {
               if (model === 'publicLookupEvent' && method === 'findMany')
@@ -77,6 +78,7 @@ beforeEach(() => {
   events = [];
   settings = {};
   metrics = [];
+  stats = [];
   refused.length = 0;
   testPublicCourt.mockReset().mockResolvedValue({ ok: true, message: '', steps: [] });
 });
@@ -159,6 +161,22 @@ describe('nova verificação de dia', () => {
     expect(await service()['searchApi.probes']()).toEqual({ tested: 1 });
     expect(testPublicCourt).toHaveBeenCalledTimes(2);
   });
+});
+
+it('a medição diária guarda as consultas e as requisições de cada tribunal', async () => {
+  stats = [{ court: 'TJSP', total: 4, success: 3, errors: 1, http_requests: 9 }];
+  const upsert = async (args: { create: Row }) => void metrics.push(args.create);
+  const none = { findMany: async () => [], findFirst: async () => null };
+  const service = new SearchApiService(
+    { admin: { matter: none, processMonitoring: none, dailyListRun: none, qualityMetricDaily: { upsert } } } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    { cron: () => undefined } as never,
+  );
+  await service.recordMetrics();
+  const saved = (metric: string) => metrics.find((row) => row.scopeKey === 'TJSP' && row.metric === metric)?.value;
+  expect([saved('public_lookup_events'), saved('public_lookup_http_requests')]).toEqual([4, 9]);
 });
 
 it('saídas alternativas: singular e plural por extenso', async () => {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Banner, Card, EmptyState, Pagination, SearchBox, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
-import { BASE, QueryState, useData } from './common';
+import { BASE, QueryState, captchaKind, useData } from './common';
 type Metric = { value: number; sample: number } | null;
 type Court = {
   court: string;
@@ -37,6 +37,17 @@ const indicators: Record<string, string> = {
   unknownSecrecy: 'Sigilo sem identificação',
   dailyListOk: 'Lista diária',
 };
+/** As medições por dia vêm com o nome gravado no banco, e não com o do indicador. */
+const METRICS: Record<string, string> = {
+  completeness_index: 'completeness',
+  monitoring_age_p95_hours: 'monitoringP95',
+  oab_recall_chapman: 'oabRecall',
+  portfolio_recall: 'portfolioRecall',
+  unlinked_publication_numbers: 'unlinked',
+  daily_list_run_ok: 'dailyListOk',
+};
+const indicator = (key: string) => indicators[METRICS[key] ?? key] ?? key;
+const dayLabel = (day: string) => day.split('-').reverse().join('/');
 export default function CoveragePage() {
   const q = useData<Coverage>('/coverage');
   const [search, setSearch] = useState('');
@@ -78,18 +89,28 @@ export default function CoveragePage() {
       width: COLUMN_WIDTH.short,
       render: (r) =>
         r.captcha
-          ? `${r.captcha} · ${r.captchaAuto ? (r.captchaApproved ? 'Automático aprovado' : 'Sem aprovação') : 'Desligado'}`
+          ? `${captchaKind(r.captcha)} · ${r.captchaAuto ? (r.captchaApproved ? 'Automático aprovado' : 'Sem aprovação') : 'Desligado'}`
           : 'Sem desafio identificado',
     },
     {
       key: 'probe',
       header: 'Validação nesta instalação',
       render: (r) =>
-        r.probe ? `${r.probe.day} · ${r.probe.ok ? 'Funcionou' : 'Falhou'}` : 'Sem teste registrado',
+        r.probe
+          ? `${dayLabel(r.probe.day)} · ${r.probe.ok ? 'Funcionou' : 'Falhou'}`
+          : 'Sem teste registrado',
     },
   ];
   const monthly: Column<Monthly>[] = [
-    { key: 'court', header: 'Tribunal', render: (r) => <span className="font-medium">{r.court}</span> },
+    {
+      key: 'court',
+      header: 'Tribunal',
+      render: (r) => (
+        <span className="font-medium">
+          {d?.courts.find((court) => court.court === r.court)?.label ?? r.court}
+        </span>
+      ),
+    },
     {
       key: 'events',
       header: 'Consultas',
@@ -135,7 +156,7 @@ export default function CoveragePage() {
           <Card
             title="Indicadores das buscas"
             rows={Object.entries(d.indicators).map(([key, value]) => [
-              indicators[key] ?? key,
+              indicator(key),
               value
                 ? `${value.value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} · amostra ${value.sample.toLocaleString('pt-BR')}`
                 : 'Sem medição',
@@ -193,9 +214,9 @@ export default function CoveragePage() {
                   key: 'day',
                   header: 'Dia',
                   width: COLUMN_WIDTH.date,
-                  render: (r) => r.day.split('-').reverse().join('/'),
+                  render: (r) => dayLabel(r.day),
                 },
-                { key: 'metric', header: 'Indicador', render: (r) => indicators[r.metric] ?? r.metric },
+                { key: 'metric', header: 'Indicador', render: (r) => indicator(r.metric) },
                 {
                   key: 'value',
                   header: 'Valor',

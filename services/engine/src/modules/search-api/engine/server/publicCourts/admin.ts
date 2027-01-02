@@ -130,6 +130,7 @@ export async function publicCourtsOverview(period: StatsPeriod) {
       notFound: courtStats.notFound,
       errors: courtStats.errors,
       total: courtStats.total,
+      httpRequests: courtStats.httpRequests,
       officesServed: courtStats.officesServed,
       duplicatesAvoided: courtStats.duplicatesAvoided,
       captchaAvoided: courtStats.captchaAvoided,

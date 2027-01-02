@@ -10,6 +10,7 @@ import {
   SettingsForm,
   Status,
   TestButton,
+  captchaKind,
   number,
   periodOf,
   testRow,
@@ -64,7 +65,7 @@ export default function CaptchaPage() {
       render: (r) => <span className="whitespace-nowrap">{when(r.createdAt)}</span>,
     },
     { key: 'court', header: 'Tribunal', render: (r) => r.court ?? '—' },
-    { key: 'kind', header: 'Desafio', width: COLUMN_WIDTH.short, render: (r) => r.kind },
+    { key: 'kind', header: 'Desafio', width: COLUMN_WIDTH.short, render: (r) => captchaKind(r.kind) },
     {
       key: 'status',
       header: 'Situação',

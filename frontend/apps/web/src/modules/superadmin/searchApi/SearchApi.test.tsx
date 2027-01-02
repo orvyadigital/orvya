@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import SourcePage from './SourcePage';
 import OverviewPage from './OverviewPage';
 import BoardPage from './BoardPage';
+import CoveragePage from './CoveragePage';
 import CredentialsPage from './CredentialsPage';
 
 const role = vi.hoisted(() => ({ value: 'SUPER_ADMIN' }));
@@ -225,6 +226,36 @@ it('a visão geral abre nos últimos 7 dias, e "Todo o período" se atualiza com
   expect(get).toHaveBeenCalledTimes(1);
   await pass(300_000);
   expect(get).toHaveBeenCalledTimes(2);
+});
+it('a cobertura mostra os nomes dos indicadores e dos tribunais, e não os códigos gravados', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    indicators: { completeness: null },
+    warnings: [],
+    courts: [
+      {
+        court: 'TJPR_PROJUDI',
+        label: 'TJPR — Projudi',
+        system: 'Projudi',
+        enabled: true,
+        reader: 'número CNJ, 1º grau',
+        capabilities: null,
+        captcha: 'IMAGE',
+        captchaAuto: false,
+        captchaApproved: false,
+        validated: false,
+        probe: { day: '2026-12-29', ok: true, fields: 5 },
+      },
+    ],
+    monthly: [{ court: 'TJPR_PROJUDI', events: 10, http: 25, captcha: 0, successRatio: 0.9 }],
+    series: [{ day: '2027-01-01', metric: 'completeness_index', value: 0.93, sample: 40 }],
+  });
+  open(<CoveragePage />, '/superadmin/integrations/courts/cobertura');
+  const monthly = await screen.findByRole('table', { name: 'Custo e resultado por tribunal' });
+  expect(within(monthly).getByText('TJPR — Projudi')).toBeTruthy();
+  const series = screen.getByRole('table', { name: 'Medições dos últimos 30 dias' });
+  expect(within(series).getByText('Completude')).toBeTruthy();
+  expect(screen.getByText('29/12/2026 · Funcionou')).toBeTruthy();
+  expect(screen.getByText('Imagem · Desligado')).toBeTruthy();
 });
 it('exibe apenas a identidade mascarada da lista consolidada', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({

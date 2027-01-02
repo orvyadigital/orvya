@@ -488,6 +488,7 @@ export class SearchApiService {
     for (const row of stats.courts)
       for (const [metric, value] of Object.entries({
         public_lookup_events: row.total,
+        public_lookup_http_requests: row.httpRequests,
         public_lookup_success_ratio: row.total ? row.success / row.total : 0,
         captcha_cost_usd: row.costUsd,
       }))
