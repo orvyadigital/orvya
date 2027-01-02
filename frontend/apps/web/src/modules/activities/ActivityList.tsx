@@ -194,9 +194,9 @@ export function ActivityList({
   };
   const row = (a: Activity) => {
     const savedCompletion = completions[a.id];
+    // Some só até os dados novos chegarem: na lista com todas as situações, ela volta como ficou.
     const completion =
-      savedCompletion &&
-      !(savedCompletion.phase === 'hidden' && a.status === 'OPEN' && a.version > savedCompletion.version)
+      savedCompletion && !(savedCompletion.phase === 'hidden' && a.version > savedCompletion.version)
         ? savedCompletion
         : undefined;
     if (completion?.phase === 'hidden') return null;

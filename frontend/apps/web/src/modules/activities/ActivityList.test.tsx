@@ -14,6 +14,7 @@ vi.mock('@/lib/auth', () => ({
 }));
 vi.mock('@/lib/lookups', () => ({ useMembers: () => ({ name: () => 'Pessoa sintética' }) }));
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
+vi.mock('@/lib/reducedMotion', () => ({ reducedMotion: () => true }));
 vi.mock('./ActivityOverlay', () => ({ ResponsibleEditor: () => null, ScheduleButton: () => null }));
 afterEach(() => {
   cleanup();
@@ -69,6 +70,45 @@ it.each([
     client.clear();
   },
 );
+
+it('a atividade concluída some até os dados novos chegarem e, se ainda estiver na lista, volta riscada', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const post = vi.spyOn(api, 'post').mockResolvedValue({});
+  const activity = {
+    id: 'synthetic-activity',
+    type: 'TASK',
+    title: 'Atividade sintética',
+    status: 'OPEN',
+    version: 1,
+    priority: 0,
+    participantIds: [],
+    responsibleId: 'synthetic-user',
+    createdById: 'synthetic-user',
+    matter: null,
+    dueDate: null,
+    startAt: null,
+    endAt: null,
+    permissions: { canEdit: true, canDelete: false, canComplete: true },
+  } as unknown as Activity;
+  const list = (item: Activity) => (
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>
+          <ActivityList items={[item]} onOpen={vi.fn()} />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  const view = render(list(activity));
+  fireEvent.click(screen.getByRole('button', { name: 'Concluir tarefa' }));
+  await waitFor(() => expect(screen.queryByText('Atividade sintética')).toBeNull());
+  expect(post).toHaveBeenCalledExactlyOnceWith('/activities/synthetic-activity/complete', {});
+  view.rerender(list({ ...activity, status: 'DONE', version: 2 }));
+  expect(screen.getByText('Atividade sintética').classList.contains('line-through')).toBe(true);
+  expect(screen.getByText('Concluída')).toBeTruthy();
+  view.unmount();
+  client.clear();
+});
 
 it('identifica a atividade cancelada e reabre pelo mesmo fluxo das concluídas', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
