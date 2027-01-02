@@ -207,9 +207,10 @@ export function EntityIcon({
 /**
  * Contador sólido no canto de um botão (dias do minicalendário da área de trabalho, sino do cabeçalho): 15 px de altura e
  * 14 px de largura mínima (cresce com "12" e "99+"), 2 px de lado e 11 px de texto. O `!` vence a altura e o padding do
- * Badge e o `[&>span]:text-xs` dos botões. Usar com `tone="danger" solid`.
+ * Badge e o `[&>span]:text-xs` dos botões. No app, as medidas são as de app-rhea.css (`corner-counter`). Usar com `tone="danger" solid`.
  */
-export const CORNER_COUNTER = 'h-[15px]! min-w-[14px]! min-h-px px-0.5! pt-0! pb-px! text-[11px]!';
+export const CORNER_COUNTER =
+  'corner-counter h-[15px]! min-w-[14px]! min-h-px px-0.5! pt-0! pb-px! text-[11px]!';
 
 /**
  * Quantidade num selo. O padrão é o neutro da identidade: fundo branco (o fundo da página) com contorno fino e o

@@ -53,9 +53,9 @@ export function ShellProvider({
 }
 
 /**
- * Contador em azul claro de um item do menu lateral, à direita do item no menu
- * expandido (desde 08/12/2026; antes, logo depois do rótulo) e, no recuado, um selo sobre o ícone, como o do sino no cabeçalho, em vez de sumir. É o contador sólido
- * (`Counter solid`) em azul claro, o mesmo dos dias do calendário da área de trabalho; o vermelho fica para o sino.
+ * Contador de um item do menu lateral: no app, um selo azul claro logo depois do nome, como na Intercom (app-rhea.css, 02/01/2027); no
+ * console, à direita do item; e, no recuado, um selo sobre o ícone, como o do sino no cabeçalho, em vez de sumir. O vermelho fica
+ * para o sino.
  * `label` completa o nome do item para leitores de tela.
  */
 export function ShellNavCount({ count, label = 'a tratar' }: { count?: number; label?: string }) {

@@ -234,3 +234,39 @@
   > svg {
   scale: var(--icon-fit, 1);
 }
+
+/* Contadores no layout da Intercom (02/01/2027, pedido do dono), nas cores do Orvya: selo de 16 px em pílula, com o número de 12 px
+   em peso 600, logo depois do nome. Nos menus secundários, só o número, em cinza, à direita. No canto de um botão ou de um dia, o
+   selo ganha um contorno da cor do fundo. Em @layer base, para o !important vencer o das classes do componente (Chips.tsx). */
+@layer base {
+  :root[data-shell='app'] :is([data-slot='counter'], .orvya-tab-count) {
+    min-width: 16px !important;
+    height: 16px !important;
+    padding: 0 4px !important;
+    border-radius: 9999px !important;
+    outline: 0 !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 16px !important;
+
+    &:not(.text-white) {
+      background: var(--primary-soft) !important;
+      color: var(--foreground) !important;
+    }
+    &.corner-counter,
+    [data-slot='nav-badge'] & {
+      box-shadow: 0 0 0 1px var(--background) !important;
+    }
+  }
+  :root[data-shell='app'] .sidebar-nav-item [data-slot='counter'] {
+    min-width: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    color: var(--muted-foreground) !important;
+    font-size: 13px !important;
+    font-weight: 400 !important;
+  }
+  :root[data-shell='app'] [data-slot='nav-count'] {
+    margin-left: 0 !important;
+  }
+}
