@@ -627,9 +627,11 @@ function SectionsModal({ version, onClose }: { version: LegalVersion; onClose: (
           </div>
           {section.isLoading ? (
             <Skeleton count={8} />
+          ) : !section.data ? (
+            <ErrorCard error={section.error} onRetry={() => void section.refetch()} />
           ) : (
             <pre className="m-0 max-h-[60vh] overflow-auto rounded-md bg-muted p-3 text-xs whitespace-pre-wrap">
-              {section.data?.content}
+              {section.data.content}
             </pre>
           )}
         </FormStack>

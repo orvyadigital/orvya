@@ -86,6 +86,34 @@ it('antes de ativar, diz as seções que não cabem e o orçamento que resolve',
   expect(post).not.toHaveBeenCalled();
 });
 
+it('o trecho que não abriu mostra o erro e pode ser tentado de novo', async () => {
+  const row = { id: 's1', position: 1, partNumber: '4', number: '4.1', title: 'Contagem de prazos' };
+  let fails = true;
+  vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url.endsWith('/versions/v1/sections'))
+      return { sections: [{ ...row, verifyCount: 0, isCore: false, tokens: 100, excerpt: '' }] } as never;
+    if (!url.endsWith('/sections/s1'))
+      return { versions: [version(1, { isActive: true })], settings, defaults: settings } as never;
+    if (fails) throw new ApiError(500, 'INTERNAL', 'Serviço indisponível.');
+    return { number: '4.1', title: 'Contagem de prazos', content: 'Texto do trecho.' } as never;
+  });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <FeedbackProvider>
+          <LegalBaseTab />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Trechos' }));
+  fireEvent.click(await screen.findByText('Contagem de prazos'));
+  const retry = await screen.findByRole('button', { name: 'Tentar novamente' });
+  fails = false;
+  fireEvent.click(retry);
+  expect(await screen.findByText('Texto do trecho.')).toBeTruthy();
+});
+
 it('arquivo da base jurídica recusado mostra o motivo', async () => {
   const settings = { budget: 8000, deepBudget: 20000, deepFull: false, triageBudget: 3000 };
   vi.spyOn(api, 'get').mockResolvedValue({ versions: [], settings, defaults: settings } as never);
