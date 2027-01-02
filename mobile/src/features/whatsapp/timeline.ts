@@ -121,6 +121,13 @@ export function firstUnread(messages: Message[], count: number): { id: string; c
   return found ? { id: found, count } : null;
 }
 
+/** O áudio que toca sozinho depois de outro. Depois da gravação ouvida antes do envio, que não está na conversa, nenhum. */
+export function nextSound(messages: Message[], ended: string): Message | null {
+  const index = messages.findIndex(({ id }) => id === ended);
+  const next = index < 0 ? undefined : messages[index + 1];
+  return next && isSound(next.type) && next.media?.status === 'READY' && !next.revoked ? next : null;
+}
+
 /** O separador na linha: o respiro da sequência e o dele em cima, e a altura. */
 const CHIP_TOP = 34;
 const CHIP = 20;

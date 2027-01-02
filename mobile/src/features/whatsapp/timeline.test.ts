@@ -1,5 +1,5 @@
 import type { Outgoing } from './outbox';
-import { dayLabel, firstUnread, floatingDay, rowTime, timeline, unreadLabel } from './timeline';
+import { dayLabel, firstUnread, floatingDay, nextSound, rowTime, timeline, unreadLabel } from './timeline';
 import type { Message } from './types';
 
 const message = (id: string, patch: Partial<Message> = {}): Message => ({
@@ -112,6 +112,21 @@ it('o aviso diz "não ouvida" quando só chegaram áudios', () => {
   expect(unheard([message('a'), voice, message('c')])).toBe(false);
   expect(unreadLabel(1, true)).toBe('Mensagem não ouvida: 1');
   expect(unreadLabel(3)).toBe('Mensagens não lidas: 3');
+});
+
+it('depois de um áudio toca o seguinte; depois da gravação que ainda não foi enviada, nenhum', () => {
+  const media = { status: 'READY', mime: 'audio/ogg', name: null, size: 1000 } as const;
+  const messages = [
+    message('a', { type: 'voice', media }),
+    message('b', { type: 'voice', media }),
+    message('c'),
+    message('d', { type: 'voice', media: { ...media, status: 'PENDING' } }),
+  ];
+  expect(nextSound(messages, 'a')?.id).toBe('b');
+  expect(nextSound(messages, 'b')).toBeNull();
+  expect(nextSound(messages, 'c')).toBeNull();
+  expect(nextSound(messages, 'd')).toBeNull();
+  expect(nextSound(messages, 'gravacao')).toBeNull();
 });
 
 it('diz o dia como o WhatsApp do iPhone', () => {

@@ -53,7 +53,7 @@ import { EmojiSheet } from './EmojiPanel';
 import { ForwardSheet, MAX_FORWARD } from './ForwardSheet';
 import { membersLabel } from './groups';
 import { blockedReason, isUnread } from './labels';
-import { isSound, mediaRequest, soundQuery } from './media';
+import { mediaRequest, soundQuery } from './media';
 import { MediaViewer } from './MediaViewer';
 import { MessageBubble, PendingBubble } from './MessageBubble';
 import { MessageFocus, type Rect } from './MessageFocus';
@@ -67,7 +67,7 @@ import { SendStage } from './SendStage';
 import { isNotice, isReactable, senderOf, statusOf } from './status';
 import { TemplateSheet } from './TemplateSheet';
 import { Thread, type ThreadRef } from './Thread';
-import { firstUnread, timeline, type Entry } from './timeline';
+import { firstUnread, nextSound, timeline, type Entry } from './timeline';
 import type { ConversationDetail, Message, Summary } from './types';
 import { useConversationActions } from './useConversationActions';
 import { useStage } from './useStage';
@@ -238,8 +238,8 @@ function Conversation({
 
   // A voz seguinte toca sozinha; sair da conversa para o som.
   const playNext = useEffectEvent((ended: string) => {
-    const next = messages[messages.findIndex((message) => message.id === ended) + 1];
-    if (!next || !isSound(next.type) || next.media?.status !== 'READY' || next.revoked) return;
+    const next = nextSound(messages, ended);
+    if (!next) return;
     const mine = newTurn();
     client
       .fetchQuery(soundQuery(next))
