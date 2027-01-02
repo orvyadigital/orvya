@@ -109,6 +109,12 @@ describe('erros do serviço de cobrança', () => {
     ],
     ['EFI_ERRO', 'Informe o CEP do cliente.', 422, 'Informe o CEP do cliente.'],
     [
+      'EFI_ERRO',
+      'Conta com pendência na Efí.',
+      422,
+      'O serviço de cobrança recusou a operação. Confira os dados do cliente e da conta.',
+    ],
+    [
       'UPSTREAM_ERROR',
       'Falha ao falar com a API da Efí.',
       502,

@@ -243,6 +243,7 @@ describe('baixa e exclusão', () => {
 describe('cobrança do cliente', () => {
   const charged = (changes: Partial<EntryDetail> = {}) =>
     entry({ accountId: BANK.id, account: CHARGING, ...CHARGE, ...changes });
+  const PAID = { settled: true, status: 'settled', settledAt: day('2026-12-21') } as const;
 
   test('copia os códigos, compartilha o link e abre o boleto e a página', async () => {
     const share = jest
@@ -338,7 +339,8 @@ describe('cobrança do cliente', () => {
   });
 
   test('a conta que trocou de serviço ainda deixa cancelar a cobrança antiga', async () => {
-    await open(charged({ chargeProvider: 'ASAAS', chargeDetached: true }));
+    const account = { ...CHARGING, chargeProvider: 'EFI' };
+    await open(charged({ account, chargeProvider: 'ASAAS', chargeDetached: true }));
     expect(await screen.findByText('Cancelar cobrança')).toBeTruthy();
     expect(screen.getByText('Marcar como recebida')).toBeTruthy();
     expect(screen.queryByText('Emitir boleto/Pix')).toBeNull();
@@ -397,25 +399,49 @@ describe('cobrança do cliente', () => {
     expect(screen).toHavePathname('/contatos/p-marina/editar');
   });
 
-  test('falha do serviço de cobrança não mostra nomes técnicos', async () => {
+  test('recusa do serviço de cobrança não mostra nomes técnicos', async () => {
     await open(entry({ accountId: BANK.id, account: CHARGING }), {
       'POST /financial/entries/l-1/charge': new Refusal(422, 'ASAAS_ERROR', 'Asaas: customer.phone invalid'),
     });
     await fireEvent.press(await screen.findByText('Emitir boleto/Pix'));
     expect(
-      await screen.findByText('O serviço de cobrança não respondeu agora. Tente novamente em instantes.'),
+      await screen.findByText(
+        'O serviço de cobrança recusou a operação. Confira os dados do cliente e da conta.',
+      ),
     ).toBeTruthy();
   });
 
-  test('paga pela cobrança: não desfaz a baixa nem mostra códigos', async () => {
-    await open(
-      charged({ settled: true, status: 'settled', settledAt: day('2026-12-21'), chargeStatus: 'RECEIVED' }),
-    );
-    expect(await screen.findByText('Abrir página de pagamento')).toBeTruthy();
-    expect(screen.queryByText('Desfazer baixa')).toBeNull();
-    expect(screen.queryByLabelText('Copiar linha digitável')).toBeNull();
-    expect(screen.queryByText('Cancelar cobrança')).toBeNull();
+  test.each(['RECEIVED', 'DUNNING_RECEIVED', 'CHARGEBACK_REQUESTED', 'AWAITING_CHARGEBACK_REVERSAL'])(
+    'paga pela cobrança (%s): não desfaz a baixa, explica, e não mostra códigos',
+    async (chargeStatus) => {
+      await open(charged({ ...PAID, chargeStatus }));
+      expect(await screen.findByText('Abrir página de pagamento')).toBeTruthy();
+      expect(screen.getByText(/^Este lançamento foi baixado pelo pagamento da cobrança/)).toBeTruthy();
+      expect(screen.queryByText('Desfazer baixa')).toBeNull();
+      expect(screen.queryByLabelText('Copiar linha digitável')).toBeNull();
+      expect(screen.queryByText('Cancelar cobrança')).toBeNull();
+    },
+  );
+
+  test('paga por um serviço que a conta não usa mais: desfaz a baixa, mas não exclui', async () => {
+    chooseFromMenus();
+    const account = { ...CHARGING, chargeEnabled: false };
+    await open(charged({ ...PAID, account, chargeStatus: 'RECEIVED' }));
+    expect(await screen.findByText('Desfazer baixa')).toBeTruthy();
+    expect(screen.queryByText(/^Este lançamento foi baixado pelo pagamento da cobrança/)).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Mais ações'));
+    expect(openedMenus.map(({ options }) => options)).toEqual([['Histórico']]);
   });
+
+  test.each(['AWAITING_RISK_ANALYSIS', 'DUNNING_REQUESTED'])(
+    'a cobrança que o cliente ainda pode pagar (%s) pode ser cancelada',
+    async (chargeStatus) => {
+      await open(charged({ chargeStatus }));
+      expect(await screen.findByText('Cancelar cobrança')).toBeTruthy();
+      expect(screen.getByText(/^Este lançamento tem uma cobrança em aberto/)).toBeTruthy();
+      expect(screen.queryByText('Marcar como recebida')).toBeNull();
+    },
+  );
 });
 
 describe('anexos', () => {

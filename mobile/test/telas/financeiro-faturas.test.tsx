@@ -195,6 +195,17 @@ describe('fatura', () => {
     expect(asked[0]).toContain('Desfazer pagamento da fatura nº 12?');
   });
 
+  test.each(['DUNNING_RECEIVED', 'CHARGEBACK_REQUESTED', 'REFUND_IN_PROGRESS'])(
+    'paga pela cobrança (%s), não desfaz o pagamento e explica',
+    async (chargeStatus) => {
+      await open(
+        bill({ status: 'PAID', paidAt: day('2026-12-20'), ...CHARGE, chargeStatus, entry: CHARGING }),
+      );
+      expect(await screen.findByText(/^Pagamento confirmado pelo serviço de cobrança/)).toBeTruthy();
+      expect(await chooseMore()).toEqual(['Compartilhar PDF', 'PDF separado por tipo']);
+    },
+  );
+
   test('cancela a fatura, e os itens saem dela', async () => {
     answerAlert('Cancelar fatura');
     await open(bill(), {

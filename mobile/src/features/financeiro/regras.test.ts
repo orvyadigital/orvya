@@ -20,21 +20,55 @@ describe('contas com dinheiro', () => {
 });
 
 describe('textos das recusas', () => {
-  const text = (code: string, message: string) =>
-    (neutralError(new ApiError(422, code, message)) as ApiError).message;
+  const text = (code: string, message: string, status = 422) =>
+    (neutralError(new ApiError(status, code, message)) as ApiError).message;
 
-  test('nunca mostram nomes de serviços nem termos técnicos', () => {
-    for (const message of [
-      'O detalhamento não está disponível nas cobranças do Asaas.',
-      'Credencie a conta na Efí Bank.',
-      'efi: invalid client_id',
-      'Webhook pendente.',
-      'Falha na API do provedor.',
-    ])
-      expect(text('CHARGE_UNSUPPORTED', message)).toBe(
-        'O serviço de cobrança não respondeu agora. Tente novamente em instantes.',
-      );
+  test.each([
+    'O detalhamento não está disponível nas cobranças do Asaas.',
+    'Credencie a conta na Efí Bank.',
+    'efi: invalid client_id',
+    'Webhook pendente.',
+    'Falha na API do provedor.',
+    'Provedores fora do ar.',
+  ])('nunca mostram nomes de serviços nem termos técnicos: %s', (message) => {
+    expect(text('CHARGE_UNSUPPORTED', message)).toBe(
+      'O serviço de cobrança recusou a operação. Confira os dados do cliente e da conta.',
+    );
+    // Repetir só ajuda quando o serviço não respondeu.
+    expect(text('UNKNOWN', message, 503)).toBe(
+      'O serviço de cobrança não respondeu agora. Tente novamente em instantes.',
+    );
   });
+
+  test.each([
+    [
+      'ENTRY_HAS_PAID_CHARGE',
+      'Este lançamento foi baixado pelo pagamento da cobrança no provedor. Para desfazer a baixa, estorne a cobrança no provedor: o lançamento volta a ficar em aberto.',
+      'Este lançamento foi baixado pelo pagamento da cobrança no serviço de cobrança. Para desfazer a baixa, estorne a cobrança no serviço de cobrança: o lançamento volta a ficar em aberto.',
+    ],
+    [
+      'BILL_PAID_BY_CHARGE',
+      'Este pagamento foi confirmado pelo provedor de cobrança e não pode ser desfeito aqui.',
+      'Este pagamento foi confirmado pelo serviço de cobrança e não pode ser desfeito aqui.',
+    ],
+    [
+      'CHARGE_TARGET_CHANGED',
+      'O registro mudou enquanto a cobrança era emitida, e não foi possível cancelá-la no provedor. Cancele-a em Cobranças antes de emitir outra.',
+      'O registro mudou enquanto a cobrança era emitida, e não foi possível cancelá-la no serviço de cobrança. Cancele-a em Cobranças antes de emitir outra.',
+    ],
+    [
+      'CHARGE_INTEREST_LIMIT',
+      'Os juros padrão desta conta passam de 9,9% ao mês, o máximo nas cobranças da Efí. Ajuste os padrões de cobrança da conta e emita de novo.',
+      'Os juros padrão desta conta passam de 9,9% ao mês, o máximo nas cobranças dela. Ajuste os padrões de cobrança da conta pelo computador e emita de novo.',
+    ],
+    [
+      'ASAAS_invalid_cpfCnpj',
+      'CPF/CNPJ recusado pelo provedor de cobrança.',
+      'CPF/CNPJ recusado pelo serviço de cobrança.',
+    ],
+  ])('a recusa definitiva diz o motivo e a saída: %s', (code, message, shown) =>
+    expect(text(code, message)).toBe(shown),
+  );
 
   test('o que explica o que corrigir continua como veio', () => {
     for (const message of [

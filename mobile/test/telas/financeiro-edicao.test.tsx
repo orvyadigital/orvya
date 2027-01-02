@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { fireEvent, openScreen, Refusal, screen, server, swipeDown, waitFor } from '../telas';
 import {
+  BANK,
   CHARGE,
   choose,
   day,
@@ -147,7 +148,7 @@ describe('edição', () => {
   });
 
   test('com cobrança em aberto, trava o que o servidor não deixa mudar', async () => {
-    await openEdit(entry({ ...CHARGE }));
+    await openEdit(entry({ accountId: BANK.id, account: BANK, ...CHARGE }));
     expect(await screen.findByText(/^Este lançamento tem uma cobrança em aberto/)).toBeTruthy();
     expect(screen.getByLabelText('Valor').props.editable).toBe(false);
     for (const label of ['Recebida de, obrigatório', 'A receber em, obrigatório', 'Conta, obrigatório'])

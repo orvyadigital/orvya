@@ -49,7 +49,9 @@ test('uma falha mostra o motivo, sem o nome do serviço, e tenta de novo', async
     'GET /financial/charges': new Refusal(422, 'EFI_ERRO', 'Conta com pendência na Efí Bank.'),
   });
   expect(
-    await screen.findByText('O serviço de cobrança não respondeu agora. Tente novamente em instantes.'),
+    await screen.findByText(
+      'O serviço de cobrança recusou a operação. Confira os dados do cliente e da conta.',
+    ),
   ).toBeTruthy();
   expect(screen.queryByText(/ef[ií]/i)).toBeNull();
   server.on(LISTS);

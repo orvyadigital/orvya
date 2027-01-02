@@ -17,12 +17,22 @@ export interface ChargeFields {
   pixExpiresAt?: string | null;
 }
 
+/** O que a conta do lançamento ou da fatura diz sobre as cobranças. */
+export interface ChargeAccount {
+  chargeEnabled: boolean;
+  chargeProvider?: string | null;
+}
+
 /** As cobranças são consultadas e emitidas fora do Orvya: a resposta pode levar mais de um minuto. */
 export const SLOW_CHARGES = 90_000;
 
+// As listas são as do servidor: fora delas, a tela ofereceria o que ele recusa.
 /** Cobrança que não vale mais: o cliente não paga por ela, e outra pode ser emitida. */
 const DEAD = ['CANCELED', 'DELETED', 'REFUNDED'];
-const PAID = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
+const OPEN = ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS', 'DUNNING_REQUESTED'];
+const PAID = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH', 'DUNNING_RECEIVED'];
+/** Paga e contestada pelo cliente: a baixa vale até o valor ser devolvido. */
+const CONTESTED = ['CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL'];
 
 export const hasCharge = (record: ChargeFields) =>
   !!(record.chargeStatus || record.chargeUrl || record.identificationField || record.pixPayload);
@@ -32,7 +42,7 @@ export const hasActiveCharge = (record: ChargeFields) =>
   !!record.chargeExternalId && !DEAD.includes(record.chargeStatus ?? '');
 
 export const isPaidByCharge = (record: ChargeFields) =>
-  !!record.chargeExternalId && PAID.includes(record.chargeStatus ?? '');
+  !!record.chargeExternalId && [...PAID, ...CONTESTED].includes(record.chargeStatus ?? '');
 
 /** O banco recusa o Pix copiado depois da validade. */
 export const isPixExpired = ({ pixExpiresAt }: Pick<ChargeFields, 'pixExpiresAt'>, now: number) =>
@@ -40,7 +50,14 @@ export const isPixExpired = ({ pixExpiresAt }: Pick<ChargeFields, 'pixExpiresAt'
 
 /** O cliente ainda pode pagar. */
 export const isOpenCharge = (record: ChargeFields) =>
-  !!record.chargeExternalId && [null, 'PENDING', 'OVERDUE'].includes(record.chargeStatus);
+  !!record.chargeExternalId && OPEN.includes(record.chargeStatus ?? 'PENDING');
+
+/** As contas mais antigas não guardam o serviço: é o mesmo padrão do servidor. */
+const providerOf = (record: { chargeProvider?: string | null }) => record.chargeProvider ?? 'ASAAS';
+
+/** A conta ainda usa o serviço que emitiu a cobrança: só assim ela é cancelada por aqui e o pagamento dela é reconhecido. */
+export const isIssuedBy = (record: ChargeFields, account: ChargeAccount | undefined) =>
+  !!account?.chargeEnabled && providerOf(account) === providerOf(record);
 
 const LABEL: Record<string, string> = {
   ...CHARGE_STATUS_LABEL,
@@ -68,20 +85,28 @@ const BY_CODE: Record<string, string> = {
   BILL_HAS_CHARGE: 'Esta fatura tem uma cobrança em aberto. Cancele a cobrança antes.',
   ACCOUNT_NOT_CREDENTIALED: 'Esta conta não emite cobranças. Fale com o administrador do escritório.',
   CHARGE_IN_PROGRESS: 'A cobrança já está sendo emitida. Aguarde e atualize a tela.',
+  CHARGE_INTEREST_LIMIT:
+    'Os juros padrão desta conta passam de 9,9% ao mês, o máximo nas cobranças dela. Ajuste os padrões de cobrança da conta pelo computador e emita de novo.',
   UPSTREAM_ERROR: 'O serviço de cobrança não respondeu agora. Tente novamente em instantes.',
   ASAAS_RATE_LIMITED: 'Muitas consultas em pouco tempo. Tente de novo em alguns minutos.',
   EFI_RATE_LIMITED: 'Muitas consultas em pouco tempo. Tente de novo em alguns minutos.',
 };
 // ENTRY_HAS_CHARGE também vem das ocorrências seguintes de uma série mensal, e ali a saída é outra.
 const SERIES = /^Há lançamentos futuros/;
+const PROVIDER = /\bprovedor(?: de cobrança)?\b/g;
 // `\b` não separa depois de "í"; o que vem adiante evita "definir" e "benefício".
 const TECHNICAL = /asaas|ef[ií](?![a-zà-ú])|efipay|gerencianet|webhook|sandbox|client_?id|\bapi\b|provedor/i;
 
+/** O motivo e a saída que o servidor deu, com as palavras do app. Só a falta de resposta pede para tentar de novo. */
 function neutralText(error: ApiError): string {
   if (error.code === 'ENTRY_HAS_CHARGE' && SERIES.test(error.message))
     return 'Há lançamentos futuros com cobrança em aberto ou gerados por fatura. Cancele as cobranças ou escolha somente este lançamento.';
   if (BY_CODE[error.code]) return BY_CODE[error.code];
-  return TECHNICAL.test(error.message) ? BY_CODE.UPSTREAM_ERROR : error.message;
+  const text = error.message.replace(PROVIDER, 'serviço de cobrança');
+  if (!TECHNICAL.test(text)) return text;
+  return error.status >= 500
+    ? BY_CODE.UPSTREAM_ERROR
+    : 'O serviço de cobrança recusou a operação. Confira os dados do cliente e da conta.';
 }
 
 /** O mesmo erro, com o texto neutro. Os erros por campo e os que não vieram do servidor seguem como estão. */

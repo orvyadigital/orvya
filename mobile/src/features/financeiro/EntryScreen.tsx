@@ -25,7 +25,7 @@ import {
   entryDocument,
   entryStatus,
   entryTitle,
-  isLockedByCharge,
+  isSettledByCharge,
   kindLabels,
   settleLabel,
   useEntry,
@@ -180,9 +180,15 @@ function Content({
         </Banner>
       )}
       {entry.chargeDetached && <DetachedChargeNotice />}
-      {!entry.settled && isLockedByCharge(entry) && (
+      {!entry.settled && !entry.chargeDetached && isOpenCharge(entry) && (
         <Banner>
           Este lançamento tem uma cobrança em aberto. Ele será baixado quando o pagamento for confirmado.
+        </Banner>
+      )}
+      {isSettledByCharge(entry) && (
+        <Banner tone="gray">
+          Este lançamento foi baixado pelo pagamento da cobrança. Para reabri-lo, faça o estorno no site do
+          serviço de cobrança.
         </Banner>
       )}
       {chargeFirst && charge}

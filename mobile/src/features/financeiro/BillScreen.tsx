@@ -25,12 +25,13 @@ import {
   billAbilities,
   billKey,
   hasDetachedCharge,
+  isBillPaidByCharge,
   isOpenBill,
   useBill,
   type BillDetail,
 } from './bills';
 import { ChargeSection, DetachedChargeNotice } from './ChargeSection';
-import { hasActiveCharge, isOpenCharge } from './charges';
+import { isOpenCharge } from './charges';
 import { DetailSkeleton } from './DetailSkeleton';
 import { LinkValue } from './LinkValue';
 import { SettleSheet, type SettleValues } from './SettleSheet';
@@ -228,7 +229,7 @@ function Content({
         </View>
       </View>
       {isOpenBill(bill) &&
-        hasActiveCharge(bill) &&
+        isOpenCharge(bill) &&
         (hasDetachedCharge(bill) ? (
           <DetachedChargeNotice bill />
         ) : (
@@ -236,6 +237,12 @@ function Content({
             Esta fatura tem uma cobrança em aberto. Ela será baixada quando o pagamento for confirmado.
           </Banner>
         ))}
+      {isBillPaidByCharge(bill) && (
+        <Banner tone="gray">
+          Pagamento confirmado pelo serviço de cobrança. Para reabrir a fatura, faça o estorno no site do
+          serviço.
+        </Banner>
+      )}
       <Button
         title="Abrir PDF"
         icon="file-pdf"

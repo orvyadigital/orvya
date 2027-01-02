@@ -3,7 +3,14 @@ import { ENTRY_IN_KIND_LABEL, ENTRY_OUT_KIND_LABEL } from '@orvya/shared';
 import type { BadgeTone } from '@/components/Badge';
 import { api } from '@/lib/api';
 import { endOfMonth, startOfMonth } from '@/lib/calendar';
-import { hasActiveCharge, isOpenCharge, isPaidByCharge, type ChargeFields } from './charges';
+import {
+  hasActiveCharge,
+  isIssuedBy,
+  isOpenCharge,
+  isPaidByCharge,
+  type ChargeAccount,
+  type ChargeFields,
+} from './charges';
 
 export type Direction = 'IN' | 'OUT';
 export type EntryStatus = 'settled' | 'pending' | 'overdue';
@@ -35,7 +42,7 @@ export interface Entry extends ChargeFields {
   costCenterId: string | null;
   costCenter: { id: string; name: string } | null;
   accountId: string;
-  account: { id: string; name: string; chargeEnabled: boolean };
+  account: { id: string; name: string } & ChargeAccount;
   matterId: string | null;
   /** Vazio também quando a pessoa não pode ver o processo; `matterId` continua preenchido. */
   matter: { id: string; title: string } | null;
@@ -97,18 +104,22 @@ export const entryDocument = ({ documentNumber }: Pick<Entry, 'documentNumber'>)
  * A cobrança impede baixa, exclusão e mudança de valor, vencimento, conta e contato, até ser cancelada. A de um serviço que a
  * conta não usa mais só avisa, como no servidor: senão o lançamento ficaria sem saída.
  */
-export const isLockedByCharge = (entry: Entry) => hasActiveCharge(entry) && !entry.chargeDetached;
+export const isLockedByCharge = (entry: Entry) => hasActiveCharge(entry) && isIssuedBy(entry, entry.account);
+
+/** Baixado pelo pagamento da cobrança, mesmo que contestado depois: só o estorno dela reabre o lançamento, e a fatura dele. */
+export const isSettledByCharge = (entry: Entry) =>
+  entry.settled && isPaidByCharge(entry) && (isLockedByCharge(entry) || !!entry.billId);
 
 /** O que a pessoa pode fazer com o lançamento: as recusas do servidor viram ações que não aparecem. */
 export function entryAbilities(entry: Entry, readOnly: boolean) {
   const can = (allowed: boolean) => !readOnly && allowed;
   const locked = isLockedByCharge(entry);
+  const paid = isPaidByCharge(entry);
   return {
     edit: can(!entry.isTransfer),
-    remove: can(!entry.billId && !locked),
-    settle: can(!entry.isTransfer && !entry.settled && !locked),
-    // O valor pago pela cobrança já entrou: reabrir o lançamento só deixaria os dois em desacordo.
-    unsettle: can(!entry.isTransfer && entry.settled && !isPaidByCharge(entry)),
+    remove: can(!entry.billId && !locked && !paid),
+    settle: can(!entry.isTransfer && !entry.settled && (!locked || paid)),
+    unsettle: can(!entry.isTransfer && entry.settled && !isSettledByCharge(entry)),
     issueCharge: can(
       entry.direction === 'IN' &&
         !entry.settled &&

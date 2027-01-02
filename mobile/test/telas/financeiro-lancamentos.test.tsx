@@ -6,6 +6,7 @@ import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor, w
 import {
   ACCOUNTS,
   answerAlert,
+  BANK,
   CHARGE,
   entry,
   freezeToday,
@@ -208,10 +209,11 @@ describe('ações na linha', () => {
       'GET /financial/entries': page([
         ...ITEMS,
         entry({ id: 'l-5', description: 'Fatura nº 12', billId: 'f-1' }),
-        entry({ id: 'l-6', description: 'Com cobrança', ...CHARGE }),
+        entry({ id: 'l-6', description: 'Com cobrança', account: BANK, ...CHARGE }),
         entry({
           id: 'l-7',
           description: 'Pago pela cobrança',
+          account: BANK,
           settled: true,
           status: 'settled',
           ...CHARGE,
