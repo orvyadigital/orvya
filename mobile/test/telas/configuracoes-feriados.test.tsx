@@ -124,6 +124,10 @@ test('cadastra e lembra a abrangência e o local no próximo', async () => {
   await press('Estado');
   await fireEvent.changeText(screen.getByLabelText('Pesquisar'), 'sp');
   await press('SP');
+  // Aberta de novo, a folha não guarda a pesquisa anterior.
+  await press('Estado');
+  expect(await screen.findByLabelText('Pesquisar')).toHaveDisplayValue('');
+  await fireEvent.press(screen.getAllByLabelText('Fechar').at(-1)!);
   await fireEvent.changeText(screen.getByLabelText('Cidade'), 'Campinas');
   await press('Salvar');
   expect(await screen.findByText('Feriado cadastrado.')).toBeTruthy();

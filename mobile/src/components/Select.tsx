@@ -109,6 +109,17 @@ function Message({ children }: { children: string }) {
   );
 }
 
+/** Pesquisa de uma folha de escolha: cada abertura começa sem a da vez anterior. */
+export function useSheetTerm(open: boolean) {
+  const [term, setTerm] = useState('');
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setTerm('');
+  }
+  return [term, setTerm] as const;
+}
+
 /** Lista de opções numa folha, com pesquisa quando são muitas. */
 export function OptionSheet<T extends string>({
   open,
@@ -131,7 +142,7 @@ export function OptionSheet<T extends string>({
   /** Pesquisa na folha; por padrão, quando as opções são muitas. Listas de números não precisam dela. */
   searchable?: boolean;
 }) {
-  const [term, setTerm] = useState('');
+  const [term, setTerm] = useSheetTerm(open);
   const wanted = normalizeText(term);
   const visible = wanted
     ? options.filter((option) =>
@@ -371,10 +382,13 @@ export function LookupSheet({
   /** Escolha múltipla: a folha segue aberta. */
   keepOpen?: boolean;
 }) {
-  const [term, setTerm] = useState('');
+  const [term, setTerm] = useSheetTerm(open);
   const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const applied = useDebounced(term.trim(), 200);
+  /** Vale só para o nome recusado: com outro na pesquisa, ela não aparece. */
+  const [refusal, setRefusal] = useState<{ name: string; reason: string } | null>(null);
+  const settled = useDebounced(term.trim(), 200);
+  // Vazia, a pesquisa vale na hora: a folha reaberta não mostra por um instante os resultados da anterior.
+  const applied = term && settled;
   const ready = applied.length >= minChars;
   const query = useQuery({
     queryKey: ['lookup', ...queryKey, applied],
@@ -391,14 +405,14 @@ export function LookupSheet({
   const create = async () => {
     if (!onCreate) return;
     setCreating(true);
-    setCreateError(null);
+    setRefusal(null);
     try {
       const created = await onCreate(applied);
       if (created) select(created);
     } catch (error) {
       // A recusa do nome vem no campo ("Esta qualificação já existe."); a mensagem geral não diria o motivo.
       const [reason] = error instanceof ApiError ? Object.values(error.fieldErrors) : [];
-      setCreateError(reason ?? errorMessage(error));
+      setRefusal({ name: applied, reason: reason ?? errorMessage(error) });
     } finally {
       setCreating(false);
     }
@@ -452,9 +466,9 @@ export function LookupSheet({
                 loading={creating}
                 onPress={() => void create()}
               />
-              {createError && (
+              {refusal?.name === applied && (
                 <Text tone="danger" align="center">
-                  {createError}
+                  {refusal.reason}
                 </Text>
               )}
             </View>

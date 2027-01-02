@@ -11,7 +11,7 @@ import { Button } from '@/components/Button';
 import { PickerField, SearchField, TextArea, TextField } from '@/components/Field';
 import { useForm } from '@/components/FormScreen';
 import { SkeletonRows } from '@/components/Loading';
-import { OptionRow } from '@/components/Select';
+import { OptionRow, useSheetTerm } from '@/components/Select';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -46,7 +46,7 @@ export function TitleField({
   const perms = usePerms();
   const titles = useActivityTitles(type);
   const [open, setOpen] = useState(false);
-  const [term, setTerm] = useState('');
+  const [term, setTerm] = useSheetTerm(open);
   /** Nome com que o cadastro abre; `null` fechado. */
   const [registering, setRegistering] = useState<string | null>(null);
   const [registrations, setRegistrations] = useState(0);
@@ -60,7 +60,6 @@ export function TitleField({
   };
   const choose = (item: ActivityTitleItem) => {
     setOpen(false);
-    setTerm('');
     onSelect(item);
   };
   const legacy = !!value && !selectedId;

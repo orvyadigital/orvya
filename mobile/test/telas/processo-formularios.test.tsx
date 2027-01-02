@@ -124,6 +124,27 @@ describe('processo novo', () => {
     expect(server.missing).toEqual([]);
   });
 
+  test('a recusa da qualificação nova é só do nome recusado, e a folha reaberta começa sem a pesquisa', async () => {
+    const refused = 'Esta qualificação já existe.';
+    await open(FROM_CONTACT, {
+      'POST /stakeholder-roles': new Refusal(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+        fieldErrors: [{ path: 'name', message: refused }],
+      }),
+    });
+    await press(/^Marina Prates, sem qualificação/);
+    await press('Qualificação, obrigatório');
+    await fireEvent.changeText(await screen.findByLabelText('Pesquisar'), 'Assistente');
+    await press('Adicionar “Assistente”');
+    expect(await screen.findByText(refused)).toBeTruthy();
+    await type('Pesquisar', 'Assistente técnico');
+    expect(await screen.findByRole('button', { name: 'Adicionar “Assistente técnico”' })).toBeTruthy();
+    expect(screen.queryByText(refused)).toBeNull();
+    await fireEvent.press(screen.getAllByLabelText('Fechar').at(-1)!);
+    await waitFor(() => expect(screen.queryByLabelText('Pesquisar')).toBeNull());
+    await press('Qualificação, obrigatório');
+    expect(await screen.findByLabelText('Pesquisar')).toHaveDisplayValue('');
+  });
+
   test('extrajudicial esconde o que é do tribunal e troca os nomes dos campos', async () => {
     await open('/processos/novo?tipo=CASE');
     expect(await screen.findByLabelText('Descrição')).toBeTruthy();

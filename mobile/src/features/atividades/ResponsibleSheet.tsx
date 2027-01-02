@@ -1,9 +1,8 @@
-import { useState } from 'react';
 import { SectionList, StyleSheet } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { SearchField } from '@/components/Field';
 import { SkeletonRows } from '@/components/Loading';
-import { OptionRow } from '@/components/Select';
+import { OptionRow, useSheetTerm } from '@/components/Select';
 import { Sheet } from '@/components/Sheet';
 import { ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -39,7 +38,7 @@ export function ResponsibleSheet({
   const me = useMe();
   const members = useMembers();
   const teams = useTeams();
-  const [term, setTerm] = useState('');
+  const [term, setTerm] = useSheetTerm(open);
   const people = members.active.map((member) => ({
     id: member.userId,
     kind: 'USER' as const,
