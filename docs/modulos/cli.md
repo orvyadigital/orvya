@@ -24,7 +24,8 @@ O que ela tem:
 - **Colar imagem ou arquivo:** o programa roda no servidor e não alcança o que foi copiado no computador. A CLI envia o arquivo a
   `~/.cache/orvya-cli` e cola o caminho, que o Claude Code troca pela imagem. Nada apaga essa pasta sozinho: ela pode ser esvaziada à vontade.
 - **Arquivos:** painel que acompanha a pasta do terminal, com enviar (também soltando na tela), baixar, criar pasta, renomear e excluir.
-- **Comandos guardados e histórico**, com pesquisa; a paleta (`Ctrl+Shift+P`) acha qualquer ação pelo nome.
+- **Comandos guardados e histórico**, com pesquisa; a paleta (`Ctrl+Shift+P`) acha qualquer ação pelo nome. Executar só usa o terminal
+  aberto com a linha vazia: com um programa rodando, abre uma aba nova; com algo digitado, pergunta antes, para o comando não se juntar ao texto.
 - **Preferências:** 13 esquemas de cores, letra, cursor, som, avisos, tempo sem uso e atalhos de teclado editáveis. Ficam no navegador.
 - **Rodapé:** servidor, pasta, programa em uso ou o resultado do último comando, uso do servidor, tamanho do terminal e tempo de resposta.
 - **Celular:** barra com Esc, Tab, Ctrl, Alt e setas.
@@ -106,7 +107,7 @@ Quando a página disser que o servidor está em outra versão, rode o instalador
 ## Testes
 
 - `backend/tests/Feature/CliTest.php`: acesso, situação, ingresso, conferências, Atividades e e-mails.
-- `CliPage.test.tsx` e `lib/lib.test.tsx`, na pasta da tela.
+- `CliPage.test.tsx`, `lib/lib.test.tsx` e `lib/workspace.test.ts`, na pasta da tela.
 - `python3 -m unittest discover -s scripts/cli -t scripts/cli`: o serviço e o agente de verdade.
 - `tests/e2e/cli`: a tela, com o build do app, a política de conteúdo da página, o serviço e o agente de verdade; só o `su` e as
   respostas da API são de mentira. Depois do build do frontend: `npx playwright test -c cli/playwright.config.ts`, em `tests/e2e`.

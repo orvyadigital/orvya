@@ -91,6 +91,8 @@ export class Session {
   running: Command | null = null;
   /** Aberto agora, e não trazido do servidor: um shell que termina logo no começo não some da tela. */
   readonly at = Date.now();
+  /** Até onde a saída tinha chegado quando algo foi mandado ao programa: o eco dele vem depois daí. */
+  sent = -1;
 
   private fitter = new FitAddon();
   private finder: SearchAddon | null = null;
@@ -529,6 +531,21 @@ export class Session {
     let text = buffer.getLine(y)?.translateToString(false, this.typing.column) ?? '';
     while (buffer.getLine(++y)?.isWrapped) text += buffer.getLine(y)!.translateToString(false);
     return y === buffer.baseY + buffer.cursorY ? text.trim() : '';
+  }
+
+  /**
+   * O shell espera um comando, com a linha vazia: o cursor logo depois do prompt, nada à direita dele e nenhum eco a caminho. Sem
+   * as marcas do shell.bash não dá para saber, e a resposta é não.
+   */
+  get free(): boolean {
+    if (!this.typing || this.running || this.replaying || this.painted <= this.sent) return false;
+    const { marker, column } = this.typing;
+    const buffer = this.term.buffer.active;
+    const y = buffer.baseY + buffer.cursorY;
+    const line = buffer.getLine(y);
+    // Limpar o terminal apaga a marca e deixa só a linha em que está o cursor.
+    const here = marker.isDisposed ? !line?.isWrapped : marker.line === y;
+    return here && column === buffer.cursorX && !line?.translateToString(true, column);
   }
 
   private forget(command: Command): void {

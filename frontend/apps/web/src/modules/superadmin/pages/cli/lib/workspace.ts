@@ -161,9 +161,11 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
     input(from, data) {
       if (!connection.state.online) return;
       data = combined(data);
-      connection.data(TERMINAL, from.id, data);
-      if (!pasting && !AUTOMATIC.test(data))
-        others(from).forEach((other) => connection.data(TERMINAL, other.id, data));
+      const automatic = AUTOMATIC.test(data);
+      for (const s of pasting || automatic ? [from] : [from, ...others(from)]) {
+        if (!automatic) s.sent = s.seen;
+        connection.data(TERMINAL, s.id, data);
+      }
     },
     send: (from, data) => connection.data(TERMINAL, from.id, data),
     resized: ({ id, term }) =>
@@ -561,10 +563,23 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
     into.focus();
   }
 
-  /** Executa num terminal livre: no que está em uso ou, com um programa rodando nele, numa aba nova. */
+  /**
+   * Executa num terminal livre: no que está em uso ou, com um programa rodando nele, numa aba nova. Com algo já digitado, o comando
+   * se juntaria ao texto e o Enter iria junto: a pessoa decide antes.
+   */
   function run(command: string): void {
-    if (session.value && working(session.value)) open({ run: command, folder: session.value.state.folder });
-    else type(command, true);
+    const s = session.value;
+    if (!s || !online()) return;
+    const apart = () => open({ run: command, folder: s.state.folder });
+    if (working(s)) return apart();
+    if (s.state.ended || [s, ...others(s)].every((target) => target.free)) return type(command, true);
+    ask({
+      title: 'Executar numa aba nova?',
+      body: ['Pode haver algo digitado neste terminal, e o comando se juntaria a esse texto.'],
+      quote: command,
+      answers: [{ label: 'Executar', run: apart }],
+      terminal: true,
+    });
   }
 
   /** Pergunta o que muda num comando guardado, marcado como [[nome]], antes de usá-lo. */
