@@ -132,7 +132,7 @@ it('telefone, CEP, CPF e CNPJ formatam ao digitar ou colar', () => {
 });
 
 it('um dígito a mais no telefone do DDD 55 é ignorado, e o DDI colado continua saindo', () => {
-  expect(masks.phone('(55) 99999-88881')).toBe('(55) 99999-8888');
+  expect(masks.phone('(55) 98111-22223')).toBe('(55) 98111-2222');
   expect(masks.phone('(551) 99999-8888')).toBe('(55) 19999-9888');
   expect(masks.phone('+55 (55) 99999-8888')).toBe('(55) 99999-8888');
   expect(masks.phone('5545999998888')).toBe('(45) 99999-8888');
@@ -144,7 +144,12 @@ it('o telefone digitado com o 55 do país na frente não perde algarismos', () =
   expect(type('5545999998888')).toBe('(45) 99999-8888');
   expect(type('554533334444')).toBe('(45) 3333-4444');
   expect(type('55999998888')).toBe('(55) 99999-8888');
-  expect(type('559999988881')).toBe('(55) 99999-8888');
+  expect(type('559811122223')).toBe('(55) 98111-2222');
+  // DDD de 91 a 99: parece celular do DDD 55 até o último algarismo, que ficava de fora.
+  expect(type('559198888777')).toBe('(55) 91988-88777');
+  expect(type('5591988887777')).toBe('(91) 98888-7777');
+  expect(type('559133334444')).toBe('(91) 3333-4444');
+  expect(masks.phone('+55 91 98888-7777')).toBe('(91) 98888-7777');
 });
 
 it('CNPJ alfanumérico: aceita letras, passa a maiúsculas e só dígitos no fim', () => {

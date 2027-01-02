@@ -48,14 +48,20 @@ function documentInText(v: string, ...patterns: RegExp[]) {
 
 /**
  * Telefone colado ou digitado com DDI (+55) ou prefixo de operadora (0): fica só DDD + número, com 8 ou 9 dígitos. No
- * celular que o campo escreveu, "(55) 99999-99991", o 55 é o DDD, e o dígito a mais sobra no fim, como nos outros. Já em
- * "(55) 45999-99888" não há celular começado em 4: o 55 digitado na frente é o do país.
+ * celular que o campo escreveu, "(55) 98111-22223", o 55 é o DDD, e o dígito a mais sobra no fim, como nos outros. Já em
+ * "(55) 45999-99888" não há celular começado em 4: o 55 digitado na frente é o do país. Com DDD de 91 a 99 só dá para
+ * saber no fim: o fixo inteiro ou o 13º algarismo do celular.
  */
 function phoneDigits(v: string) {
   const d = digits(v).replace(/^0+/, '');
+  if (d.length <= 11 || !d.startsWith('55')) return d;
   const typed = /^\d?\(\d{2,3}\)\d? 9\d{3,5}-\d{4,}$/.test(v);
-  return d.length > 11 && d.startsWith('55') && !typed ? d.slice(2) : d;
+  const withCountry = /^559[1-9](?:[2-5]\d{7}|9\d{8,})$/.test(d);
+  return typed && !withCountry ? d : d.slice(2);
 }
+
+/** "(55) 91988-88777": falta um algarismo para saber se é o 55 do país. O 12º fica à vista, e o formulário o recusa. */
+const WAITS_LAST_DIGIT = /^559[1-9]9\d{7}$/;
 
 function formatNationalPhone(d: string) {
   return apply(d.length <= 10 ? '(00) 0000-0000' : '(00) 00000-0000', d);
@@ -75,7 +81,10 @@ export const masks = {
       ? apply('000.000.000-00', text)
       : formatCnpj(text);
   },
-  phone: (v: string) => formatNationalPhone(phoneDigits(v)),
+  phone: (v: string) => {
+    const d = phoneDigits(v);
+    return formatNationalPhone(d) + (WAITS_LAST_DIGIT.test(d) ? d.slice(11) : '');
+  },
   /** Quando a tela aceita outros países, o + já vale como primeira tecla. Não trunca DDI nem converte
    * um número longo em um telefone brasileiro diferente e válido: a validação continua no formulário. */
   phoneWithDdi: (v: string) => {
