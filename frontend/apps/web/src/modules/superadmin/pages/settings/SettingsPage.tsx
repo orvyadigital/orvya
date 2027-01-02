@@ -1,6 +1,6 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { RemoteUpdateNotice } from '@/components/RemoteUpdateNotice';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -27,7 +27,7 @@ import {
 import { VALIDATION_MESSAGE } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { useFormErrors } from '@/lib/forms';
+import { changedInput, useFormErrors } from '@/lib/forms';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { billingPath, signupScreensPath, teamPath } from '../../paths';
 import { SectionLayout, useUrlSection } from '../../kit';
@@ -414,6 +414,7 @@ function SettingCard({
   const cardId = section.id ?? section.key;
   const init = () => Object.fromEntries(fields.map((f) => [f.name, toForm(f, item?.value?.[f.name])]));
   const [state, setState] = useState<Record<string, unknown>>(init);
+  const opened = useRef(state);
   // Os erros usam o caminho do campo na API (`value.<campo>`): os do servidor aparecem no mesmo lugar.
   const { errors, setErrors, apiError, clear } = useFormErrors();
   // Numa lista, o erro da API vem com a posição do item (`value.videos.1.url`).
@@ -422,7 +423,8 @@ function SettingCard({
   const errorOf = (name: string): string | undefined => errors[errorPaths(name)[0] ?? ''];
   const reset = () => {
     editor.hydrate();
-    setState(init());
+    opened.current = init();
+    setState(opened.current);
     setErrors({});
   };
   useEffect(() => {
@@ -430,8 +432,8 @@ function SettingCard({
   }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
   const m = useMutation({
     mutationFn: () => {
-      const value: Record<string, unknown> = { ...(item?.value ?? {}) };
-      for (const f of fields) value[f.name] = fromForm(f, state[f.name]);
+      const body = Object.fromEntries(fields.map((f) => [f.name, fromForm(f, state[f.name])]));
+      const value = changedInput(body, state, opened.current);
       return api.put(`/superadmin/settings/${encodeURIComponent(section.key)}`, { value });
     },
     onMutate: () => toast.loading('Salvando configuração…'),

@@ -56,6 +56,17 @@ class SegurancaPainelTest extends TestCase
         });
     }
 
+    public function test_salvar_um_campo_mantem_o_resto_como_esta_gravado(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $security = ['impersonationMaxMinutes' => 60, 'superadminIpAllowlist' => ['127.0.0.1'], 'loginIpMax' => 10, 'loginIpWindowMinutes' => 15];
+        $this->comSeguranca($security, function () use ($sa, $security) {
+            $salva = $sa['client']->put('/superadmin/settings/security', ['value' => ['loginIpMax' => 20]]);
+            $this->assertSame(200, $salva->status(), $salva->getContent());
+            $this->assertEquals(['loginIpMax' => 20] + $security, $salva->json('value'));
+        });
+    }
+
     /** @return list<string> */
     private static function rotasDoRepositorio(bool $ligado): array
     {

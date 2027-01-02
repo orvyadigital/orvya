@@ -94,7 +94,7 @@ it('multa, juros e valor mínimo pedem um número antes de salvar', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith('/superadmin/settings/billing.general', {
-      value: { ...value, fine: 2.5, interest: 0 },
+      value: { minProrationValue: 5, fine: 2.5, interest: 0 },
     }),
   );
 });

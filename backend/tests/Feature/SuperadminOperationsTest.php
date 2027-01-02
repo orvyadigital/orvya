@@ -201,7 +201,7 @@ class SuperadminOperationsTest extends TestCase
         $platform = $this->createSuperAdmin('SUPER_ADMIN', ['PLATFORM'])['client'];
         $billing = $this->createSuperAdmin('SUPER_ADMIN', ['BILLING'])['user'];
         $settings = app(SettingsService::class);
-        $keys = ['billing.general', 'signup.enabled', 'signup.trialPlanCode'];
+        $keys = ['billing.general', 'signup.enabled', 'signup.trialPlanCode', 'signup.trialDays', 'signup.trialEnabled'];
         $before = GlobalSetting::admin()->whereIn('key', $keys)->get()->keyBy('key');
         $path = '/superadmin/settings/signup';
         $input = ['enabled' => false, 'trialPlanCode' => Plan::admin()->where('isActive', true)->firstOrFail()->code];
@@ -209,6 +209,8 @@ class SuperadminOperationsTest extends TestCase
             $settings->set('billing.general', ['firstDueDays' => 7], $billing->id);
             $platform->put($path, ['value' => $input + ['trialFallbackPlanCode' => $input['trialPlanCode']]])->assertForbidden();
             $platform->put($path, ['value' => $input + ['trialFallbackPlanCode' => null]])->assertOk();
+            $platform->put($path, ['value' => ['enabled' => true]])->assertOk()
+                ->assertJsonPath('value.enabled', true)->assertJsonPath('value.trialPlanCode', $input['trialPlanCode']);
             $rule = GlobalSetting::admin()->findOrFail('billing.general');
             $this->assertSame(['firstDueDays' => 7], $rule->value);
             $this->assertSame($billing->id, $rule->updatedBy);

@@ -207,6 +207,11 @@ class PlatformConfigService
         if (! $schema) {
             throw Errors::notFound('Configuração desconhecida.');
         }
+        $before = $key === 'mail.smtp' ? [] : $this->getSetting($key)['value'];
+        // A tela manda só o que a pessoa mudou: o resto segue como está gravado agora, e não como estava ao abrir a página.
+        if ($key !== 'mail.smtp' && is_array($raw) && ($raw === [] || ! array_is_list($raw))) {
+            $raw += $before;
+        }
         $parsed = $schema->safeParse($raw);
         if (! $parsed['success']) {
             throw Errors::validation(array_map(static fn ($i) => ['path' => 'value.'.implode('.', $i['path']), 'message' => $i['message']], $parsed['error']->issues));
@@ -215,7 +220,6 @@ class PlatformConfigService
         if ($key === 'mail.smtp') {
             return $this->saveSmtp($value);
         }
-        $before = $this->getSetting($key)['value'];
         $by = Ctx::get()->userId;
         if ($key === 'signup') {
             $plan = Plan::admin()->where('code', $value['trialPlanCode'])->first();

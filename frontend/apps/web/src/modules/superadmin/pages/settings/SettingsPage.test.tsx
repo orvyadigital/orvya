@@ -185,6 +185,17 @@ describe('configurações do Super Admin', () => {
     await waitFor(() => expect(screen.queryByText(message)).toBeNull());
   });
 
+  it('salvar manda só o campo alterado, sem desfazer o que outra pessoa mudou', async () => {
+    const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+    renderPage('/superadmin/settings?tab=security&secao=login');
+    const field = await screen.findByRole('textbox', { name: 'Tentativas permitidas por endereço' });
+    fireEvent.change(field, { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith('/superadmin/settings/security', { value: { loginIpMax: 20 } }),
+    );
+  });
+
   it('mostra só as seções liberadas pela API e avisa quando não há nenhuma', async () => {
     me.current = {
       ...fixtures.me,
