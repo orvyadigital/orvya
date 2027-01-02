@@ -43,10 +43,11 @@ const view = {
   simulatedAvailable: false,
 };
 
-function mount(data: object = view) {
+function mount(data: object = view, accounts?: object[]) {
   vi.spyOn(api, 'get').mockResolvedValue(data as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
+  if (accounts) client.setQueryData(['financial', 'accounts'], accounts);
   const router = createMemoryRouter(
     [
       {
@@ -104,6 +105,20 @@ it('02-3b-19: trocar a chave mantém o que foi mudado nos padrões e não os env
     apiKey: '$aact_prod_abc',
   });
   expect((document.getElementById('as-fine') as HTMLInputElement).value).toBe('3');
+});
+
+it('trocar a chave mostra a conta da página, sem a escolha entre as contas ainda livres', async () => {
+  // A lista que outra tela já carregou, com duas contas sem credencial.
+  mount(view, [
+    { id: 'a', name: 'Caixa', isActive: true, chargeEnabled: true },
+    { id: 'b', name: 'Banco', isActive: true, chargeEnabled: false },
+    { id: 'c', name: 'Poupança', isActive: true, chargeEnabled: false },
+  ]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Trocar chave' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(await dialog.findByText('Caixa')).toBeTruthy();
+  expect(dialog.queryByLabelText('Conta financeira')).toBeNull();
+  expect(dialog.queryByText('Banco')).toBeNull();
 });
 
 it('conta sem credenciamento conecta pela janela: apresentação, credenciais e o token do webhook manual', async () => {

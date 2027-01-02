@@ -68,9 +68,10 @@ export function ChargeConnectModal({
   const [clientSecret, setClientSecret] = useState('');
   const [manual, setManual] = useState<{ accountId: string; url: string; token: string } | null>(null);
 
-  // Cada conta usa um provedor só: as que já cobram não entram na escolha.
+  // Cada conta usa um provedor só: as que já cobram não entram na escolha. Com `accountId` não há escolha, mesmo que outra
+  // tela tenha deixado a lista em cache.
   const accounts = useAccounts(!accountId);
-  const free = (accounts.data ?? []).filter((a) => !a.chargeEnabled);
+  const free = accountId ? [] : (accounts.data ?? []).filter((a) => !a.chargeEnabled);
   const id =
     accountId ?? (free.find((a) => a.id === chosen) ?? free.find((a) => a.isActive) ?? free[0])?.id ?? '';
   const view = useProviderView(canEdit ? id : '');
@@ -187,7 +188,7 @@ export function ChargeConnectModal({
             : 'A conexão é feita numa conta financeira. Cadastre a primeira.'}
         </Banner>
       );
-    const failed = accounts.isError ? accounts : view.isError ? view : null;
+    const failed = !accountId && accounts.isError ? accounts : view.isError ? view : null;
     if (failed) return <ErrorCard error={failed.error} onRetry={() => void failed.refetch()} />;
     return (
       <form
