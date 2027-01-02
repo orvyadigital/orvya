@@ -39,6 +39,26 @@ test('o PHP do tema não tem erro de sintaxe', () => {
   for (const [f] of php) execFileSync('php', ['-l', TEMA + f], { stdio: 'pipe' });
 });
 
+test('os campos que o tema imprime como vieram pedem a permissão de publicar HTML livre', () => {
+  const codigo = `
+    define('ABSPATH', '/');
+    function add_action() {} function remove_action() {} function add_shortcode() {}
+    function add_filter($nome, $funcao) { global $filtros; $filtros[$nome] = $funcao; }
+    function map_meta_cap($cap) { return [$cap]; }
+    require '${TEMA}functions.php';
+    foreach (['orvya_inline_js', 'orvya_after', 'orvya_after_outer', 'orvya_lede'] as $campo) {
+        $pede[$campo] = $filtros['map_meta_cap'](['edit_posts'], 'edit_post_meta', 1, [20, $campo]);
+    }
+    echo json_encode($pede);`;
+  const livre = ['edit_posts', 'unfiltered_html'];
+  assert.deepEqual(JSON.parse(execFileSync('php', ['-r', codigo], { encoding: 'utf8' })), {
+    orvya_inline_js: livre,
+    orvya_after: livre,
+    orvya_after_outer: livre,
+    orvya_lede: ['edit_posts'],
+  });
+});
+
 test('os cartões de /planos/, que ficam no WordPress, usam os mesmos ícones das lojas', () => {
   const doTema = [...texto.get('parts/store-buttons.php').matchAll(/src="(data:[^"]+)"/g)].map((m) => m[1]);
   assert.equal(doTema.length, 2);

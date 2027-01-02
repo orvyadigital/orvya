@@ -126,6 +126,15 @@ add_action('wp_footer', function () {
     }
 }, 30);
 
+/* Estes campos saem na página como vieram, script e HTML: só os grava quem pode publicar HTML livre. */
+add_filter('map_meta_cap', function (array $caps, $cap, $user_id, array $args) {
+    $raw = ['orvya_inline_js', 'orvya_after', 'orvya_after_outer'];
+    if (in_array($cap, ['add_post_meta', 'edit_post_meta', 'delete_post_meta'], true) && in_array($args[1] ?? '', $raw, true)) {
+        return array_merge($caps, map_meta_cap('unfiltered_html', $user_id));
+    }
+    return $caps;
+}, 10, 4);
+
 add_filter('body_class', function (array $classes) {
     /* O novo layout usa cabeçalho claro em todas as páginas (sem herói escuro sob o menu). */
     if (is_singular()) {
