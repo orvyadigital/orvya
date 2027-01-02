@@ -5,6 +5,7 @@ namespace App\Modules\Monitors\Search;
 use App\Core\Context\Ctx;
 use App\Core\Database\Casts\JsonValue;
 use App\Core\Database\Db;
+use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Enums;
@@ -35,6 +36,9 @@ class OabRerun
 
     private const OAB_RERUN_FAILURE = 'A última releitura semanal da OAB não foi concluída. A próxima releitura procura de novo o mesmo período, sem perder processos.';
 
+    /** Segundos em que o job ainda começa outra busca: depois deles, a espera pelo engine (até 3.300 s) passaria do prazo do job. */
+    private const START_WINDOW = 60;
+
     public function __construct(
         private AuditService $audit,
         private AlertsService $alerts,
@@ -42,9 +46,16 @@ class OabRerun
         private SearchApiService $searchApi,
         private MonitorLocks $locks,
         private SearchAttempt $attempt,
+        private JobsService $jobs,
     ) {}
 
-    public function rerunOab(): array
+    /**
+     * A busca cuja fonte não responde gasta sozinha o prazo do job: as que ainda não começaram (`ids`) seguem em outro, na
+     * mesma rodada. Um job por vez, para a rodada não tomar a fila longa das demais rotinas.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function rerunOab(array $data = []): array
     {
         // Releitura opcional da OAB, configurada em API Buscas.
         if (! $this->searchApi->weeklyOabRerun()) {
@@ -52,9 +63,12 @@ class OabRerun
         }
         // As lidas há mais tempo primeiro (as que falharam não avançam `lastSyncAt`): acima do teto, nenhuma fica sempre de fora.
         $rows = LawsuitMonitor::admin()->where('mode', 'OAB_BATCH')->whereNull('pausedAt')->whereIn('status', ['FOUND', 'NOT_FOUND', 'LINKED'])
+            ->when($data['ids'] ?? null, static fn ($q, array $ids) => $q->whereIn('id', $ids))
             ->orderByRaw('"lastSyncAt" ASC NULLS FIRST')->orderBy('id')->limit(5000)->get();
+        $total = $rows->count();
+        $until = Carbon::now()->addSeconds(self::START_WINDOW);
         $added = 0;
-        foreach ($rows as $row) {
+        while (Carbon::now()->lt($until) && ($row = $rows->shift()) !== null) {
             if (! Js::truthy($row->oabNumber) || ! Js::truthy($row->oabUf) || ! Js::truthy($row->createdById)) {
                 continue;
             }
@@ -128,8 +142,11 @@ class OabRerun
                 Log::warning("Aviso da releitura OAB {$row->id} não entregue: ".$error::class);
             }
         }
+        if ($rows->isNotEmpty()) {
+            $this->jobs->enqueue('monitors.oab.weekly', ['ids' => $rows->pluck('id')->all()], ['attempts' => 1] + JobsService::CRON_RETENTION);
+        }
 
-        return ['searches' => $rows->count(), 'added' => $added];
+        return ['searches' => $total - $rows->count(), 'added' => $added];
     }
 
     /**

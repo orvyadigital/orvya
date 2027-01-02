@@ -1095,6 +1095,35 @@ class MonitorsTest extends TestCase
         $this->assertSame(1, Alert::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->where('title', '1 novo processo encontrado pela OAB')->count());
     }
 
+    /** A fonte que não responde gasta o prazo do job: as buscas seguintes continuam em outro, na mesma rodada. */
+    public function test_releitura_oab_parada_nao_deixa_as_outras_para_a_semana_seguinte(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        [$stuck, $other] = [(string) random_int(10000000, 49999999), (string) random_int(50000000, 99999999)];
+        $this->seedFound($tenant->id, $user->id, [], ['oabNumber' => $stuck, 'lastSyncAt' => Carbon::now()->subWeeks(2)]);
+        $id = $this->seedFound($tenant->id, $user->id, [], ['oabNumber' => $other, 'lastSyncAt' => Carbon::now()->subWeek()]);
+        Http::swap(new Factory);
+        Http::fake(['*/v1/court/admin/weeklyOabRerun' => Http::response(['result' => true])]);
+        $reads = [];
+        $this->court->oab = function ($n) use (&$reads, $stuck) {
+            $reads[] = $n;
+            if ($n === $stuck) {
+                $this->travel(3300)->seconds();
+                throw Errors::upstream('DJEN fora do ar.');
+            }
+
+            return [];
+        };
+        $this->jobs()->runNow('monitors.oab.weekly');
+        $this->assertNotContains($other, $reads);
+        $next = array_values(array_filter($this->jobs()->records('waiting'), static fn (array $j) => $j['name'] === 'monitors.oab.weekly' && in_array($id, $j['data']['ids'] ?? [], true)));
+        $this->assertCount(1, $next);
+        $this->assertSame([JobsService::LONG_QUEUE, 1], [$next[0]['opts']['queue'], $next[0]['opts']['attempts']]);
+        $this->jobs()->runNow('monitors.oab.weekly', $next[0]['data']);
+        $this->assertSame([1, 1], [count(array_keys($reads, $stuck, true)), count(array_keys($reads, $other, true))]);
+        $this->assertEquals(Carbon::now()->startOfSecond(), LawsuitMonitor::admin()->find($id)->lastSyncAt->startOfSecond());
+    }
+
     /** A busca das boas-vindas cadastra sozinha o que acha; o processo da releitura entra pelo mesmo caminho. */
     public function test_releitura_oab_adiciona_os_processos_novos_na_busca_das_boas_vindas(): void
     {

@@ -167,8 +167,8 @@ class MonitorsService
         return $this->movements->recoverMovementAlerts($createdFrom, $createdTo, $occurredSince, $apply);
     }
 
-    public function rerunOab(): array
+    public function rerunOab(array $data = []): array
     {
-        return $this->oabRerun->rerunOab();
+        return $this->oabRerun->rerunOab($data);
     }
 }
