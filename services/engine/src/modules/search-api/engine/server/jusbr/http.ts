@@ -15,6 +15,7 @@ import {
   getAccessToken,
   connectionOfLane,
   jusbrLaneIds,
+  LANE_STRIDE,
   noteJusbrSuccess,
   onUnauthorized,
   PORTAL_ORIGIN,
@@ -38,7 +39,8 @@ import { JUSBR_TIMING } from './timing';
  *
  * Duas conexões (contas) no painel: as vagas da conexão 2 (`10`, `11`…) entram no revezamento junto
  * com as da 1 (`jusbrLaneIds`), e cada chamada começa por uma conexão diferente. A conexão 2 sem
- * token (recusa, login no intervalo) sai do revezamento por um tempo e a chamada segue pela 1.
+ * token (recusa, login no intervalo) sai do revezamento por um tempo e a chamada segue pela 1; a 1 à
+ * espera de login passa a chamada à 2, e o erro dela só sai se a 2 também estiver sem token.
  *
  * Recusas: o 401 é da sessão (repetido uma vez com token novo; o segundo suspende a integração). Com
  * várias sessões, o 401 da sessão derrubada pelo login de outra leva a conta a uma sessão e a
@@ -125,7 +127,7 @@ class LaneUnavailable extends Error {
 /** A conta voltou a uma sessão no meio da chamada: ela repete na primeira. */
 class LaneCollapsed extends Error {}
 
-/** Recusas de token da 2ª e da 3ª sessão que não são da conta: só pulam a sessão. */
+/** Recusas de token que não são da conta: só pulam a sessão (na primeira, se houver a conexão 2). */
 const LANE_SKIP_CODES: ReadonlySet<JusbrErrorCode> = new Set(['LOGIN_COOLDOWN', 'SSO_UNAVAILABLE']);
 /**
  * Na conexão 2, a falha ao conseguir token (inclusive a recusa da conta) só tira a conexão do
@@ -165,8 +167,15 @@ async function withJusbrLane<T>(
   task: (lane: number) => Promise<T>,
 ): Promise<T> {
   const deadline = Date.now() + waitMs;
+  const hasSecond = laneIds.some((lane) => connectionOfLane(lane) > 0);
+  /** Erro da primeira sessão, com a conexão 1 à espera de login. */
+  let waiting: JusbrError | null = null;
   for (;;) {
+    let busy = false;
     for (const lane of laneIds) {
+      // Nessa espera, nenhuma outra sessão tenta login no lugar dela: as da conexão 1 saem da vez, e as
+      // extras da conexão 2 só entram com a primeira ocupada por outra consulta.
+      if (waiting && (connectionOfLane(lane) === 0 || (!busy && lane > LANE_STRIDE))) continue;
       if (lane > 0 && (laneHoldUntil.get(lane) ?? 0) > Date.now()) continue;
       try {
         return await withOperationLease(
@@ -179,9 +188,15 @@ async function withJusbrLane<T>(
           laneHoldUntil.set(lane, Date.now() + Math.max(LANE_POLL_MS, error.retryAfterMs));
           continue;
         }
+        if (hasSecond && lane === 0 && error instanceof JusbrError && LANE_SKIP_CODES.has(error.code)) {
+          waiting = error;
+          continue;
+        }
         if (!(error instanceof LaneBusy)) throw error;
+        busy = true;
       }
     }
+    if (waiting && !busy) throw waiting;
     signal?.throwIfAborted();
     if (Date.now() >= deadline) throw new JusbrError('BUSY', undefined, 5_000);
     await pause(LANE_POLL_MS + Math.floor(Math.random() * 100), signal);
