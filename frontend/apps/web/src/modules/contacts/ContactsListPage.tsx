@@ -175,7 +175,7 @@ export default function ContactsListPage() {
   /** Contatos que recebem as etiquetas: os selecionados ou só o do botão direito. */
   const [tagging, setTagging] = useState<string[] | null>(null);
   const tags = useTags();
-  const tagGroup = tagFilterGroup(tags.data);
+  const tagGroup = tagFilterGroup(tags.data, sp.get('tagIds') ?? '');
   const overview = useContactOverview();
   const filterGroups = [...FILTERS, ...(overview ? [NO_INTERACTION] : []), ...(tagGroup ? [tagGroup] : [])];
   const [preview, setPreview] = useState<ContactListItem | null>(null);
@@ -516,6 +516,15 @@ export default function ContactsListPage() {
             groups={filterGroups}
             value={filterValues}
             onApply={setParams}
+            fields={[
+              // Só em segmentos antigos: sem painel, a pílula aparece para poder ser tirada.
+              {
+                key: 'mine',
+                title: 'Cadastrados por',
+                value: mine ? 'mim' : '',
+                onClear: () => setParams({ mine: '' }),
+              },
+            ]}
             className="border-b border-border pb-4 lg:-mx-6 lg:-mt-2 lg:px-6"
           >
             {changed && !perms.readOnly && (

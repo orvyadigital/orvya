@@ -19,7 +19,7 @@ O módulo usa o menu secundário do app (`ContactsLayout.tsx`, sobre `components
 ## Lista
 
 - **Pesquisa**: a lupa do menu abre o campo no lugar do título; com o menu recolhido, ela vai para o cabeçalho.
-- **Filtros** (`FilterPills`): só os aplicados aparecem, cada um na própria pílula; **Adicionar filtro** lista os outros. `kind` separa pessoas (`PERSON`) de empresas (`COMPANY`), também na planilha exportada.
+- **Filtros** (`FilterPills`): só os aplicados aparecem, cada um na própria pílula; **Adicionar filtro** lista os outros. `kind` separa pessoas (`PERSON`) de empresas (`COMPANY`), também na planilha exportada. A etiqueta que um segmento guarda e já foi excluída aparece como "etiqueta removida", com o **×** para tirá-la.
 - **Seleção**: o avatar da linha dá lugar à caixa quando o mouse ou o foco está nela e, com algo selecionado, em todas (`rowAvatar`, em `Table`). No toque, a caixa fica sempre à vista.
 - **Prévia** (botão que surge depois do nome, com o mouse na linha, ou botão direito): abre uma gaveta com as ações rápidas e o que está em aberto, sem sair da lista (`ContactPreview.tsx`).
 - **Última interação**: a data mais recente entre WhatsApp, e-mail e anotação de atendimento, conforme o que a pessoa pode ver (`ContactTimeline::interactions`). Quem nunca falou com o escritório fica no fim, nas duas ordens.

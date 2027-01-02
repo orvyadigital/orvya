@@ -67,14 +67,22 @@ export function useTags(enabled = true) {
   });
 }
 
-/** Grupo "Etiquetas" do botão de filtros das listas (várias, separadas por vírgula na URL). */
-export function tagFilterGroup(tags: TagRef[] | undefined): FilterGroup | null {
-  if (!tags?.length) return null;
+/**
+ * Grupo "Etiquetas" do botão de filtros das listas (várias, separadas por vírgula na URL). A aplicada que já foi excluída
+ * continua entre as opções: ela ainda filtra a lista, e é por aqui que a pessoa a tira.
+ */
+export function tagFilterGroup(tags: TagRef[] | undefined, applied = ''): FilterGroup | null {
+  if (!tags) return null;
+  const removed = applied.split(',').filter((id) => id && !tags.some((tag) => tag.id === id));
+  if (!tags.length && !removed.length) return null;
   return {
     key: 'tagIds',
     title: 'Etiquetas',
     multiple: true,
-    options: tags.map((tag) => ({ value: tag.id, label: tag.name })),
+    options: [
+      ...tags.map((tag) => ({ value: tag.id, label: tag.name })),
+      ...removed.map((id) => ({ value: id, label: 'etiqueta removida' })),
+    ],
   };
 }
 

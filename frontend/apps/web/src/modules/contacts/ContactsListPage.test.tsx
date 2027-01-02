@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
+import { tagFilterGroup } from '../tags/api';
 import ContactsListPage from './ContactsListPage';
 
 const permissions = vi.hoisted(() => ({ readOnly: false, can: () => false, canCreateActivity: () => false }));
@@ -292,6 +293,22 @@ it('mexer nos filtros de um segmento salvo oferece salvar as alterações nele',
       config: { params: { isClient: 'true', notifications: 'WITHOUT' } },
     }),
   );
+  client.clear();
+});
+
+it('a etiqueta excluída e os contatos meus de um segmento antigo têm pílula e podem ser tirados', async () => {
+  const { client } = setup(true, '/app/contacts?tagIds=antiga&mine=true');
+  fireEvent.click(await screen.findByRole('button', { name: 'Remover Etiquetas: etiqueta removida' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remover Cadastrados por: mim' }));
+  await waitFor(() =>
+    expect(api.get).toHaveBeenCalledWith(
+      '/contacts',
+      expect.objectContaining({ tagIds: undefined, mine: undefined }),
+      expect.anything(),
+    ),
+  );
+  // Era a única etiqueta do escritório: a pílula aparece do mesmo jeito.
+  expect(tagFilterGroup([], 'antiga')?.options).toEqual([{ value: 'antiga', label: 'etiqueta removida' }]);
   client.clear();
 });
 
