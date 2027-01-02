@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import SourcePage from './SourcePage';
 import OverviewPage from './OverviewPage';
 import BoardPage from './BoardPage';
+import CaptchaPage from './CaptchaPage';
 import CoveragePage from './CoveragePage';
 import CredentialsPage from './CredentialsPage';
 
@@ -111,6 +112,46 @@ it('a releitura que falha mantém a página e o que está sendo digitado, com um
   fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
   await waitFor(() => expect(screen.queryByText(/^Não foi possível atualizar/)).toBeNull());
   expect(quota()).toHaveProperty('value', '350');
+});
+it('o percentual do orçamento aparece como foi digitado e pode ficar em branco', async () => {
+  const captcha = {
+    status: 'WORKING',
+    message: 'Resolução de CAPTCHA funcionando normalmente.',
+    enabled: true,
+    configured: true,
+    maskedKey: '••••1234',
+    balance: 10,
+    balanceError: null,
+    lastTest: null,
+    lastUsedAt: null,
+    budget: {
+      dailyBudgetUsd: 1,
+      monthlyBudgetUsd: 20,
+      enrichmentShare: 0.2,
+      lowBalanceUsd: 2,
+      spentTodayUsd: 0,
+      spentMonthUsd: 0,
+    },
+    stats: { solved: 0, failed: 0, rejected: 0, costUsd: 0 },
+  };
+  vi.spyOn(api, 'get').mockImplementation(
+    async (path) => (path.endsWith('/solves') ? { items: [], total: 0 } : captcha) as never,
+  );
+  const put = vi.spyOn(api, 'put').mockResolvedValue(captcha);
+  open(<CaptchaPage />, '/superadmin/integrations/courts/2captcha');
+  const share = await screen.findByLabelText('Orçamento para enriquecimento (%)');
+  expect(share).toHaveProperty('value', '20');
+  for (const value of ['55', '', '29']) {
+    fireEvent.change(share, { target: { value } });
+    expect(share).toHaveProperty('value', value);
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar configurações' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/superadmin/api-buscas/captcha',
+      expect.objectContaining({ enrichmentShare: 0.29 }),
+    ),
+  );
 });
 it('confirma a remoção, com o que mais sai, e chama o endpoint da credencial correta', async () => {
   const config = { account2: { authMethod: 'PASSWORD' }, weeklyOabRerun: 'ON' };

@@ -389,7 +389,12 @@ export function SettingsForm({
               min={0}
               max={100}
               step={1}
-              value={field.value == null ? '' : String(Number(field.value) * 100)}
+              // Guardado como fração: sem arredondar, 0.55 * 100 apareceria como 55.00000000000001.
+              value={
+                field.value == null || field.value === ''
+                  ? ''
+                  : String(Math.round(Number(field.value) * 10_000) / 100)
+              }
               onChange={(event) =>
                 field.onChange(event.target.value === '' ? '' : Number(event.target.value) / 100)
               }
