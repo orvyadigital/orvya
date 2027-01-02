@@ -12,6 +12,7 @@ import {
   eprocCompleteness,
   eprocMoreEventsLink,
   eprocSaysNotFound,
+  eprocShowsPublic,
   keyEsajMovements,
   parseEprocDetail,
   parseEprocEvents,
@@ -26,6 +27,7 @@ import {
   parseProjudiForm,
   projudiLoggedIn,
   projudiPageFailed,
+  projudiShowsPublic,
   type CaptchaChallenge,
   type EsajMovementPage,
   type ProjudiResult,
@@ -188,7 +190,8 @@ function eprocNumberForm(
  * sessão traz a pesquisa pelo número (ou o menu leva à consulta processual, `acao=processo_consultar`
  * com a assinatura `hash`); o resultado é a capa do processo (`acao=processo_selecionar`), lida
  * como a da consulta pública, ou a lista que abre o item do número. Sem CAPTCHA. Página sem a
- * sessão é `LOGIN_REQUIRED` (a conta entra de novo uma vez).
+ * sessão é `LOGIN_REQUIRED` (a conta entra de novo uma vez). O valor da causa, que a capa não traz, vem
+ * das "Informações Adicionais"; sem elas, a coleta segue sem o valor.
  */
 async function eprocAccountSearch(
   session: CourtSession,
@@ -196,9 +199,9 @@ async function eprocAccountSearch(
   deps: ConnectorDeps,
 ): Promise<PublicProcess> {
   const def = deps.definition ?? PUBLIC_COURT_DEFS[deps.court];
-  const detail = await eprocAccountDetailPage(session, digits, def);
+  const { detail, info } = await eprocAccountDetail(session, digits, def);
   const found = await eprocProcess(session, detail, digits, deps);
-  if (found.claimAmount === null) found.claimAmount = await eprocAccountClaim(session, detail);
+  if (found.claimAmount === null && info !== null) found.claimAmount = eprocAdditionalClaim(info);
   return found;
 }
 
@@ -207,6 +210,13 @@ const WHOLE_QUERY_CODES: ReadonlySet<PublicCourtError['code']> = new Set(['LOGIN
 
 /** Falhas de uma página que a próxima coleta costuma resolver (`PublicProcess.movementsRetry`). */
 const PASSING_CODES: ReadonlySet<PublicCourtError['code']> = new Set(['UNAVAILABLE', 'TIMEOUT']);
+
+/**
+ * Falha no trecho da página que traria o nível de sigilo, sem ele no resto: quando costuma passar ou vale para a consulta
+ * inteira, a consulta para, porque ainda não se sabe se o processo é público. Trecho que o tribunal não tem é página sem o
+ * nível (`showsPublic`).
+ */
+const leavesSecrecyOpen = (error: PublicCourtError) => WHOLE_QUERY_CODES.has(error.code) || PASSING_CODES.has(error.code);
 
 /** Demais páginas de eventos do eproc, uma a uma, pelo link de cada página; repetida ou fora do ar (`onFailure`), termina. */
 export async function* eprocEventPages(
@@ -269,29 +279,36 @@ async function eprocProcess(
 }
 
 /**
- * Valor da causa do eproc com a conta: fica nas "Informações Adicionais", que a capa carrega num POST
- * à parte. Sem o bloco ou com falha nele, a coleta segue sem o valor (nunca falha por isso).
+ * Processo público aberto no eproc com a conta (`eprocShowsPublic`): a capa e o bloco "Informações Adicionais", que ela
+ * carrega num POST à parte (`info`; `null` sem o bloco ou com falha nele). Usado pela coleta e pela abertura dos documentos
+ * dos eventos (`courtDocuments.ts`), que lê os links da capa.
  */
-async function eprocAccountClaim(session: CourtSession, detail: PageResponse): Promise<number | null> {
+export async function eprocAccountDetail(
+  session: CourtSession,
+  digits: string,
+  def: PublicCourtDef,
+): Promise<{ detail: PageResponse; info: string | null }> {
+  const detail = await eprocAccountDetailPage(session, digits, def);
+  const shown = eprocShowsPublic(detail.text);
   const request = eprocAdditionalInfoRequest(detail.text);
-  if (!request) return null;
+  if (!request) return { detail, info: null };
+  let info: string;
   try {
-    const info = await session.post(new URL(request.url, detail.url), request.fields, {
+    const page = await session.post(new URL(request.url, detail.url), request.fields, {
       Referer: detail.url,
       'X-Requested-With': 'XMLHttpRequest',
     });
-    return eprocAdditionalClaim(info.text);
+    info = page.text;
   } catch (error) {
-    // Cancelamento da coleta sobe como veio; recusa ou página fora do ar no bloco fica sem o valor.
-    if (!(error instanceof PublicCourtError)) throw error;
-    return null;
+    // Cancelamento da coleta sobe como veio.
+    if (!(error instanceof PublicCourtError) || (!shown && leavesSecrecyOpen(error))) throw error;
+    return { detail, info: null };
   }
+  eprocShowsPublic(info);
+  return { detail, info };
 }
 
-/**
- * Capa do processo no eproc com conta (consulta pelo número na sessão autenticada). Usada pela coleta e
- * pela abertura dos documentos dos eventos (`courtDocuments.ts`), que lê os links desta mesma página.
- */
+/** Capa do processo no eproc com conta (consulta pelo número na sessão autenticada), ainda sem conferir o sigilo. */
 export async function eprocAccountDetailPage(
   session: CourtSession,
   digits: string,
@@ -752,33 +769,17 @@ export async function runProjudi(digits: string, deps: ConnectorDeps): Promise<P
  * Busca pelo número na sessão autenticada da conta (`parseProjudiAccountForm`): a consulta pública
  * responde "Acesso negado" ao advogado. Página sem o cabeçalho da sessão é a sessão encerrada
  * (`LOGIN_REQUIRED`: a conta entra de novo uma vez). Número que o Projudi não tem e processo em
- * segredo de justiça sem acesso da conta são "não encontrado" (`classifyProjudiResult`), não falha
- * do tribunal. O processo abre na aba "Movimentações"; as
+ * segredo de justiça, com ou sem acesso da conta, são "não encontrado" (`classifyProjudiResult` e
+ * `projudiShowsPublic`), não falha do tribunal. O processo abre na aba "Movimentações"; as
  * abas "Informações Gerais" e "Partes e Outros" vêm pelo `processoForm` (`setTab` do Projudi:
  * `visualizacaoProcesso.do?actionType=visualizar` com `selectedIcon`). O detalhe sem andamentos
  * reconhecidos não é aceito (`INVALID_RESPONSE`, a consulta passa ao JUS.BR em vez de gravar dados
  * incompletos); as demais páginas de andamentos vêm por `projudiMovementPages`.
  */
 export async function projudiAccountSearch(session: CourtSession, digits: string): Promise<PublicProcess> {
-  const { detail, view, tabFields, signedIn } = await projudiAccountDetail(session, digits);
-  const tab = async (name: string): Promise<string | null> => {
-    if (!tabFields) return null;
-    try {
-      const page = await session.post(
-        new URL(view.action, detail.url),
-        [...tabFields, ['selectedIcon', name]],
-        { Referer: detail.url },
-      );
-      signedIn(page.text);
-      return page.text;
-    } catch (error) {
-      // Sessão encerrada no meio: entra de novo; outra falha da aba deixa os campos dela vazios.
-      if (error instanceof PublicCourtError && error.code === 'LOGIN_REQUIRED') throw error;
-      return null;
-    }
-  };
-  const info = await tab(view.infoTab);
-  const parties = await tab('tabPartes');
+  const opened = await projudiAccountDetail(session, digits);
+  const { detail, info, view, tabFields, signedIn } = opened;
+  const parties = await projudiTab(session, opened, 'tabPartes');
   const process = parseProjudiAccountDetail(detail.text, { info, parties }, digits);
   if (tabFields && /arrowNextOn/.test(detail.text))
     await projudiMovementPages(session, detail, tabFields, digits, process, signedIn, view);
@@ -788,6 +789,8 @@ export async function projudiAccountSearch(session: CourtSession, digits: string
 /** Página do processo (ou do recurso) aberta na conta do Projudi, com o formulário das abas. */
 export type ProjudiAccountDetail = {
   detail: PageResponse;
+  /** Aba "Informações Gerais"; `null` sem o formulário das abas ou com falha nela. */
+  info: string | null;
   view: ProjudiView;
   /** Campos do formulário das abas, sem `selectedIcon`; ausentes se a página não trouxe o formulário. */
   tabFields: [string, string][] | null;
@@ -795,10 +798,34 @@ export type ProjudiAccountDetail = {
   signedIn: (html: string) => void;
 };
 
+/** Aba da página aberta (`setTab` do Projudi). `needed`: a falha que costuma passar sobe (`leavesSecrecyOpen`). */
+async function projudiTab(
+  session: CourtSession,
+  { detail, view, tabFields, signedIn }: Omit<ProjudiAccountDetail, 'info'>,
+  name: string,
+  needed = false,
+): Promise<string | null> {
+  if (!tabFields) return null;
+  try {
+    const page = await session.post(
+      new URL(view.action, detail.url),
+      [...tabFields, ['selectedIcon', name]],
+      { Referer: detail.url },
+    );
+    signedIn(page.text);
+    return page.text;
+  } catch (error) {
+    // Sessão encerrada no meio: entra de novo; outra falha da aba deixa os campos dela vazios.
+    if (error instanceof PublicCourtError && (error.code === 'LOGIN_REQUIRED' || (needed && leavesSecrecyOpen(error))))
+      throw error;
+    return null;
+  }
+}
+
 /**
  * Busca pelo número na conta do Projudi até a página do processo (1º grau) ou do recurso (2º grau e
- * turmas recursais, pela "Buscar Recursos"). Usada pela coleta e pela abertura dos documentos dos
- * andamentos (`courtDocuments.ts`).
+ * turmas recursais, pela "Buscar Recursos"), só do que é público (`projudiShowsPublic`). Usada pela coleta
+ * e pela abertura dos documentos dos andamentos (`courtDocuments.ts`).
  */
 export async function projudiAccountDetail(
   session: CourtSession,
@@ -871,7 +898,11 @@ export async function projudiAccountDetail(
   const tabFields = processoForm
     ? formFields(processoForm[1]).filter(([name]) => name !== 'selectedIcon')
     : null;
-  return { detail, view, tabFields, signedIn };
+  const opened = { detail, view, tabFields, signedIn };
+  const shown = projudiShowsPublic(detail.text);
+  const info = await projudiTab(session, opened, view.infoTab, !shown);
+  if (info !== null) projudiShowsPublic(info);
+  return { ...opened, info };
 }
 
 /** Página do processo (1º grau) e do recurso no Projudi com conta: formulário, abas e paginação dos andamentos. */

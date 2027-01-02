@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createBrowserFetch } from './engine/server/publicCourts/browserFetch';
 import { readPublicCourtConfig } from './engine/server/publicCourts/config';
-import { connectorFor, eprocAccountDetailPage, projudiAccountDetail, projudiAccountSearch, type ConnectorDeps } from './engine/server/publicCourts/connectors';
+import { connectorFor, eprocAccountDetail, eprocAccountDetailPage, projudiAccountDetail, projudiAccountSearch, type ConnectorDeps } from './engine/server/publicCourts/connectors';
 import { PUBLIC_COURT_DEFS, type PublicCourtDef } from './engine/server/publicCourts/courts';
 import { classifyProjudiResult, parseEprocDetail, parseEsajMovements, parseProjudiDetail } from './engine/server/publicCourts/parsers';
 import { parsePjeJtDetail } from './engine/server/publicCourts/pjeJt';
@@ -16,6 +16,7 @@ import { CourtSession, looksUnavailable } from './engine/server/publicCourts/ses
 import { parseStjPage } from './engine/server/publicCourts/stj';
 import { parseTjmtDetail } from './engine/server/publicCourts/tjmt';
 import { parseTjpaResponse } from './engine/server/publicCourts/tjpa';
+import { PUBLIC_SEALED_MESSAGE } from './engine/server/publicCourts/types';
 import type { PublicCourt } from '@prisma/client';
 
 const fixture = (name: string) => readFileSync(join(__dirname, '../../../test/fixtures/search-api', name), 'utf8');
@@ -73,6 +74,35 @@ describe('eproc com a conta', () => {
   it('"nenhum registro" e "processo não encontrado" continuam "não encontrado"', async () => {
     expect(await search(`${menu}<div id="infraLabelTabelaNenhumRegistro">Nenhum registro encontrado.</div>`)).toMatchObject({ code: 'NOT_FOUND' });
     expect(await search(`${menu}<div class="infraAviso">Processo não encontrado.</div>`)).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  /** Capa com mais este trecho e o bloco "Informações Adicionais" pedido à parte. */
+  const open = (cover: string, info: Response | string | null) => {
+    const def = PUBLIC_COURT_DEFS.TJPR;
+    const block = `<script>carregarInformacoesAdicionais('controlador.php?acao=processo_montar_informacoes_adicionais&hash=3', { 'id_processo': '1' });</script>`;
+    const page = menu + fixture('eproc-detail.html').replace('<fieldset id="fldPartes"', `${cover}${block}<fieldset id="fldPartes"`);
+    const session = new CourtSession(def.baseUrl, {
+      fetch: portal((url, init) => (init.method !== 'POST' ? form : /informacoes_adicionais/.test(url.search) ? info : page)),
+    });
+    return eprocAccountDetail(session, EPROC, def);
+  };
+  const level = (value: string) => `<div><strong>Nível de Sigilo do Processo:</strong>  <span>${value}</span></div>`;
+  const claim = '<span>Valor da Causa: </span><span>711,78</span>';
+  const down = () => html('', { status: 502 });
+
+  it('só o processo público é lido, pelo nível da capa ou das informações pedidas à parte', async () => {
+    const sealed = { code: 'NOT_FOUND', message: PUBLIC_SEALED_MESSAGE };
+    expect(await failure(() => open(level('Segredo de Justiça (Nível 1)'), claim))).toMatchObject(sealed);
+    expect(await failure(() => open('', claim + level('Restrito Juiz (Nível 4)')))).toMatchObject(sealed);
+    expect(await open('', claim + level('Sem Sigilo (Nível 0)'))).toMatchObject({ info: expect.stringContaining('711,78') });
+    // Nível que o leitor não conhece: quem responde são as outras fontes.
+    expect(await failure(() => open(level('Reservado'), claim))).toMatchObject({ code: 'INVALID_RESPONSE' });
+  });
+  it('página sem o nível é lida; com o trecho que o traria fora do ar, não', async () => {
+    expect(await open('', claim)).toMatchObject({ info: claim });
+    expect(await open('', null)).toMatchObject({ info: null });
+    expect(await failure(() => open('', down()))).toMatchObject({ code: 'UNAVAILABLE' });
+    expect(await open(level('Sem Sigilo (Nível 0)'), down())).toMatchObject({ info: null });
   });
 });
 
@@ -281,13 +311,14 @@ describe('Projudi com a conta: páginas de andamentos', () => {
     `${logout}<form id="processoForm"><input type="hidden" name="movimentacoesPageSize" value="500"></form>` +
     fixture('projudi-detail-sintetico.html').replace(/<tbody>[\s\S]*?<\/tbody>/, `<tbody>${movements}</tbody>`) +
     (next ? '<a class="arrowNextOn" href="#">Próxima página</a>' : '');
-  const run = (pages: (string | null)[]) => {
+  const run = (pages: (string | null)[], info: Response | string = logout) => {
     const session = new CourtSession('https://projudi.tjpr.jus.br', {
       fetch: portal((url, init) => {
         const body = String(init.body ?? '');
         const page = /movimentacoesPageNumber=(\d+)/.exec(body)?.[1];
         if (page) return pages[Number(page) - 1];
-        if (/selectedIcon=/.test(body)) return `${logout}`;
+        if (/selectedIcon=tabDadosProcesso/.test(body)) return info;
+        if (/selectedIcon=/.test(body)) return logout;
         return init.method === 'POST' ? pages[0] : search;
       }),
     });
@@ -302,6 +333,14 @@ describe('Projudi com a conta: páginas de andamentos', () => {
     const process = await run([detail(act(9), true), detail(act(8), true), null]);
     expect(process.movements).toHaveLength(2);
     expect(process).toMatchObject({ movementsComplete: false, partialReason: 'a página 3 dos andamentos não abriu' });
+  });
+  it('só o processo público é lido, pelo nível das informações gerais', async () => {
+    const level = (value: string) => `${logout}<table><tr><td class="label">Nível de Sigilo:</td><td>${value}</td></tr></table>`;
+    const page = [detail(act(2) + act(1), false)];
+    expect((await run(page, level('Público'))).movements).toHaveLength(2);
+    expect(await failure(() => run(page, level('Segredo de Justiça')))).toMatchObject({ code: 'NOT_FOUND', message: PUBLIC_SEALED_MESSAGE });
+    expect(await failure(() => run(page, level('Reservado')))).toMatchObject({ code: 'INVALID_RESPONSE' });
+    expect(await failure(() => run(page, html('', { status: 502 })))).toMatchObject({ code: 'UNAVAILABLE' });
   });
 });
 

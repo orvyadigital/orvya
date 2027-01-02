@@ -93,6 +93,16 @@ export function htmlText(value: string): string {
     .trim();
 }
 
+/** HTML → textos na ordem da página, um por trecho entre duas marcações: o rótulo e o valor saem separados. */
+export function htmlPieces(value: string): string[] {
+  return value
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .split(ANY_TAG)
+    .map((piece) => decodeEntities(piece).replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+}
+
 /** HTML → linhas de texto (cada `<br>` ou bloco vira uma linha; linhas vazias saem). */
 export function htmlLines(value: string): string[] {
   return decodeEntities(

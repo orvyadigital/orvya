@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { gradeProfiles } from './courts';
 import { getPublicCourtConfig, courtConcurrency } from './config';
-import { eprocAccountDetailPage, eprocEventPages, projudiAccountDetail, type ProjudiAccountDetail } from './connectors';
+import { eprocAccountDetail, eprocEventPages, projudiAccountDetail, type ProjudiAccountDetail } from './connectors';
 import { accountKeyFor, withCourtAccount } from './courtAccount';
 import { decodeEntities, htmlText, tableRows } from './html';
 import { acquireCourtSlot } from './limiter';
@@ -250,7 +250,7 @@ export function eprocDocumentContentUrl(html: string): string | null {
 async function eprocDetail(session: CourtSession, ref: Pick<CourtDocumentRef, 'digits' | 'grade'>): Promise<PageResponse> {
   const def = gradeProfiles('TJPR', ref.grade, ref.digits, { useAccount: true })[0];
   if (!def) throw new PublicCourtError('NOT_SUPPORTED');
-  return eprocAccountDetailPage(session, ref.digits, def);
+  return (await eprocAccountDetail(session, ref.digits, def)).detail;
 }
 
 function eprocLocated(detail: PageResponse, links: EprocLink[]): Located[] {

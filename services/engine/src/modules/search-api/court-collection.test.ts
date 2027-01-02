@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseRegionalProcess } from './engine/server/publicCourts/regional';
+import { CourtSession, type FetchLike } from './engine/server/publicCourts/session';
 import { CIRCUIT_FAILURES, PUBLIC_SEALED_MESSAGE, PublicCourtError, type PublicProcess } from './engine/server/publicCourts/types';
 
 type Shared = {
@@ -41,6 +42,12 @@ vi.mock('./engine/server/publicCourts/events', () => ({
 }));
 vi.mock('./engine/server/publicCourts/limiter', () => ({
   acquireCourtSlot: vi.fn(async () => ({ release: async (outcome: unknown) => void released.push(outcome) })),
+}));
+// Com a conta do tribunal, a sessão já entra aberta no portal simulado.
+vi.mock('./engine/server/publicCourts/courtAccount', async (original) => ({
+  ...(await original<object>()),
+  withCourtAccount: vi.fn(async (_key: string, task: (session: CourtSession) => unknown, options: { fetch?: FetchLike }) =>
+    task(new CourtSession('https://eproc1g.tjms.jus.br', { fetch: options.fetch }))),
 }));
 // O cache de verdade fica no banco: aqui, a mesma ida e volta pelo JSON, com a coleta anterior sempre vencida.
 vi.mock('./engine/server/publicCourts/shared', async (original) => ({
@@ -423,6 +430,39 @@ describe('prazo da coleta', () => {
     await slow(fetch).catch(() => undefined);
     expect(events).toHaveLength(recordedEvents);
     if (recordedEvents) expect(events[0]).toMatchObject({ court: 'TJMS', grade: 'G1', outcome: 'ERROR', errorCode: 'TIMEOUT', numberDigits: TJMS });
+  });
+});
+
+describe('eproc com a conta', () => {
+  const TJMS = '08001238320228120001';
+  const menu = '<a href="controlador.php?acao=sair&hash=1">Sair</a>';
+  const form = `${menu}<form action="controlador.php?acao=pesquisa_rapida&hash=2"><input type="text" name="txtNumProcessoPesquisaRapida" value=""></form>`;
+  const request = `<script>carregarInformacoesAdicionais('controlador.php?acao=processo_montar_informacoes_adicionais&hash=3', { 'id_processo': '1' });</script>`;
+  // Com a conta, a capa vem sem o valor da causa.
+  const cover = menu + readFileSync(join(__dirname, '../../../test/fixtures/search-api/eproc-detail.html'), 'utf8')
+    .replace('6001234-20.2026.8.16.0021', '0800123-83.2022.8.12.0001')
+    .replace('Valor da Causa:', 'Custas:')
+    .replace('<fieldset id="fldPartes"', `${request}<fieldset id="fldPartes"`);
+  const read = async (info: string) => {
+    courtConfig = { useAccount: true };
+    const pages: string[] = [];
+    const fetch = async (url: URL, init: RequestInit) => {
+      const extra = /informacoes_adicionais/.test(url.search);
+      pages.push(extra ? 'informações' : url.hostname);
+      return html(init.method !== 'POST' ? form : extra ? info : cover);
+    };
+    return { result: await queryPublicCourt(TJMS, { kind: 'MONITORING', tenantId: 't', grade: 'G1', fetch: fetch as never }), pages };
+  };
+
+  it('o valor da causa vem das informações pedidas à parte, uma vez só', async () => {
+    const { result, pages } = await read('<span>Valor da Causa: </span><span>R$ 711,78</span>');
+    expect(result).toMatchObject({ ok: true, process: { claimAmount: 711.78 } });
+    expect(pages.filter((page) => page === 'informações')).toHaveLength(1);
+  });
+  it('segredo de justiça encerra a consulta, sem passar ao outro sistema do tribunal', async () => {
+    const { result, pages } = await read('<span>Nível de Sigilo do Processo: </span><span>Segredo de Justiça (Nível 1)</span>');
+    expect(result).toMatchObject({ ok: false, error: { code: 'NOT_FOUND', message: PUBLIC_SEALED_MESSAGE } });
+    expect(new Set(pages)).toEqual(new Set(['eproc1g.tjms.jus.br', 'informações']));
   });
 });
 

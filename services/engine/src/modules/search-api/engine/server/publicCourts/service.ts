@@ -32,6 +32,7 @@ import {
 import type { FetchLike } from './session';
 import {
   PUBLIC_ERROR_MESSAGES,
+  PUBLIC_SEALED_MESSAGE,
   PublicCourtError,
   SYSTEM_DOWN_CODES,
   type CaptchaTrace,
@@ -476,6 +477,8 @@ async function gradeQuery(
           return process;
         } catch (error) {
           const code = error instanceof PublicCourtError ? error.code : null;
+          // Segredo de justiça já é a resposta do tribunal: os outros sistemas dele não mudam isso.
+          if (code === 'NOT_FOUND' && (error as PublicCourtError).message === PUBLIC_SEALED_MESSAGE) throw error;
           if (code && SYSTEM_DOWN_CODES.has(code) && !last && !context.signal?.aborted) {
             skipped ??= error as PublicCourtError;
             skippedSystem ??= definition.system;

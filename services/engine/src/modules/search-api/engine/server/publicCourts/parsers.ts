@@ -12,12 +12,14 @@ import {
   brMoney,
   elementById,
   htmlLines,
+  htmlPieces,
   htmlText,
   inputTags,
   tableRows,
   textById,
 } from './html';
 import {
+  PUBLIC_SEALED_MESSAGE,
   PublicCourtError,
   unreadableReason,
   type PublicMovement,
@@ -135,6 +137,68 @@ function splitLawyer(line: string): { name: string; oab: string | null } | null 
 
 function movementKey(court: PublicCourt, system: string, id: string): string {
   return `${court}:${system}:${id}`.slice(0, 300);
+}
+
+// ---------- Nível de sigilo ----------
+
+/** Rótulo do nível ("Nível de Sigilo do Processo", "Segredo de Justiça"…), como `roleKey` o deixa. */
+const SECRECY_LABEL =
+  /^(?:(?:NIVEL|GRAU|TIPO) (?:D[EO] )?)?(?:SIGILO|SEGREDO DE JUSTICA)(?: D[OE]S? (?:PROCESSO|AUTOS|RECURSO))?$/;
+
+/** "Público", "Sem Sigilo (Nível 0)", "Segredo de Justiça (Nível 1)", "Não"…; nível desconhecido é `null`. */
+function secrecyLevel(value: string): 'PUBLIC' | 'SEALED' | null {
+  const text = value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
+  const number = text.match(/(?:^|\bNIVEL\W*)(\d)\b/)?.[1];
+  if (number) return number === '0' ? 'PUBLIC' : 'SEALED';
+  if (/^(?:PUBLIC[OA]|SEM|NAO|NENHUM|NORMAL)\b/.test(text)) return 'PUBLIC';
+  return /^(?:SIM|SEGREDO|SIGILO|SIGILOS[OA]|MINIMO|MEDIO|MODERADO|ALTO|INTENSO|MAXIMO|ABSOLUTO|RESTRIT[OA])\b/.test(text)
+    ? 'SEALED'
+    : null;
+}
+
+/**
+ * Processo aberto com a conta da plataforma: o Orvya só lê o que é público, como nas consultas públicas, pelo nível de
+ * sigilo que a própria página mostra.
+ * - Nível público: `true`.
+ * - Qualquer outro nível: "não encontrado", com a mensagem do segredo de justiça.
+ * - Nível que o leitor não conhece: resposta inválida, e a consulta passa às fontes que já deixam o sigiloso de fora.
+ * - Página sem o nível: `false`. Nada nela indica segredo, e a leitura segue.
+ */
+function showsPublic(fields: Iterable<readonly [label: string, value: string]>): boolean {
+  const shown = [...fields].filter(([label, value]) => value && SECRECY_LABEL.test(roleKey(label)));
+  const levels = shown.map(([, value]) => secrecyLevel(value));
+  if (levels.includes('SEALED')) throw new PublicCourtError('NOT_FOUND', PUBLIC_SEALED_MESSAGE);
+  const unknown = levels.indexOf(null);
+  if (unknown >= 0)
+    throw new PublicCourtError(
+      'INVALID_RESPONSE',
+      `O Orvya não reconheceu o nível de sigilo mostrado pelo tribunal: "${shown[unknown][1].slice(0, 60)}".`,
+    );
+  return levels.length > 0;
+}
+
+/** eproc: nível na capa (até a tabela de eventos) ou no bloco "Informações Adicionais" (`showsPublic`). */
+export function eprocShowsPublic(source: string): boolean {
+  const html = withoutComments(source);
+  const events = eprocEventTable(html);
+  const pieces = htmlPieces((events && html.slice(0, html.indexOf(events))) || html);
+  return showsPublic(
+    pieces.flatMap((piece, index): [string, string][] => {
+      const field = piece.match(/^([^:]{1,60}):\s*(.*)$/);
+      if (!field) return [];
+      // O valor vem no mesmo texto ou no seguinte; outro rótulo em seguida é campo vazio.
+      const next = pieces[index + 1] ?? '';
+      return [[field[1], field[2] || (next.endsWith(':') ? '' : next)]];
+    }),
+  );
+}
+
+/** Projudi: nível na página do processo ou na aba "Informações Gerais" (`showsPublic`). */
+export function projudiShowsPublic(source: string): boolean {
+  return showsPublic(labelValues(withoutComments(source).replace(/<script[\s\S]*?<\/script>/gi, ' ')));
 }
 
 // ---------- eproc ----------

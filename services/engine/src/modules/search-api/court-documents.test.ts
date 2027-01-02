@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CourtSession } from './engine/server/publicCourts/session';
+import { PUBLIC_SEALED_MESSAGE } from './engine/server/publicCourts/types';
 
 const rows = (last: number, first: number) =>
   Array.from({ length: last - first + 1 }, (_, index) => last - index)
@@ -9,11 +10,13 @@ const menu = '<a href="controlador.php?acao=sair&hash=1">Sair</a>';
 const head = '<table><tr><th>Evento</th><th>Data</th><th>Descrição</th></tr>';
 const more = '<a href="controlador.php?acao=processo_selecionar&todos=S&hash=2">Listar todos os eventos</a>';
 const pages: string[] = [];
+/** Nível de sigilo na capa. */
+let level = '';
 const fetch = (async (url: URL, init: RequestInit) => {
   pages.push(`${init.method ?? 'GET'} ${url.search}`);
   const body =
     init.method === 'POST'
-      ? `${menu}<fieldset id="fldCapa">Capa do Processo 6001234-20.2026.8.16.0021</fieldset>${head}${rows(150, 51)}</table>${more}`
+      ? `${menu}<fieldset id="fldCapa">Capa do Processo 6001234-20.2026.8.16.0021${level}</fieldset>${head}${rows(150, 51)}</table>${more}`
       : /todos=S/.test(url.search)
         ? `${menu}${head}${rows(150, 1)}</table>`
         : `${menu}<form action="controlador.php?acao=pesquisa"><input type="text" name="txtNumProcesso" value=""></form>`;
@@ -31,7 +34,7 @@ vi.mock('./engine/server/publicCourts/courtAccount', async (original) => ({
     task(new CourtSession('https://eproc1g.tjpr.jus.br', { fetch }))),
 }));
 
-const { listCourtDocuments, listCourtDocumentsBatch } = await import('./engine/server/publicCourts/courtDocuments');
+const { listCourtDocuments, listCourtDocumentsBatch, openCourtDocument } = await import('./engine/server/publicCourts/courtDocuments');
 const ref = { system: 'EPROC' as const, grade: 'G1' as const, digits: '60012342020268160021' };
 
 describe('documentos de um evento fora da primeira página do eproc', () => {
@@ -44,5 +47,21 @@ describe('documentos de um evento fora da primeira página do eproc', () => {
     pages.length = 0;
     await listCourtDocuments({ ...ref, sequence: 120 });
     expect(pages.some((page) => /todos=S/.test(page))).toBe(false);
+  });
+});
+
+describe('documentos de processo em segredo de justiça', () => {
+  it('não são listados nem abertos', async () => {
+    level = '<dt>Nível de Sigilo do Processo: </dt><dd>Segredo de Justiça (Nível 1)</dd>';
+    pages.length = 0;
+    const sealed = { code: 'NOT_FOUND', message: PUBLIC_SEALED_MESSAGE };
+    try {
+      await expect(listCourtDocuments({ ...ref, sequence: 120 })).rejects.toMatchObject(sealed);
+      await expect(listCourtDocumentsBatch({ ...ref, sequences: [120] })).rejects.toMatchObject(sealed);
+      await expect(openCourtDocument({ ...ref, sequence: 120 }, 'd120')).rejects.toMatchObject(sealed);
+    } finally {
+      level = '';
+    }
+    expect(pages.some((page) => /acessar_documento/.test(page))).toBe(false);
   });
 });
