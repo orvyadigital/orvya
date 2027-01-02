@@ -16,6 +16,10 @@ vi.mock('@/modules/alerts/live', () => ({
   },
 }));
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
+vi.mock('@/lib/auth', () => ({
+  useMe: () => ({ user: { id: 'u1', name: 'Usuária' } }),
+  usePerms: () => ({ readOnly: false, can: () => true, canCreateActivity: () => true, feature: () => true }),
+}));
 
 const clients: QueryClient[] = [];
 afterEach(() => {
@@ -30,19 +34,59 @@ function Where() {
   return <output data-testid="where">{loc.pathname + loc.search}</output>;
 }
 
-function renderHost() {
+function renderHost(path = '/app/workspace') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
     <QueryClientProvider client={client}>
       <FeedbackProvider>
-        <MemoryRouter initialEntries={['/app/workspace']}>
+        <MemoryRouter initialEntries={[path]}>
           <ActivityOverlayHost />
           <Where />
         </MemoryRouter>
       </FeedbackProvider>
     </QueryClientProvider>,
   );
+}
+
+const hearing = {
+  id: 'h1',
+  type: 'HEARING',
+  version: 3,
+  title: 'Audiência de instrução',
+  description: '',
+  status: 'OPEN',
+  priority: 0,
+  dueDate: '2026-12-22',
+  startAt: '2026-12-22T17:00:00.000Z',
+  endAt: '2026-12-22T18:00:00.000Z',
+  allDay: false,
+  overdue: false,
+  modality: 'PRESENCIAL',
+  location: 'Fórum Central, sala 4' as string | null,
+  meetingUrl: null as string | null,
+  alertAmount: null,
+  alertUnit: null,
+  createdById: 'u1',
+  responsibleId: 'u1',
+  responsibleTeamId: null,
+  participantIds: [],
+  matter: null,
+  consultation: null,
+  recurrenceRule: null,
+  recurrenceParentId: null,
+  attachments: [],
+  permissions: { canEdit: true, canDelete: true, canComplete: true },
+};
+/** A janela da atividade aberta pelo endereço da página. */
+async function openWindow(activity: typeof hearing) {
+  vi.spyOn(api, 'get').mockImplementation((async (url: string) => {
+    if (url === '/activities/h1') return structuredClone(activity);
+    if (url.startsWith('/lookups/') || url.includes('/notes')) return [];
+    return { items: [], total: 0, nextCursor: null };
+  }) as typeof api.get);
+  renderHost('/app/workspace?activity=h1');
+  await screen.findByText(activity.title, { selector: '.activity-title' });
 }
 
 const created = (data: Record<string, unknown>) => act(() => live.emit?.('alert.created', data));
@@ -87,6 +131,56 @@ it('reagenda a audiência no horário local e só grava ao aplicar', async () =>
   expect(patch).toHaveBeenCalledExactlyOnceWith('/activities/audiencia/quick', {
     startAt: combineDateTime('2026-12-03', '22:45'),
   });
+});
+
+const chooseModality = async (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: /^Local:/ }));
+  fireEvent.click(await screen.findByRole('menuitem', { name }));
+};
+it('trocar a modalidade que apaga o endereço pede confirmação, e cancelar não grava nada', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+  await openWindow(hearing);
+  await chooseModality('Virtual');
+  const dialog = within(await screen.findByRole('dialog', { name: 'Mudar para Virtual?' }));
+  dialog.getByText('O endereço informado será apagado.');
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Mudar para Virtual?' })).toBeNull());
+  expect(put).not.toHaveBeenCalled();
+  await chooseModality('Virtual');
+  fireEvent.click(await screen.findByRole('button', { name: 'Mudar' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledExactlyOnceWith(
+      '/activities/h1?scope=this',
+      { modality: 'VIRTUAL' },
+      { 'If-Match': '3' },
+    ),
+  );
+});
+
+it('trocar a modalidade que apaga o link da sala também pede; sem nada a apagar, grava direto', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+  const online = {
+    ...hearing,
+    modality: 'VIRTUAL',
+    location: null,
+    meetingUrl: 'https://reuniao.exemplo.com/sala',
+  };
+  await openWindow(online);
+  await chooseModality('Presencial');
+  const dialog = within(await screen.findByRole('dialog', { name: 'Mudar para Presencial?' }));
+  dialog.getByText('O link da sala virtual será apagado.');
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Mudar para Presencial?' })).toBeNull());
+  // De Virtual para Semipresencial, o link continua valendo.
+  await chooseModality('Semipresencial');
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledExactlyOnceWith(
+      '/activities/h1?scope=this',
+      { modality: 'HIBRIDO' },
+      { 'If-Match': '3' },
+    ),
+  );
+  expect(screen.queryByRole('dialog', { name: /^Mudar para/ })).toBeNull();
 });
 
 const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);

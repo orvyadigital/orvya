@@ -911,7 +911,8 @@ function AlertEditor({
 
 /**
  * Local do evento ou da audiência: o clique abre direto a lista das modalidades e a escolhida é gravada na hora (desde
- * 30/11/2026; antes um painel com a lista de seleção e o endereço). O endereço já gravado fica como está.
+ * 30/11/2026; antes um painel com a lista de seleção e o endereço). O servidor guarda o endereço ou o link da sala, nunca
+ * os dois: a troca que apaga um deles pede confirmação.
  */
 function LocalEditor({
   activity: a,
@@ -922,11 +923,27 @@ function LocalEditor({
   disabled?: boolean;
   onSave: (body: Record<string, unknown>) => void;
 }) {
+  const confirm = useConfirm();
   const label =
     [a.location, a.modality ? MODALITY_LABEL[a.modality as keyof typeof MODALITY_LABEL] : null]
       .filter(Boolean)
       .join(' · ') || 'Não informado';
   if (disabled) return <OneLine>{label}</OneLine>;
+  const change = async (modality: (typeof MODALITIES)[number]) => {
+    const lost = ['VIRTUAL', 'HIBRIDO'].includes(modality)
+      ? a.location && 'O endereço informado será apagado.'
+      : a.meetingUrl && 'O link da sala virtual será apagado.';
+    if (
+      lost &&
+      !(await confirm({
+        title: `Mudar para ${MODALITY_LABEL[modality]}?`,
+        message: lost,
+        confirmLabel: 'Mudar',
+      }))
+    )
+      return;
+    onSave({ modality });
+  };
   return (
     <Dropdown
       trigger={(tp) => fieldTrigger(label, { 'aria-label': `Local: ${label}`, ...tp })}
@@ -934,7 +951,7 @@ function LocalEditor({
         label: MODALITY_LABEL[m],
         icon: <Icon name="check" className={m === a.modality ? undefined : 'invisible'} />,
         disabled: m === a.modality,
-        onClick: () => onSave({ modality: m }),
+        onClick: () => void change(m),
       }))}
     />
   );
