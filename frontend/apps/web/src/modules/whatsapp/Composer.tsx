@@ -631,7 +631,7 @@ function Box({
               void recorder.start();
             }}
           >
-            <Icon name="microphone" />
+            <Glyph name="voice" />
           </IconButton>
           <div className="wa-send">
             <PromptInputSubmit title={undefined} disabled={!canSend} size="sm">
