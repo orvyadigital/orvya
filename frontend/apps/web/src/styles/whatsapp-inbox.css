@@ -179,22 +179,28 @@
   gap: 4px;
   padding: 6px 12px 4px;
 }
+/* Cartão da conversa nas medidas da Intercom (02/01/2027, pedido do dono): 64 px, o avatar e duas linhas de 16 px. O da conversa
+   aberta é branco, com contorno fino e sombra, e mostra as ações; nos outros, elas vêm com o mouse, à esquerda da hora. */
 .wa-card {
   position: relative;
   border-radius: 12px;
 }
 .wa-card:is(:hover, [data-menu], [data-picked]) {
-  background-color: color-mix(in srgb, var(--foreground) 4%, transparent);
+  background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 .wa-card[data-current] {
-  background-color: var(--wa-picked);
+  z-index: 1;
+  background-color: var(--background);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 1px 4px color-mix(in srgb, black 15%, transparent);
 }
 .wa-card-link {
   display: flex;
-  min-height: 64px;
+  height: 64px;
   align-items: flex-start;
-  gap: 10px;
-  padding: 11px 12px;
+  gap: 8px;
+  padding: 12px;
   border-radius: 12px;
   color: var(--foreground);
   text-decoration: none;
@@ -209,8 +215,10 @@
 }
 .wa-card-time {
   flex: none;
+  margin-left: 8px;
   color: var(--muted-foreground);
   font-size: 12px;
+  line-height: 16px;
 }
 .wa-card-marks {
   display: flex;
@@ -226,17 +234,18 @@
   overflow: hidden;
   min-width: 0;
   flex: 1;
-  padding-left: 7px;
-  border-left: 3px solid var(--warning);
+  padding-left: 8px;
+  border-left: 2px solid var(--warning);
   color: var(--muted-foreground);
   font-size: 13px;
   text-overflow: ellipsis;
+  line-height: 16px;
   white-space: nowrap;
 }
-/* A caixa de marcação toma o lugar do avatar, e as ações, o da hora. */
+/* A caixa de marcação toma o lugar do avatar. As ações ficam antes da hora: o texto invisível no fim delas tem a largura dela. */
 .wa-card-check {
   position: absolute;
-  top: 11px;
+  top: 12px;
   left: 12px;
   display: grid;
   width: 24px;
@@ -246,31 +255,49 @@
 }
 .wa-card-actions {
   position: absolute;
-  top: 7px;
-  right: 8px;
+  top: 8px;
+  right: 12px;
   display: flex;
-  gap: 2px;
+  align-items: center;
   opacity: 0;
   pointer-events: none;
 }
-.wa-card:is([data-picking], [data-picked]) > .wa-card-check,
-.wa-card-check:focus-within,
-.wa-card:is([data-menu]) > .wa-card-actions,
-.wa-card-actions:is(:focus-within, :has([aria-expanded='true'])) {
-  opacity: 1;
-  pointer-events: auto;
-}
-.wa-card:is([data-picking], [data-picked], :has(> .wa-card-check:focus-within)) .wa-card-face,
-.wa-card[data-menu] .wa-card-time,
-.wa-card:has(> .wa-card-actions:is(:focus-within, :has([aria-expanded='true']))) .wa-card-time {
+.wa-card-actions > .wa-card-time {
   visibility: hidden;
 }
+.wa-card-actions > .wa-card-time::after {
+  content: attr(data-time);
+}
+.wa-card:is([data-picking], [data-picked]) > .wa-card-check,
+.wa-card-check:focus-within,
+.wa-card[data-menu] > .wa-card-actions,
+.wa-card-actions:is(:focus-within, :has([aria-expanded='true'])) {
+  opacity: 1;
+}
+.wa-card[data-menu] > .wa-card-actions > button,
+.wa-card-actions:is(:focus-within, :has([aria-expanded='true'])) > button {
+  pointer-events: auto;
+}
+.wa-card:is([data-picking], [data-picked], :has(> .wa-card-check:focus-within)) .wa-card-face {
+  visibility: hidden;
+}
+/* O nome termina antes das ações: dois botões de 24 px. */
+.wa-card:is([data-menu], :has(> .wa-card-actions:is(:focus-within, :has([aria-expanded='true']))))
+  .wa-card-link
+  .wa-card-time {
+  margin-left: 60px;
+}
 @media (hover: hover) {
-  .wa-card:hover > :is(.wa-card-check, .wa-card-actions) {
+  .wa-card:hover > .wa-card-check,
+  .wa-card:is(:hover, [data-current]) > .wa-card-actions {
     opacity: 1;
+  }
+  .wa-card:is(:hover, [data-current]) > .wa-card-actions > button {
     pointer-events: auto;
   }
-  .wa-card:hover .wa-card-time,
+  .wa-card:is(:hover, [data-current]) .wa-card-link .wa-card-time {
+    margin-left: 60px;
+  }
   .wa-card:hover:has(> .wa-card-check) .wa-card-face {
     visibility: hidden;
   }

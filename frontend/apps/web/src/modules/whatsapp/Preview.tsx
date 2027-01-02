@@ -20,7 +20,7 @@ export function Preview({ conversation: c, unread }: { conversation: Conversatio
   return (
     <span
       className={cn(
-        'flex min-w-0 flex-1 items-center gap-0.5 text-[13px]',
+        'flex min-w-0 flex-1 items-center gap-0.5 text-[13px] leading-4',
         unread ? 'text-foreground' : 'text-muted-foreground',
       )}
     >

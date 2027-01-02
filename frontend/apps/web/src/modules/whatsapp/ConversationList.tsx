@@ -104,7 +104,7 @@ export function ConversationList({
       onContextMenu={(event, c) => context.open(event, c.id, () => actions.items(c))}
     />
   ) : (
-    <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+    <ul className="m-0 flex list-none flex-col gap-px p-0">
       {items.map((c) => (
         <Card
           key={c.id}
@@ -379,10 +379,16 @@ function Card({
         <span className="wa-card-face">
           <ContactAvatar conversation={c} size="small" />
         </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="flex min-w-0 items-baseline gap-2">
-            <span className={cn('min-w-0 flex-1 truncate text-sm', unread ? 'font-semibold' : 'font-medium')}>
+        <span className="flex min-w-0 flex-1 flex-col gap-2">
+          <span className="flex min-w-0 items-center">
+            <span
+              className={cn(
+                'min-w-0 flex-1 truncate text-sm leading-4',
+                unread ? 'font-semibold text-foreground' : 'font-normal text-muted-foreground',
+              )}
+            >
               {c.name}
+              {number && ` · ${number}`}
             </span>
             {c.lastMessageAt && (
               <time dateTime={c.lastMessageAt} className="wa-card-time">
@@ -390,9 +396,12 @@ function Card({
               </time>
             )}
           </span>
-          <span className="flex min-h-5 min-w-0 items-center gap-1.5">
+          <span className="flex h-4 min-w-0 items-center gap-1.5">
             <Preview conversation={c} unread={unread} />
             <span className="wa-card-marks">
+              {c.handoffReason && (
+                <Mark icon="exclamation-circle" label="Precisa da equipe" className="text-warning" />
+              )}
               {c.priority && <Mark icon="flag" label="Prioridade" />}
               {c.snoozedUntil && <Mark icon="moon" label={`Adiada para ${snoozeTime(c.snoozedUntil)}`} />}
               {c.blocked && <Mark icon="ban" label="Contato bloqueado" />}
@@ -413,13 +422,6 @@ function Card({
               </>
             )}
           </span>
-          {(number || c.handoffReason) && (
-            <span className="truncate text-[11px] leading-4 text-muted-foreground">
-              {c.handoffReason && <span className="text-warning">Precisa da equipe</span>}
-              {c.handoffReason && number && ' · '}
-              {number}
-            </span>
-          )}
         </span>
       </Link>
       {picked !== undefined && (
@@ -456,15 +458,19 @@ function Card({
           )}
           items={items(c)}
         />
+        {/* Guarda o lugar da hora, que fica à direita das ações. */}
+        {c.lastMessageAt && (
+          <span aria-hidden data-time={listTime(c.lastMessageAt)} className="wa-card-time" />
+        )}
       </span>
     </li>
   );
 }
 
-const Mark = ({ icon, label }: { icon: IconName; label: string }) => (
+const Mark = ({ icon, label, className }: { icon: IconName; label: string; className?: string }) => (
   <>
     <Tooltip content={label}>
-      <span aria-hidden className="flex shrink-0 text-muted-foreground">
+      <span aria-hidden className={cn('flex shrink-0 text-muted-foreground', className)}>
         <Icon name={icon} className="size-3.5!" />
       </span>
     </Tooltip>
