@@ -1,5 +1,5 @@
 import { SettingsSave, SettingsSection, useFormSource } from '@/components/SettingsSection';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button,
@@ -107,26 +107,30 @@ function OfficeLegalForm({
   const [legalName, setLegalName] = useState(office.legalName ?? '');
   const [piecesCity, setPiecesCity] = useState(office.piecesCity ?? '');
   const [p, setP] = useState<LegalProfile>(() => profileOf(office.legalProfile));
+  // Depois de salvar, a base é o que foi enviado: voltar um campo ao valor da abertura também é uma alteração.
+  const base = useRef<{ texts: object; profile: object }>({
+    texts: office,
+    profile: profileOf(office.legalProfile),
+  });
   const save = useMutation({
     mutationFn: async () => {
       const now = await api.get<OfficeLegal>('/office');
+      const texts = { legalName, piecesCity };
       const profile = {
         ...p,
         signers: p.signers.filter((s) => s.name.trim()),
         defaultProxy: { ...p.defaultProxy, cpf: cleanCpfCnpj(p.defaultProxy.cpf) },
         payoutAccount: { ...p.payoutAccount, document: cleanCpfCnpj(p.payoutAccount.document) },
       };
-      return api.put('/office/legal', {
-        ...withNewerFields({ legalName, piecesCity }, office, now),
-        legalProfile: withNewerFields(
-          profile,
-          profileOf(office.legalProfile),
-          profileOf(now.legalProfile),
-        ),
+      await api.put('/office/legal', {
+        ...withNewerFields(texts, base.current.texts, now),
+        legalProfile: withNewerFields(profile, base.current.profile, profileOf(now.legalProfile)),
       });
+      return { texts, profile };
     },
     onMutate: () => toast.loading('Salvando…'),
-    onSuccess: (_r, _v, id) => {
+    onSuccess: (sent, _v, id) => {
+      base.current = sent;
       toast.success('Peças e assinaturas atualizadas.', { id });
       qc.invalidateQueries({ queryKey: ['office'] });
       editor.commit();

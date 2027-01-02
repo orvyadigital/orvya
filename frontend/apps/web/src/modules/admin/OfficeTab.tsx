@@ -325,6 +325,8 @@ function OfficeForm({
       website: office.website ?? '',
     },
   });
+  // Depois de salvar, a base é o que foi enviado: voltar um campo ao valor da abertura também é uma alteração.
+  const base = useRef<object>(withAddressDefaults(office));
   const save = useMutation({
     mutationFn: async (v: OfficeFV) => {
       const hasAddr = Object.entries(addr).some(([k, x]) => k !== 'country' && x.trim());
@@ -341,13 +343,12 @@ function OfficeForm({
         ...(typeof office.consultationWaitDays === 'number' ? { consultationWaitDays: waitDaysValue } : {}),
       };
       const now = await api.get<Office>('/office');
-      return api.put(
-        '/office',
-        withNewerFields(body, withAddressDefaults(office), withAddressDefaults(now)),
-      );
+      await api.put('/office', withNewerFields(body, base.current, withAddressDefaults(now)));
+      return body;
     },
     onMutate: () => toast.loading('Salvando dados do escritório…'),
-    onSuccess: (_r, _v, id) => {
+    onSuccess: (sent, _v, id) => {
+      base.current = sent;
       toast.success('Dados do escritório atualizados.', { id });
       qc.invalidateQueries({ queryKey: ['office'] });
       refreshMe();

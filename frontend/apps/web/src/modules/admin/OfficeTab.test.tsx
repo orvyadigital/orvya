@@ -71,6 +71,31 @@ it('os dados são editados na própria página: o Salvar só acende com alteraç
   );
 });
 
+it('depois de salvar, voltar um campo ao valor da abertura também é uma alteração', async () => {
+  const office = open();
+  const name = await screen.findByDisplayValue('Silva Advogados');
+  // A releitura da página demora mais do que a pessoa: só a consulta feita ao salvar responde.
+  vi.mocked(api.get).mockImplementation(
+    async (_path, _query, options) =>
+      (options?.signal
+        ? new Promise(() => undefined)
+        : { ...office, name: 'Silva e Souza Advogados' }) as never,
+  );
+  const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+  const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar' });
+  const change = async (value: string) => {
+    fireEvent.change(name, { target: { value } });
+    await waitFor(() => expect(save.disabled).toBe(false));
+    fireEvent.click(save);
+  };
+  await change('Silva e Souza Advogados');
+  await screen.findByText('Dados do escritório atualizados.');
+  await change('Silva Advogados');
+  await waitFor(() =>
+    expect(put).toHaveBeenLastCalledWith('/office', expect.objectContaining({ name: 'Silva Advogados' })),
+  );
+});
+
 it('salvar não desfaz o que outro administrador gravou com o formulário aberto', async () => {
   // O endereço cadastrado no Super Admin não traz o tipo nem o país.
   const office = open(undefined, { city: 'Curitiba' });

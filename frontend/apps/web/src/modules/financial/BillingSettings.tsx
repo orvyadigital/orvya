@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -73,15 +73,18 @@ function BillingForm({
       simplesNacional: billing.simplesNacional,
     },
   });
+  // Depois de salvar, a base é o que foi enviado: voltar um campo ao valor da abertura também é uma alteração.
+  const base = useRef<object>(billing);
   const save = useMutation({
     // O número avança a cada fatura emitida, também com esta tela aberta.
     mutationFn: async (v: BillingFV) =>
       api.put(
         '/office/billing-settings',
-        withNewerFields(v, billing, await api.get<Billing>('/office/billing-settings')),
+        withNewerFields(v, base.current, await api.get<Billing>('/office/billing-settings')),
       ),
     onMutate: () => toast.loading('Salvando dados do faturamento…'),
     onSuccess: (_r, values, id) => {
+      base.current = values;
       toast.success('Dados do faturamento atualizados.', { id });
       qc.invalidateQueries({ queryKey: ['financial'] });
       qc.invalidateQueries({ queryKey: ['billing'] });

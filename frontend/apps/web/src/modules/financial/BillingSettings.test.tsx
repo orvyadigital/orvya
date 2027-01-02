@@ -71,6 +71,30 @@ it('edita somente os campos de faturamento exibidos no Financeiro', async () => 
   );
 });
 
+it('depois de salvar, voltar o número ao da abertura também é uma alteração', async () => {
+  const save = vi.spyOn(api, 'put').mockResolvedValue({});
+  openSettings();
+  const number = await screen.findByLabelText(/Próxima fatura/);
+  // A releitura da página demora mais do que a pessoa: só a consulta feita ao salvar responde.
+  vi.mocked(api.get).mockImplementation(
+    async (_path, _query, options) =>
+      (options?.signal
+        ? new Promise(() => undefined)
+        : { nextInvoiceNumber: 9, taxes: [], simplesNacional: true }) as never,
+  );
+  fireEvent.change(number, { target: { value: '9' } });
+  fireEvent.click(await saveButton());
+  await screen.findByText('Dados do faturamento atualizados.');
+  fireEvent.change(number, { target: { value: '8' } });
+  fireEvent.click(await saveButton());
+  await waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith(
+      '/office/billing-settings',
+      expect.objectContaining({ nextInvoiceNumber: 8 }),
+    ),
+  );
+});
+
 it('salvar os impostos não volta o número, que avançou com uma fatura emitida com a tela aberta', async () => {
   const save = vi.spyOn(api, 'put').mockResolvedValue({});
   openSettings({ taxes: [{ name: 'ISS', pct: 1.5, minRetention: 10 }] });
