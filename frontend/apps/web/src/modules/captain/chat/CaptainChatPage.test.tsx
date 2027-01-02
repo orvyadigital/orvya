@@ -210,12 +210,14 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
   expect(await screen.findByRole('heading', { name: 'Por onde começamos, Ana?' })).toBeTruthy();
   const suggestions = await screen.findByRole('list', { name: 'Sugerido' });
   expect(within(suggestions).getByText('Minha semana')).toBeTruthy();
-  // As sugestões vêm antes da caixa, que é a última parte da tela, com processo, cliente e habilidade no "+".
+  // A caixa fica no meio, com as sugestões embaixo dela, e traz processo, cliente e habilidade no "+".
   const boxAtStart = screen.getByLabelText('Mensagem para o Orvya IA');
-  expect(suggestions.compareDocumentPosition(boxAtStart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(suggestions.compareDocumentPosition(boxAtStart) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  // Os atalhos seguem as sugestões da página, na mesma lista.
+  expect(within(suggestions).getByText('Redigir uma petição, notificação ou contrato')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Mais opções' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Escolher processo ou cliente' })).toBeNull();
-  // As conversas guardadas não ficam à vista: abrem em "Conversas", no menu da tela cheia.
+  // A lista inteira das conversas abre em "Conversas", no menu da tela cheia.
   expect(screen.queryByText('Suas conversas aparecem aqui. Só você as vê.')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Conversas' }));
   expect(await screen.findByText('Suas conversas aparecem aqui. Só você as vê.')).toBeTruthy();
@@ -323,6 +325,13 @@ it('abre a conversa guardada, salva a minuta nos documentos, refaz a última res
     }),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+
+  // O botão do cabeçalho mostra os documentos da conversa; a lista sai quando um deles abre.
+  fireEvent.click(screen.getByRole('button', { name: 'Documento desta conversa' }));
+  const docs = screen.getByRole('complementary', { name: 'Documentos desta conversa' });
+  expect(within(docs).getByRole('button', { name: 'Notificação extrajudicial' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Documento desta conversa' }));
+  expect(screen.queryByRole('complementary', { name: 'Documentos desta conversa' })).toBeNull();
 
   // A minuta abre no painel ao lado do chat; de lá ela é salva.
   fireEvent.click(screen.getByRole('button', { name: 'Abrir documento Notificação extrajudicial' }));
@@ -649,4 +658,26 @@ it('vindo de um processo, a caixa já chega com o processo citado (pelo estado d
   expect(await screen.findByRole('button', { name: 'Tirar Silva x Banco' })).toBeTruthy();
   expect(screen.getByText('Silva x Banco')).toBeTruthy();
   expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain');
+});
+
+it('a pesquisa do menu filtra as conversas ali mesmo, sem sair da conversa aberta', async () => {
+  const asked: unknown[] = [];
+  open('/app/captain/c1', (p, q) => {
+    if (p === '/captain/chats') {
+      asked.push(q);
+      return (q as { q?: string } | undefined)?.q ? [] : [chat()];
+    }
+    if (p === '/captain/chats/c1')
+      return {
+        chat: chat(),
+        messages: [msg({ id: 'm-a', content: 'Oi.', parts: [{ type: 'text', text: 'Oi.' }] })],
+      };
+    return undefined;
+  });
+  const menu = await screen.findByRole('navigation', { name: 'Menu do Orvya IA' });
+  expect(await within(menu).findByRole('button', { name: 'Contrato de honorários' })).toBeTruthy();
+  fireEvent.change(within(menu).getByLabelText('Pesquisar nas conversas'), { target: { value: 'aluguel' } });
+  expect(await within(menu).findByText('Nenhuma conversa encontrada.')).toBeTruthy();
+  expect(asked).toContainEqual({ q: 'aluguel' });
+  expect(screen.getByText('Oi.')).toBeTruthy();
 });

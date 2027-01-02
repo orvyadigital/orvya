@@ -1,13 +1,13 @@
 /*
- * Orvya IA no formato do Breeze do HubSpot (16/12/2026; modules/captain/assistant): barra lateral, janela
- * flutuante e tela cheia e a barra do rodapé das páginas. Medidas tiradas do Breeze: cartão
- * com raio de 16 px. A saudação, as sugestões e a caixa seguem a identidade do Orvya IA
+ * Orvya IA nas medidas do Operador da Intercom (02/01/2027, pedido do dono; modules/captain/assistant): barra lateral,
+ * janela flutuante e tela cheia, com raio de 16 px. A saudação, as sugestões e a caixa seguem a identidade do Orvya IA
  * (styles/captain-conversation.css e abaixo). Cores só dos tokens (o lint-hex barra hex aqui).
  */
 :root {
   --captain-breeze-soft-line: color-mix(in srgb, var(--foreground) 9%, transparent);
   --captain-breeze-canvas: var(--muted);
   --captain-breeze-radius: 16px;
+  --captain-card-shadow: 0 1px 4px color-mix(in srgb, var(--foreground) 12%, transparent);
   --captain-breeze-ring:
     0 0 0 1px var(--captain-breeze-soft-line), 0 1px 4px color-mix(in srgb, var(--foreground) 6%, transparent);
 }
@@ -80,39 +80,21 @@
     0 2px 6px color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
-/* Blocos com margens, como os da página (app-rhea.css): na tela cheia, o menu, a conversa e o documento; ao lado da página, o
-   chat e o documento. As alças de largura ficam no meio do vão. */
+/* Blocos com margens, como os da página (app-rhea.css): a tela cheia é um bloco só, com o menu, a conversa e o documento
+   separados por uma linha; ao lado da página, o chat e o documento são dois. */
 @media (min-width: 768px) {
   .captain-breeze-dock-edge {
     right: -9px;
   }
-  .captain-chat.captain-breeze[data-mode='full'] {
-    gap: 8px;
-    overflow: visible;
-  }
-  .captain-chat.captain-breeze[data-mode='full'] > :is(section, .captain-breeze-nav-slot[data-open]),
-  .captain-breeze[data-mode='full']:not(.captain-chat),
-  .captain-panel.captain-panel:is(
-      [data-placement='inline'],
-      [data-placement='cover'],
-      [data-placement='beside']
-    ) {
+  .captain-breeze.captain-breeze[data-mode='full'],
+  .captain-panel.captain-panel[data-placement='beside'] {
     overflow: hidden;
     border-left: 0;
     border-radius: var(--block-radius);
     background-color: var(--background);
     box-shadow: var(--block-shadow);
   }
-  .captain-chat.captain-breeze[data-mode='full'] > .captain-breeze-nav-slot:not([data-open]) {
-    margin-right: -8px;
-  }
-  .captain-chat.captain-breeze[data-mode='full'] > .captain-breeze-nav-edge {
-    margin-inline: -9px -8px;
-  }
-  .captain-chat .captain-breeze-nav {
-    border-right: 0;
-  }
-  .captain-panel .captain-panel-resizer {
+  .captain-panel[data-placement='beside'] .captain-panel-resizer {
     left: 0;
   }
 }
@@ -144,8 +126,23 @@
 [data-floating] .captain-breeze-head:active {
   cursor: grabbing;
 }
-.captain-breeze[data-mode='full'] .captain-breeze-head {
-  padding: 14px 16px 6px;
+/* Na tela cheia, os cabeçalhos do menu e da conversa têm 64 px e a linha de baixo tracejada. */
+.captain-breeze[data-mode='full'] .captain-breeze-head,
+.captain-nav-head {
+  height: 64px;
+  padding: 0 16px;
+  border-bottom: 1px dashed var(--border);
+}
+.captain-head-title {
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.captain-breeze[data-mode='full'] .captain-head-title {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  line-height: 24px;
 }
 .captain-breeze-brand:focus-visible {
   outline: 2px solid var(--ring);
@@ -177,60 +174,23 @@
   cursor: default;
 }
 
-/* A caixa do chat (Composer): branca, borda fina e raio de 16 px, sem sombra; em uma linha (31/12/2026, pedido do dono), que
-   cresce com o texto: o "+", o campo e o enviar. Os dois botões são como o "+" da caixa do WhatsApp (.wa-foot, em
-   whatsapp.css): 40 px, redondos, sem fundo e com o ícone de 24 px. */
+/* A caixa do chat (Composer), como a do Operador: branca, raio de 16 px e sombra leve, com o campo em cima e, embaixo, o "+" à
+   esquerda e o enviar à direita, redondos e de 32 px. */
 .captain-breeze .captain-composer > [data-slot='input-group'] {
-  border-color: color-mix(in srgb, var(--foreground) 26%, var(--background));
-  border-radius: 16px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'header header header'
+    'input input input'
+    'tools . submit';
   padding: 0;
+  border-color: color-mix(in srgb, var(--foreground) 20%, var(--background));
+  border-radius: 16px;
   background-color: var(--background);
-  box-shadow: none;
-}
-/* Dentro de @layer base: o `[data-field-frame] [data-size^=icon]` da camada components zera o fundo dos botões só de
-   ícone com !important, e um !important em camada só perde para outro de camada anterior. */
-@layer base {
-  .captain-breeze
-    .captain-composer
-    [data-slot='input-group']
-    [data-composer-area='submit']
-    button[data-slot='button'] {
-    width: 40px !important;
-    height: 40px !important;
-    border-color: transparent !important;
-    border-radius: 50% !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    color: var(--foreground) !important;
-  }
-  .captain-breeze
-    .captain-composer
-    [data-slot='input-group']
-    :is([data-composer-area='tools'] [data-slot], [data-composer-area='submit'] button[type='submit'])
-    > :is(.app-icon, .app-icon > svg) {
-    width: 24px !important;
-    height: 24px !important;
-  }
-  .captain-breeze
-    .captain-composer
-    [data-slot='input-group']
-    [data-composer-area='submit']
-    button[data-slot='button']:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
-  }
-  /* Sem o que enviar: o mesmo ícone, mais claro. */
-  .captain-breeze
-    .captain-composer
-    [data-slot='input-group']
-    [data-composer-area='submit']
-    button[type='submit']:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
+  box-shadow: 0 4px 8px color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 .captain-breeze .captain-composer textarea {
-  min-height: 50px !important;
-  padding: 13px 4px !important;
+  min-height: 44px !important;
+  padding: 12px 14px 4px !important;
   font-size: 14px !important;
   line-height: 24px !important;
 }
@@ -246,29 +206,48 @@
 .captain-breeze .captain-composer :is([data-composer-area='tools'], [data-composer-area='submit']) {
   height: auto !important;
   min-width: 0;
-  padding: 5px !important;
+  padding: 8px 12px 12px !important;
 }
-.captain-breeze
-  .captain-composer
-  [data-slot='input-group']
-  [data-composer-area='tools']
-  :is(button, [data-slot='dropdown-menu-trigger'])[data-slot] {
-  width: 40px;
-  height: 40px;
-  border: 0 !important;
-  border-radius: 50% !important;
-  background-color: transparent !important;
-  color: var(--foreground);
-}
-.captain-breeze
-  .captain-composer
-  [data-slot='input-group']
-  [data-composer-area='tools']
-  :is(button, [data-slot='dropdown-menu-trigger'])[data-slot]:is(
-    :hover:not(:disabled),
-    [aria-expanded='true']
-  ) {
-  background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
+/* Dentro de @layer base: o `[data-field-frame] [data-size^=icon]` da camada components zera o fundo dos botões só de
+   ícone com !important, e um !important em camada só perde para outro de camada anterior. */
+@layer base {
+  .captain-breeze
+    .captain-composer
+    [data-slot='input-group']
+    :is(
+      [data-composer-area='tools'] :is(button, [data-slot='dropdown-menu-trigger'])[data-slot],
+      [data-composer-area='submit'] button[data-slot='button']
+    ) {
+    width: 32px !important;
+    height: 32px !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    background: var(--secondary) !important;
+    box-shadow: none !important;
+    color: var(--foreground) !important;
+
+    &:is(:hover:not(:disabled), [aria-expanded='true']) {
+      background: color-mix(in srgb, var(--foreground) 10%, var(--background)) !important;
+    }
+  }
+  /* Com o que enviar, ou para parar a resposta, o botão fica cheio. */
+  .captain-breeze
+    .captain-composer
+    [data-slot='input-group']
+    [data-composer-area='submit']
+    button[data-slot='button'] {
+    &:not(:disabled) {
+      background: var(--captain-button) !important;
+      color: var(--captain-on-button) !important;
+    }
+    &:hover:not(:disabled) {
+      background: var(--button-primary-hover) !important;
+    }
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
 }
 /* Habilidades */
 .captain-breeze-skill {
@@ -302,7 +281,7 @@
   transition: width 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 .captain-breeze-nav-slot[data-open] {
-  width: var(--captain-nav-w, 280px);
+  width: var(--captain-nav-w, 240px);
 }
 /* Arrastando a linha: a largura segue o ponteiro, sem a animação de recolher. */
 .captain-breeze-nav-slot[data-resizing] {
@@ -346,12 +325,9 @@
 /* Menu da tela cheia */
 .captain-breeze-nav {
   display: flex;
-  width: var(--captain-nav-w, 280px);
+  width: var(--captain-nav-w, 240px);
   flex: none;
   flex-direction: column;
-  gap: 2px;
-  overflow-y: auto;
-  padding: 16px 8px;
   border-right: 1px solid var(--border);
 }
 @media (max-width: 767px) {
@@ -359,12 +335,51 @@
     display: none;
   }
 }
+.captain-nav-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.captain-nav-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding: 12px;
+}
+.captain-nav-line {
+  flex: none;
+  height: 1px;
+  margin: 12px 0;
+  background: var(--border);
+}
+/* Rótulo da lista de conversas: abre a lista inteira. */
+.captain-nav-label {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--rhea-radius);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13px !important;
+  text-align: left;
+  cursor: pointer;
+}
+.captain-nav-label:is(:hover, [aria-current]) {
+  color: var(--foreground);
+}
 /* Itens e conversas do menu no desenho do menu lateral do app (23/12/2026, pedido do dono): o item usa a classe de lá
    (sidebarNavigationItemClass); a conversa repete as medidas e as cores. */
-.captain-breeze-nav-item,
-.captain-breeze-recent {
+.captain-breeze-nav-item {
   font-size: 14px !important;
   font-weight: 500 !important;
+}
+.captain-breeze-recent {
+  font-size: 14px !important;
+  font-weight: 400 !important;
 }
 .captain-breeze-recent {
   display: flex;
@@ -372,7 +387,7 @@
   gap: 8px;
   width: 100%;
   height: 32px;
-  padding: 0 8px 0 10px;
+  padding: 0 8px 0 12px;
   border: 0;
   border-radius: var(--rhea-radius);
   background: transparent;
@@ -380,7 +395,7 @@
   text-align: left;
   cursor: pointer;
 }
-/* Recentes (17/12/2026, pedido do dono): o ⋯ faz parte da linha; o fundo do hover é da linha inteira (também com o ponteiro
+/* Conversas do menu (17/12/2026, pedido do dono): o ⋯ faz parte da linha; o fundo do hover é da linha inteira (também com o ponteiro
    no ⋯ ou com o menu dele aberto) e o botão não ganha fundo próprio. A conversa aberta fica em branco com sombra, como no menu. */
 .captain-breeze-recent-row:is(:hover, :has([aria-expanded='true'])) > .captain-breeze-recent,
 .captain-breeze-recent:hover {

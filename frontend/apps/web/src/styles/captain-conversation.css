@@ -1,6 +1,6 @@
 /*
- * Conversa do Orvya IA, nas cores do Orvya: a conversa nova no formato do Breeze (27/12/2026, a pedido do dono); a pergunta com os
- * anexos em cartões, as etapas da análise uma embaixo da outra, a resposta em 14/24, os cartões de documento com "Abrir",
+ * Conversa do Orvya IA, nas cores do Orvya: nas medidas do Operador da Intercom (02/01/2027, a pedido do dono); a pergunta com os
+ * anexos em cartões, as etapas da análise uma embaixo da outra, a resposta em 14/20, os cartões de documento com "Abrir",
  * as sugestões de continuação, a conversa nova e o painel ao lado (modules/captain/chat/DocumentPanel.tsx) com o PDF, o
  * Word, a minuta ou as fontes. Só tokens de cor (o lint-hex barra hex aqui).
  */
@@ -9,7 +9,7 @@
 
 .captain-chat :is(.captain-response, [data-slot='user-bubble']) {
   font-size: 14px;
-  line-height: 24px;
+  line-height: 20px;
 }
 .captain-files {
   display: flex;
@@ -91,19 +91,12 @@
 
 /* ---------- resposta ---------- */
 
-/* Sem balão: o símbolo de 24 px à esquerda, 12 px até o texto, e tudo o que vem depois na mesma coluna. */
-.captain-reply.captain-reply {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  column-gap: 12px;
-}
-.captain-reply > * {
-  grid-column: 2;
-}
-.captain-reply > .captain-reply-mark {
-  grid-column: 1;
-  grid-row: 1;
-  align-self: start;
+/* Sem balão nem marca ao lado: a marca só aparece enquanto ele trabalha, no fim da resposta. */
+.captain-live {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
 }
 
 /* Listas com recuo: o marcador fora do texto e 8 px entre os itens. */
@@ -125,17 +118,18 @@
   font-size: 17px;
 }
 
-/* Cartão do documento pronto: ícone numa caixa de 40 px, título, data e o "Abrir". */
+/* Cartão do documento pronto: ícone numa caixa de 32 px, título, data e o "Abrir". */
 .captain-doc-card {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 74px;
-  padding: 12px 16px;
+  min-height: 54px;
+  padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--background);
+  box-shadow: var(--captain-card-shadow);
   color: var(--foreground);
   text-align: left;
   cursor: pointer;
@@ -153,11 +147,12 @@
 .captain-doc-icon {
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   flex: none;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--secondary);
+  background: var(--background);
   color: var(--foreground);
 }
 
@@ -209,7 +204,8 @@ button.captain-panel-button[data-plain]:hover:not(:disabled) {
   .captain-doc-card,
   .captain-next-item,
   .captain-suggestion,
-  .captain-tile,
+  .captain-docs-row,
+  .captain-nav-label,
   .captain-docs-button,
   .captain-panel-filter,
   .captain-panel-formats > button
@@ -230,10 +226,10 @@ button.captain-panel-button[data-plain]:hover:not(:disabled) {
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 58px;
-  padding: 12px 16px;
+  min-height: 46px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: var(--identity-radius-control);
+  border-radius: 12px;
   background: var(--background);
   color: var(--foreground);
   font-size: 14px;
@@ -289,9 +285,9 @@ button.captain-panel-button[data-plain]:hover:not(:disabled) {
   height: 32px;
   flex: none;
   padding: 0 12px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 999px;
-  background: var(--background);
+  background: var(--secondary);
   color: var(--foreground);
   font-size: 12px !important;
   font-weight: 600 !important;
@@ -299,7 +295,7 @@ button.captain-panel-button[data-plain]:hover:not(:disabled) {
   cursor: pointer;
 }
 .captain-docs-button:is(:hover, [aria-expanded='true']) {
-  background: var(--secondary);
+  background: color-mix(in srgb, var(--foreground) 10%, var(--background));
 }
 .captain-docs-button[aria-pressed='true'] {
   border-color: var(--captain-line);
@@ -325,111 +321,145 @@ button.captain-panel-button[data-plain]:hover:not(:disabled) {
 
 /* ---------- conversa nova ---------- */
 
-/* A marca, a saudação e as sugestões logo acima da caixa, que fica no pé. Na tela cheia, as sugestões são botões lado a lado;
-   nas molduras estreitas e no celular, uma lista com divisórias. */
-.captain-start {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
+/* A saudação, a caixa e os cartões de sugestão no meio da área, que rola inteira quando falta altura (as margens automáticas,
+   e não `justify-content`, deixam o começo alcançável). */
+.captain-chat > section[data-start] {
   overflow-y: auto;
 }
-/* Encosta na caixa; com `margin-top: auto`, e não `justify-content`, o começo continua alcançável quando rola. */
-.captain-start-group {
+section[data-start] > .captain-breeze-head {
+  position: sticky;
+  top: 0;
+  background: var(--background);
+}
+.captain-start {
   display: flex;
   flex: none;
   flex-direction: column;
+  align-items: center;
   gap: 16px;
   margin-top: auto;
-  padding-top: 16px;
-  padding-bottom: 16px;
+  padding-block: 24px;
+  text-align: center;
 }
-.captain-start-hello {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-}
-/* O tamanho dos títulos de página do app, igual em todas as molduras. */
 .captain-start-title {
   margin: 0;
   font-family: var(--identity-font-family);
-  font-size: 20px;
-  letter-spacing: -0.01em;
-  line-height: 28px;
+  font-size: 32px;
+  letter-spacing: -0.02em;
+  line-height: 40px;
   color: var(--captain-ink);
   text-wrap: balance;
 }
 .captain-chat .captain-start-title {
-  font-weight: 600;
+  font-weight: 400;
 }
-.captain-suggested > div,
-.captain-tiles {
+.captain-breeze:not([data-mode='full']) .captain-start-title {
+  font-size: 24px;
+  line-height: 30px;
+}
+.captain-start-after {
+  flex: none;
+  margin-bottom: auto;
+  padding-block: 8px 24px;
+}
+section[data-start] > .captain-dock::before {
+  display: none;
+}
+/* A lista do @ e do / abre para baixo: em cima da caixa está a saudação. */
+section[data-start] .captain-picker {
+  top: 100%;
+  bottom: auto;
+  margin: 8px 0 0;
+}
+.captain-suggestions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  gap: 12px;
 }
-/* Na tela cheia, os atalhos continuam a mesma grade de botões. */
-.captain-breeze[data-mode='full'] .captain-suggested + .captain-tiles {
-  margin-top: -8px;
-}
-.captain-suggested > div > div {
+.captain-suggestion {
   display: flex;
-  max-width: 100%;
-}
-:is(.captain-suggestion, .captain-tile) {
-  display: inline-flex;
-  max-width: 100%;
-  min-height: 36px;
+  width: 100%;
+  min-height: 48px;
   align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
+  gap: 12px;
+  padding: 11px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 16px;
   background: var(--background);
-  color: var(--captain-ink);
+  color: var(--foreground);
   font-size: 14px !important;
-  font-weight: 500 !important;
-  line-height: 20px;
+  font-weight: 400 !important;
+  line-height: 20px !important;
   text-align: left;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
-:is(.captain-suggestion, .captain-tile):hover {
-  background: var(--secondary);
+.captain-suggestion:hover {
+  background: color-mix(in srgb, var(--secondary) 60%, var(--background));
 }
-:is(.captain-suggestion, .captain-tile) > svg {
-  color: var(--muted-foreground);
-}
-/* Ícones dos atalhos (Resumir, Redigir, Prazo, Cliente) no azul primário (31/12/2026, pedido do dono). No chat, `--primary` é a
-   cor da marca da IA: por isso, o token da identidade. */
-.captain-tile > :is(svg, .app-icon) {
+/* Ícones no azul primário (31/12/2026, pedido do dono). No chat, `--primary` é a cor da marca da IA: por isso, o token da
+   identidade. */
+.captain-suggestion > .app-icon {
   color: var(--identity-primary);
 }
-/* Na tela cheia as sugestões não levam a seta: são botões. */
-.captain-breeze[data-mode='full'] .captain-suggestion > svg {
-  display: none;
+.captain-suggestion-note {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 16px;
 }
-.captain-breeze[data-mode]:not([data-mode='full']) .captain-suggested > div {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  gap: 0;
-  border-top: 1px solid var(--border);
+
+/* ---------- documentos da conversa ---------- */
+
+/* Lista à direita na tela cheia: por cima da conversa e, com largura de sobra, ao lado dela. */
+.captain-docs {
+  position: absolute;
+  top: 76px;
+  right: 16px;
+  z-index: 11;
+  width: 296px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 92px);
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  box-shadow: var(--captain-card-shadow);
 }
-.captain-breeze[data-mode]:not([data-mode='full']) .captain-suggested > div > div {
-  border-bottom: 1px solid var(--border);
+.captain-docs-title {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0 4px;
+  font-size: 13px;
+  line-height: 20px;
 }
-.captain-breeze[data-mode]:not([data-mode='full']) .captain-suggestion {
+.captain-docs-title > span {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.captain-docs-row {
+  display: flex;
   width: 100%;
-  min-height: 40px;
-  padding: 8px 2px;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
   border: 0;
-  border-radius: 0;
+  border-radius: 8px;
   background: transparent;
-  font-weight: 400 !important;
+  color: var(--foreground);
+  font-size: 13px !important;
+  text-align: left;
+  cursor: pointer;
 }
-.captain-breeze[data-mode]:not([data-mode='full']) .captain-suggestion:hover {
-  color: var(--captain-accent);
+.captain-docs-row:hover {
+  background: var(--secondary);
+}
+@media (min-width: 1400px) {
+  .captain-chat[data-docs] > section > :not(.captain-breeze-head) {
+    width: calc(100% - 312px);
+    margin-right: 312px;
+  }
 }
 
 /* ---------- caixa ---------- */

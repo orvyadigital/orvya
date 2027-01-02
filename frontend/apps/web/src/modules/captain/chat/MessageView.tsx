@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Banner, Button, Icon } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
@@ -113,7 +113,7 @@ export function UserMessage({ message, skills }: { message: ChatMessage; skills:
         <MessageContent
           data-slot="user-bubble"
           title={timeOf(message.createdAt) || undefined}
-          className="max-w-[min(88%,480px)] group-[.is-user]:px-5 group-[.is-user]:py-3"
+          className="max-w-[85%] group-[.is-user]:px-4 group-[.is-user]:py-3"
         >
           {hasChips && (
             <div className="flex flex-wrap gap-1.5">
@@ -964,12 +964,8 @@ export function AssistantMessage({
         : 'Analisando os resultados'
       : null;
   const firstTools = parts[0]?.kind === 'tools' ? 0 : -1;
-  // A marca pensa do envio até o texto começar (e a cada nova consulta) e acende a faísca uma vez quando ele começa. Só na
-  // última resposta, e só se ela chegou nesta tela: a que já estava pronta fica parada.
-  const arrived = useRef(live);
-  if (live) arrived.current = true;
-  const mark: OrvyaIAEstado =
-    !last || !arrived.current ? 'parado' : live && lastPart?.type !== 'text' ? 'pensando' : 'respondeu';
+  // A marca pensa do envio até o texto começar (e a cada nova consulta) e acende a faísca uma vez quando ele começa.
+  const mark: OrvyaIAEstado = lastPart?.type !== 'text' ? 'pensando' : 'respondeu';
   const sources = messageSources(message);
   const time = timeOf(message.createdAt);
   const text =
@@ -987,7 +983,6 @@ export function AssistantMessage({
       aria-busy={live || undefined}
       className="captain-reply max-w-full gap-3"
     >
-      <AssistantLogo engine={engine} tamanho={24} estado={mark} rotulo="" className="captain-reply-mark" />
       <MessageContent title={time || undefined} className="captain-response w-full gap-3 overflow-visible">
         {skill && firstTools < 0 && <Steps steps={[]} skill={skill} />}
         {parts.map((segment, n) =>
@@ -1032,7 +1027,6 @@ export function AssistantMessage({
           ),
         )}
         {analysing && parts.at(-1)?.kind !== 'tools' && <Steps steps={[]} status={analysing} />}
-        {thinking && <Thinking />}
         {live && lastPart?.type === 'text' && <StillWorking key={text.length} />}
         {message.proposals.length > 0 && (
           <div className="flex flex-col gap-3">
@@ -1058,6 +1052,13 @@ export function AssistantMessage({
           />
         )}
       </MessageContent>
+      {/* A marca só aparece enquanto ele trabalha, no fim da resposta, onde depois ficam as ações. */}
+      {live && (
+        <div className="captain-live">
+          <AssistantLogo engine={engine} tamanho={24} estado={mark} rotulo="" />
+          {thinking && <Thinking />}
+        </div>
+      )}
       {!live && sources.length > 0 && (
         <button
           type="button"

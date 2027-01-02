@@ -243,9 +243,9 @@
   :is(strong, b, th, h1, h2, h3, h4, h5, h6, .font-semibold, .font-bold, .font-extrabold, .font-black) {
   font-weight: 600;
 }
-/* Pergunta de quem usa: balão à direita, com o canto de baixo quase reto. */
+/* Pergunta de quem usa: balão à direita. */
 .captain-chat .is-user [data-slot='user-bubble'] {
-  border-radius: 20px 20px 6px 20px;
+  border-radius: 20px;
   background-color: var(--secondary);
 }
 

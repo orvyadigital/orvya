@@ -586,7 +586,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
       onDrop={() => setDragging(false)}
     >
       {picker && (
-        <div className="absolute inset-x-0 bottom-full z-30 mb-2 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-md">
+        <div className="captain-picker absolute inset-x-0 bottom-full z-30 mb-2 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-md">
           {/* Sem a faixa de tipos (Tudo, Processos, Contatos…) desde 17/12/2026, a pedido do dono: a lista mostra todos. */}
           <ul
             id={listId}
@@ -657,8 +657,8 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
         </div>
       )}
 
-      {/* A moldura (o InputGroup do Prompt Input) leva o foco e o arrastar na cor do Orvya IA; as medidas e a linha
-          única (o "+", o campo e o enviar, por data-composer-area) vêm de captain-assistant.css. */}
+      {/* A moldura (o InputGroup do Prompt Input) leva o foco e o arrastar na cor do Orvya IA; as medidas e
+          o lugar do campo e dos botões (por data-composer-area) vêm de captain-assistant.css. */}
       <PromptInput
         accept={ATTACHMENT_ACCEPT}
         multiple

@@ -23,6 +23,7 @@ import {
   isAbortError,
   useConfirm,
   useToast,
+  type IconName,
   type MenuItem,
 } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
@@ -84,16 +85,14 @@ import { useIaName } from '@/modules/captain/brand';
 const LOCAL_ASSISTANT = 'captain-local-';
 const NO_CONNECTION = 'Sem conexão com o Orvya. Confira a internet e tente de novo.';
 /**
- * Coluna do chat: avisos, conversa e caixa com a mesma largura. No painel, a largura toda com 16 px de respiro; na tela
- * cheia, até 720 px no meio da área, como no Breeze.
+ * Coluna do chat, nas medidas do Operador da Intercom (02/01/2027, pedido do dono). No painel, a largura toda com 16 px de
+ * respiro; na tela cheia, 672 px de texto no meio da área e a caixa um pouco mais larga (706 px).
  */
 const PANEL_COLUMN = 'w-full px-4';
-const FULL_COLUMN = 'mx-auto w-full max-w-[768px] px-6 max-md:px-4';
-/**
- * Largura do menu da tela cheia do Orvya IA, ajustável arrastando a linha da direita (17/12/2026, pedido do dono): 280 px
- * de partida (a do Breeze).
- */
-const navWidthStore = storedWidth('orvya.captain.nav.width', { min: 220, max: 440, standard: 280 });
+const FULL_COLUMN = 'mx-auto w-full max-w-[720px] px-6 max-md:px-4';
+const FULL_BOX = 'mx-auto w-full max-w-[754px] px-6 max-md:px-4';
+/** Largura do menu da tela cheia do Orvya IA, ajustável arrastando a linha da direita (17/12/2026, pedido do dono). */
+const navWidthStore = storedWidth('orvya.captain.nav.width', { min: 220, max: 440, standard: 240 });
 
 /** O que ocupa o corpo do painel: a conversa, o histórico (como a lista "Chats" do Breeze) ou as habilidades. */
 type Pane = 'chat' | 'history' | 'skills';
@@ -121,21 +120,16 @@ const TOOL = 'no-fill wa-head-button';
 /** E os pequenos, nas linhas das conversas. */
 const ROW_TOOL = 'no-fill wa-mini-button';
 
-/** Atalhos da conversa nova, abaixo do cartão "Sugerido": o rótulo curto do bloco e o nome inteiro (dica e leitor de tela). */
-const TILES: { id: string; label: string; title: string; glyph: BreezeGlyphName }[] = [
-  { id: 'resumo', label: 'Resumir', title: 'Resumir um processo', glyph: 'doc' },
-  { id: 'minuta', label: 'Redigir', title: 'Redigir uma petição, notificação ou contrato', glyph: 'write' },
-  { id: 'prazo', label: 'Prazo', title: 'Calcular um prazo', glyph: 'calc' },
-  { id: 'cliente', label: 'Cliente', title: 'Ver o panorama de um cliente', glyph: 'user' },
-  {
-    id: 'pesquisa',
-    label: 'Pesquisar',
-    title: 'Pesquisar jurisprudência e lei em sites oficiais',
-    glyph: 'search',
-  },
+/** Atalhos da conversa nova, depois das sugestões da página: a habilidade e o título do cartão. */
+const SHORTCUTS: { id: string; title: string }[] = [
+  { id: 'resumo', title: 'Resumir um processo' },
+  { id: 'minuta', title: 'Redigir uma petição, notificação ou contrato' },
+  { id: 'prazo', title: 'Calcular um prazo' },
+  { id: 'cliente', title: 'Ver o panorama de um cliente' },
+  { id: 'pesquisa', title: 'Pesquisar jurisprudência e lei em sites oficiais' },
 ];
-/** Blocos numa fileira só, como no Breeze. */
-const TILES_SHOWN = 4;
+/** Cartões de sugestão na conversa nova: cinco na tela cheia e três nos painéis. */
+const SUGGESTIONS_SHOWN = { full: 5, panel: 3 };
 /** Habilidades que funcionam sem texto nem item: a sugestão já envia. */
 const INSTANT = new Set(['agenda', 'publicacoes', 'financeiro']);
 
@@ -190,8 +184,8 @@ export interface CaptainChatProps {
 }
 
 /**
- * Chat do Orvya IA no layout do Breeze do HubSpot (27/12/2026), nas cores do Orvya, com as respostas no formato do Jus
- * IA (22/12/2026): a mesma conversa na barra lateral, na janela flutuante e na tela cheia (assistant/CaptainAssistant.tsx escolhe a moldura). O Orvya IA consulta o escritório com as permissões de
+ * Chat do Orvya IA no layout do Operador da Intercom (02/01/2027, pedido do dono), nas cores do Orvya, com as respostas no
+ * formato do Jus IA (22/12/2026): a mesma conversa na barra lateral, na janela flutuante e na tela cheia (assistant/CaptainAssistant.tsx escolhe a moldura). O Orvya IA consulta o escritório com as permissões de
  * quem pergunta (processos, contatos, atividades, documentos, publicações e financeiro), calcula prazos no servidor e
  * propõe o que criar — prazo, tarefa, audiência, evento ou minuta —, sempre para a pessoa conferir e salvar. "@" cita um
  * item do Orvya e "/" escolhe uma habilidade.
@@ -307,11 +301,12 @@ export default function CaptainChat({
     () => ({ openKey, open: (content: PanelContent) => openPanel(content), saved: savedDocs }),
     [openKey, openPanel, savedDocs],
   );
-  /** Termo da busca nas conversas guardadas; o campo mora dentro do histórico. */
+  /** Lista dos documentos da conversa, à direita na tela cheia. */
+  const [docsOpen, setDocsOpen] = useState(false);
+  /** Termo da busca nas conversas guardadas: o campo do menu da tela cheia e o do histórico. */
   const [search, setSearch] = useState('');
   const [renaming, setRenaming] = useState<Renaming>(null);
   const chats = useChats(search);
-  const recent = useChats('');
   // Sugestões da página aberta por trás do painel (processo, contato, publicações…); nas demais, as gerais.
   const pageSuggestions = usePageSuggestions();
 
@@ -321,7 +316,7 @@ export default function CaptainChat({
   const [convKey, setConvKey] = useState(0);
 
   const skills = useMemo(() => config.data?.skills ?? [], [config.data]);
-  /** Conversa nova, ainda sem mensagens: saudação e sugestões logo acima da caixa, que fica sempre no pé. */
+  /** Conversa nova, ainda sem mensagens: saudação, a caixa no meio e as sugestões embaixo dela. */
   const empty = !chatId && thread.messages.length === 0;
   const mentionTypes = useMemo<MentionType[]>(() => config.data?.mentionTypes ?? [], [config.data]);
 
@@ -1080,12 +1075,27 @@ export default function CaptainChat({
   const title = thread.chat?.title ?? (chatId ? (chats.data?.find((c) => c.id === chatId)?.title ?? '') : '');
   const lastIndex = thread.messages.length - 1;
 
-  // Conversa nova: as sugestões da página aberta e, nos blocos, as habilidades que elas ainda não trazem.
-  const tiles = TILES.flatMap((tile) => {
-    const skill = skills.find((s) => s.id === tile.id);
-    const repeated = pageSuggestions.some((item) => item.request.skill === tile.id);
-    return skill && !repeated ? [{ ...tile, skill }] : [];
-  }).slice(0, TILES_SHOWN);
+  const starting = empty && pane === 'chat';
+  // Conversa nova: as sugestões da página aberta e, depois, as habilidades que elas ainda não trazem.
+  const suggestions: Suggestion[] = [
+    ...pageSuggestions.map((item) => {
+      const skill = skills.find((s) => s.id === item.request.skill);
+      return {
+        key: item.key,
+        icon: skill ? skillIcon(skill.id) : ('comment-alt' as const),
+        title: item.label,
+        description: item.hint ?? skill?.description,
+        onClick: () => handleRequest(item.request),
+      };
+    }),
+    ...SHORTCUTS.flatMap(({ id, title }) => {
+      const skill = skills.find((s) => s.id === id);
+      if (!skill || pageSuggestions.some((item) => item.request.skill === id)) return [];
+      return [
+        { key: id, icon: skillIcon(id), title, description: skill.description, onClick: () => pick(skill) },
+      ];
+    }),
+  ].slice(0, isFull ? SUGGESTIONS_SHOWN.full : SUGGESTIONS_SHOWN.panel);
 
   // Documentos prontos desta conversa, do mais novo ao mais antigo (o botão do cabeçalho).
   const documents = [
@@ -1096,6 +1106,7 @@ export default function CaptainChat({
         .map((p) => [documentKey(p), p] as const),
     ).values(),
   ].reverse();
+  const docsList = isFull && docsOpen && !panel && documents.length > 0 && pane === 'chat';
   /** Mais de um dia na conversa: só aí o separador de dia aparece. */
   const manyDays = new Set(thread.messages.map((m) => dayLabel(m.createdAt)).filter(Boolean)).size > 1;
 
@@ -1161,10 +1172,12 @@ export default function CaptainChat({
       initial={renamed.title}
       onCancel={() => setRenaming(null)}
       onSave={(value) => saveTitle(renamed, value)}
-      className="h-7 min-w-24 flex-1 rounded-none border-0 border-b border-primary bg-transparent px-0 text-sm font-medium text-foreground outline-none"
+      className="captain-head-title h-8 min-w-24 flex-1 rounded-none border-0 border-b border-primary bg-transparent px-0 outline-none"
     />
+  ) : isFull && pane !== 'chat' ? (
+    <PaneTitle title={PANE_TITLE[pane]} className="flex-1" onBack={() => setPane('chat')} />
   ) : title && pane === 'chat' ? (
-    <p className="m-0 min-w-0 flex-1 truncate text-sm text-muted-foreground" title={title}>
+    <p className="captain-head-title m-0 min-w-0 flex-1 truncate" title={title}>
       {title}
     </p>
   ) : (
@@ -1173,8 +1186,8 @@ export default function CaptainChat({
 
   const body =
     pane === 'history' ? (
-      <div className={cn(col, 'min-h-0 flex-1 overflow-y-auto pt-1 pb-4')}>
-        <PaneTitle title="Conversas" onBack={() => setPane('chat')} />
+      <div className={cn(col, 'min-h-0 flex-1 overflow-y-auto pb-4', isFull ? 'pt-4' : 'pt-1')}>
+        {!isFull && <PaneTitle title={PANE_TITLE.history} className="mb-2" onBack={() => setPane('chat')} />}
         <HistoryView
           chats={chats}
           search={search}
@@ -1185,8 +1198,8 @@ export default function CaptainChat({
         />
       </div>
     ) : pane === 'skills' ? (
-      <div className={cn(col, 'min-h-0 flex-1 overflow-y-auto pt-1 pb-4')}>
-        <PaneTitle title="Habilidades" onBack={() => setPane('chat')} />
+      <div className={cn(col, 'min-h-0 flex-1 overflow-y-auto pb-4', isFull ? 'pt-4' : 'pt-1')}>
+        {!isFull && <PaneTitle title={PANE_TITLE.skills} className="mb-2" onBack={() => setPane('chat')} />}
         <p className="m-0 mb-3 px-1 text-[13px] text-muted-foreground">
           Instruções prontas para as tarefas do dia a dia. Também dá para escolher digitando / na caixa.
         </p>
@@ -1212,56 +1225,16 @@ export default function CaptainChat({
         </ul>
       </div>
     ) : empty ? (
-      // Conversa nova, como a do Breeze: a marca e a saudação à esquerda, o cartão "Sugerido" e os blocos, tudo encostado na
-      // caixa, que fica no pé. Sem altura para tudo, esta parte rola e a caixa não sai do lugar.
-      <div className="captain-start visible-scrollbar">
-        <div
-          className={cn(
-            col,
-            'captain-start-group motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300',
-          )}
-        >
-          <div className="captain-start-hello">
-            <AssistantLogo estado="abertura" tamanho={40} rotulo="" className="captain-start-mark" />
-            <h2 className="captain-start-title">Por onde começamos{first ? `, ${first}` : ''}?</h2>
-          </div>
-          {feature.usable && pageSuggestions.length > 0 && (
-            <div className="captain-suggested">
-              <div role="list" aria-label="Sugerido">
-                {pageSuggestions.map((item) => (
-                  <div key={item.key} role="listitem">
-                    <button
-                      type="button"
-                      className="captain-suggestion"
-                      title={item.hint}
-                      onClick={() => handleRequest(item.request)}
-                    >
-                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                      <Glyph name="forward" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {feature.usable && tiles.length > 0 && (
-            <div role="group" aria-label="Atalhos" className="captain-tiles">
-              {tiles.map((tile) => (
-                <button
-                  key={tile.id}
-                  type="button"
-                  className="captain-tile"
-                  aria-label={tile.title}
-                  title={tile.title}
-                  onClick={() => pick(tile.skill)}
-                >
-                  <Glyph name={tile.glyph} />
-                  <span className="max-w-full truncate">{tile.label}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+      // Conversa nova, como a do Operador: a saudação no meio, a caixa logo abaixo e, depois dela, os cartões de sugestão. Sem
+      // altura para tudo, a área inteira rola, com o cabeçalho preso.
+      <div
+        className={cn(
+          isFull ? FULL_BOX : PANEL_COLUMN,
+          'captain-start motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300',
+        )}
+      >
+        <AssistantLogo estado="abertura" tamanho={40} rotulo="" className="captain-start-mark" />
+        <h2 className="captain-start-title">Por onde começamos{first ? `, ${first}` : ''}?</h2>
       </div>
     ) : (
       <Conversation
@@ -1348,13 +1321,14 @@ export default function CaptainChat({
           ref={root}
           data-mode={mode}
           data-panel={panel ? '' : undefined}
+          data-docs={docsList ? '' : undefined}
           onKeyDown={onPageKeyDown}
           className="captain-chat captain-breeze relative flex h-full min-h-0 w-full overflow-hidden"
         >
           <p className="sr-only" role="status">
             {announce}
           </p>
-          {/* O menu fica montado e a largura anima de 280 px a 0 ao recolher (17/12/2026); recolhido, sai do foco e da leitura. */}
+          {/* O menu fica montado e a largura anima até 0 ao recolher (17/12/2026); recolhido, sai do foco e da leitura. */}
           {isFull && (
             <div
               className="captain-breeze-nav-slot"
@@ -1369,13 +1343,11 @@ export default function CaptainChat({
                 pane={pane}
                 empty={empty}
                 chatId={chatId}
-                recent={recent.data ?? []}
+                chats={chats.data ?? []}
+                search={search}
                 onNewChat={newChat}
                 onPane={setPane}
-                onSearch={(value) => {
-                  setSearch(value);
-                  if (value) setPane('history');
-                }}
+                onSearch={setSearch}
                 onOpen={openChat}
                 onConfig={(href) => navigate(href)}
                 {...rowActions}
@@ -1394,6 +1366,7 @@ export default function CaptainChat({
             />
           )}
           <section
+            data-start={starting ? '' : undefined}
             className="relative flex min-h-0 min-w-0 flex-1 flex-col"
             aria-label={`Conversa com o ${brand.name}`}
           >
@@ -1434,7 +1407,23 @@ export default function CaptainChat({
                 />
               )}
               {headerTitle}
-              {documents.length === 1 && pane === 'chat' && (
+              {isFull && documents.length > 0 && pane === 'chat' && (
+                <button
+                  type="button"
+                  className="captain-docs-button"
+                  aria-label={docsLabel(documents.length)}
+                  title="Documentos desta conversa"
+                  aria-expanded={docsList}
+                  onClick={() => {
+                    setDocsOpen(!docsList);
+                    if (panel) closePanel();
+                  }}
+                >
+                  <Icon name="file-alt" className="size-4" aria-hidden />
+                  {documents.length}
+                </button>
+              )}
+              {!isFull && documents.length === 1 && pane === 'chat' && (
                 <button
                   type="button"
                   className="captain-docs-button"
@@ -1450,7 +1439,7 @@ export default function CaptainChat({
                   <Icon name="file-alt" className="size-4" aria-hidden />1
                 </button>
               )}
-              {documents.length > 1 && pane === 'chat' && (
+              {!isFull && documents.length > 1 && pane === 'chat' && (
                 <Dropdown
                   align="end"
                   trigger={(p) => (
@@ -1458,7 +1447,7 @@ export default function CaptainChat({
                       {...p}
                       type="button"
                       className="captain-docs-button"
-                      aria-label={`${documents.length} documentos desta conversa`}
+                      aria-label={docsLabel(documents.length)}
                       title="Documentos desta conversa"
                     >
                       <Icon name="file-alt" className="size-4" aria-hidden />
@@ -1511,9 +1500,16 @@ export default function CaptainChat({
 
             {body}
 
-            {/* A caixa fica sempre no pé, e montada também no histórico e nas habilidades (escondida), para não perder o texto. */}
+            {/* A caixa fica no pé e, na conversa nova, no meio, entre a saudação e as sugestões. Montada sempre no mesmo lugar,
+                também no histórico e nas habilidades (escondida), para não perder o texto nem o foco. */}
             {!missing && (
-              <div className={cn(col, 'captain-dock relative shrink-0 pb-2', pane !== 'chat' && 'hidden')}>
+              <div
+                className={cn(
+                  isFull ? FULL_BOX : PANEL_COLUMN,
+                  'captain-dock relative shrink-0 pb-2',
+                  pane !== 'chat' && 'hidden',
+                )}
+              >
                 <Composer
                   ref={composer}
                   name={brand.name}
@@ -1533,7 +1529,15 @@ export default function CaptainChat({
                 </p>
               </div>
             )}
+            {starting && (
+              <div className={cn(isFull ? FULL_BOX : PANEL_COLUMN, 'captain-start-after')}>
+                {feature.usable && <SuggestionCards items={suggestions} />}
+              </div>
+            )}
           </section>
+          {docsList && (
+            <ChatDocuments documents={documents} onOpen={(doc) => openPanel(documentContent(doc))} />
+          )}
           {/* Na tela cheia, o documento entra aqui, ao lado da conversa; nas outras molduras, num portal junto da janela. */}
           {panel && shown && (
             <DocumentPanel
@@ -1552,14 +1556,77 @@ export default function CaptainChat({
   );
 }
 
-/** Título do histórico e das habilidades no painel, com a volta para a conversa. */
-function PaneTitle({ title, onBack }: { title: string; onBack: () => void }) {
+/** Títulos do que entra no lugar da conversa. */
+const PANE_TITLE = { history: 'Conversas', skills: 'Habilidades' } as const;
+const docsLabel = (n: number) => (n === 1 ? 'Documento desta conversa' : `${n} documentos desta conversa`);
+
+interface Suggestion {
+  key: string;
+  icon: IconName;
+  title: string;
+  description?: string;
+  onClick: () => void;
+}
+
+/** Sugestões da conversa nova, em cartões embaixo da caixa. */
+function SuggestionCards({ items }: { items: Suggestion[] }) {
+  if (!items.length) return null;
   return (
-    <div className="mb-2 flex items-center gap-1">
+    <div role="list" aria-label="Sugerido" className="captain-suggestions">
+      {items.map((item) => (
+        <div key={item.key} role="listitem">
+          <button type="button" className="captain-suggestion" onClick={item.onClick}>
+            <Icon name={item.icon} className="size-4" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{item.title}</span>
+              {item.description && (
+                <span className="captain-suggestion-note block truncate">{item.description}</span>
+              )}
+            </span>
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Documentos prontos da conversa, à direita na tela cheia; o clique abre o documento no lugar da lista. */
+function ChatDocuments({
+  documents,
+  onOpen,
+}: {
+  documents: DocumentLike[];
+  onOpen: (doc: DocumentLike) => void;
+}) {
+  return (
+    <aside className="captain-docs" aria-label="Documentos desta conversa">
+      <h2 className="captain-docs-title">
+        Documentos <span className="tabular-nums">{documents.length}</span>
+      </h2>
+      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+        {documents.map((doc) => (
+          <li key={documentKey(doc)}>
+            <button type="button" className="captain-docs-row" title={doc.title} onClick={() => onOpen(doc)}>
+              <span className="captain-doc-icon" aria-hidden>
+                <Icon name="file-alt" />
+              </span>
+              <span className="min-w-0 flex-1 truncate">{doc.title}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  );
+}
+
+/** Título do histórico e das habilidades, com a volta para a conversa: no painel, no corpo; na tela cheia, no cabeçalho. */
+function PaneTitle({ title, className, onBack }: { title: string; className?: string; onBack: () => void }) {
+  return (
+    <div className={cn('flex min-w-0 items-center gap-1', className)}>
       <IconButton size="icon-sm" variant="ghost" label="Voltar" className={TOOL} onClick={onBack}>
         <Icon name="arrow-left" aria-hidden />
       </IconButton>
-      <h2 className="m-0 text-sm font-medium text-foreground">{title}</h2>
+      <h2 className="captain-head-title m-0 truncate">{title}</h2>
     </div>
   );
 }
@@ -1628,15 +1695,17 @@ function ChatRow({
 }
 
 /**
- * Menu da tela cheia (280 px, como o do Breeze): a marca, a busca nas conversas, Novo chat, Conversas, Habilidades, a
- * base de conhecimento (para quem administra) e as conversas recentes, com as fixadas primeiro.
+ * Menu da tela cheia, como o do Operador da Intercom: a marca no cabeçalho, a pesquisa (que filtra as conversas logo abaixo),
+ * Novo chat, Habilidades, a base de conhecimento (para quem administra) e as conversas, com as fixadas primeiro. "Conversas"
+ * abre a lista inteira, por data.
  */
 function FullNav({
   admin,
   pane,
   empty,
   chatId,
-  recent,
+  chats,
+  search,
   onNewChat,
   onPane,
   onSearch,
@@ -1648,7 +1717,8 @@ function FullNav({
   pane: Pane;
   empty: boolean;
   chatId: string | undefined;
-  recent: ChatSummary[];
+  chats: ChatSummary[];
+  search: string;
   onNewChat: () => void;
   onPane: (pane: Pane) => void;
   onSearch: (value: string) => void;
@@ -1656,50 +1726,68 @@ function FullNav({
   onConfig: (href: string) => void;
 }) {
   // O mesmo item do menu lateral do app (AppShell), com o ícone de 16 px.
-  const item = (current: boolean, glyph: BreezeGlyphName, label: string, onClick: () => void) => (
+  const item = (current: boolean, icon: ReactElement, label: string, onClick: () => void) => (
     <button
       type="button"
       aria-current={current ? 'page' : undefined}
       onClick={onClick}
       className={cn(sidebarNavigationItemClass, 'captain-breeze-nav-item shrink-0')}
     >
-      <Glyph name={glyph} className="size-4!" />
+      {icon}
       <span className="min-w-0 truncate">{label}</span>
     </button>
   );
-  const list = recent.slice(0, 20);
+  const glyph = (name: BreezeGlyphName) => <Glyph name={name} className="size-4!" />;
+  const list = chats.slice(0, search ? 50 : 20);
   const brand = useAssistantBrand();
   return (
     <nav aria-label={`Menu do ${brand.name}`} className="captain-breeze-nav">
-      <div className="-mt-0.5 mb-1.5 flex h-8 items-center gap-2 pl-3">
+      <div className="captain-nav-head">
         <span className="captain-brand">
           <AssistantLogo forma="horizontal" tamanho={112} />
           <BetaBadge />
         </span>
       </div>
-      <SearchBox
-        value=""
-        onCommit={onSearch}
-        commitDelay={250}
-        inputLabel="Pesquisar nas conversas"
-        placeholder="Pesquisar…"
-        className="mb-2 w-full"
-      />
-      {item(pane === 'chat' && empty, 'newChat', 'Novo chat', onNewChat)}
-      {item(pane === 'history', 'chats', 'Conversas', () => onPane('history'))}
-      {item(pane === 'skills', 'skills', 'Habilidades', () => onPane('skills'))}
-      {admin && (
-        <>
-          <span aria-hidden className="mx-3 my-2 h-px shrink-0 bg-border" />
-          {item(false, 'knowledge', 'Base de conhecimento', () => onConfig(captainConfigHref('assistant')))}
-          {item(false, 'settings', 'Configurações', () =>
-            onConfig(captainConfigHref(CAPTAIN_CONFIG_SECTIONS[0].key)),
-          )}
-        </>
-      )}
-      {list.length > 0 && (
-        <>
-          <p className="sidebar-nav-label mt-3!">Recentes</p>
+      <div className="captain-nav-body">
+        <SearchBox
+          value={search}
+          onCommit={onSearch}
+          commitDelay={250}
+          inputLabel="Pesquisar nas conversas"
+          placeholder="Pesquisar…"
+          className="mb-2 w-full"
+        />
+        {item(
+          pane === 'chat' && empty,
+          <Icon name="plus" className="size-4!" aria-hidden />,
+          'Novo chat',
+          onNewChat,
+        )}
+        {item(pane === 'skills', glyph('skills'), 'Habilidades', () => onPane('skills'))}
+        {admin && (
+          <>
+            {item(false, glyph('knowledge'), 'Base de conhecimento', () =>
+              onConfig(captainConfigHref('assistant')),
+            )}
+            {item(false, glyph('settings'), 'Configurações', () =>
+              onConfig(captainConfigHref(CAPTAIN_CONFIG_SECTIONS[0].key)),
+            )}
+          </>
+        )}
+        <span aria-hidden className="captain-nav-line" />
+        <button
+          type="button"
+          className="captain-nav-label"
+          aria-current={pane === 'history' ? 'page' : undefined}
+          title="Ver todas, por data"
+          onClick={() => onPane('history')}
+        >
+          Conversas
+        </button>
+        {search && !list.length && (
+          <p className="m-0 px-3 py-1.5 text-[13px] text-muted-foreground">Nenhuma conversa encontrada.</p>
+        )}
+        {list.length > 0 && (
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
             {list.map((chat) => (
               <ChatRow key={chat.id} chat={chat} className="captain-breeze-recent-row" {...rowActions}>
@@ -1710,7 +1798,6 @@ function FullNav({
                     onClick={() => onOpen(chat.id)}
                     className="captain-breeze-recent"
                   >
-                    <Glyph name="message" className="shrink-0" />
                     <span ref={titleRef} className="min-w-0 flex-1 truncate">
                       {chat.title}
                     </span>
@@ -1720,8 +1807,8 @@ function FullNav({
               </ChatRow>
             ))}
           </ul>
-        </>
-      )}
+        )}
+      </div>
     </nav>
   );
 }
