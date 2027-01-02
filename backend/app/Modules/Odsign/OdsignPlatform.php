@@ -164,8 +164,12 @@ class OdsignPlatform
         if (! $secret && empty($cur['clientSecretEnc'])) {
             throw Errors::field('clientSecret', 'Informe o Client Secret.');
         }
-        if (! $secret && ($cur['clientId'] ?? null) !== $input['clientId']) {
+        $changed = ($cur['clientId'] ?? null) !== $input['clientId'];
+        if (! $secret && $changed) {
             throw Errors::field('clientSecret', 'O Client ID mudou: informe o segredo dele.');
+        }
+        if (! $events && $changed && ! empty($cur['eventsSecretEnc'])) {
+            throw Errors::field('eventsSecret', 'O Client ID mudou: informe o segredo dos eventos dele.');
         }
         $t = null;
         if ($secret) {

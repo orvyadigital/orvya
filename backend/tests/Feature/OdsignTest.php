@@ -1066,6 +1066,7 @@ class OdsignTest extends TestCase
         $sa['client']->post('/superadmin/integrations/odsign/test')->assertOk()->assertJsonPath('ok', true);
         // O segredo guardado é do Client ID salvo com ele.
         $sa['client']->put('/superadmin/integrations/odsign', ['clientId' => 'OutroClientIdDeTeste0123456789AB'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'clientSecret');
+        $sa['client']->put('/superadmin/integrations/odsign', ['clientId' => 'OutroClientIdDeTeste0123456789AB', 'clientSecret' => OdsignFake::CLIENT_SECRET])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'eventsSecret');
         $sa['client']->put('/superadmin/integrations/odsign', ['clientId' => OdsignFake::CLIENT_ID])->assertOk()->assertJsonPath('lastTest.ok', true);
         $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('oauthAvailable', true);
         $this->assertSame('conectado', self::outcome($this->connect($o)));
