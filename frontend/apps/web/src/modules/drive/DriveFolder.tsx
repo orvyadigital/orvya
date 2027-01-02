@@ -45,7 +45,8 @@ function ServiceFolder({ drive, target }: { drive: Drive; target: Target }) {
   const key = [...driveKey(drive.service), 'folder', target];
   const query = useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => api.get<{ folder: Folder | null }>(`${base}/folder`, target, { signal }),
+    queryFn: ({ signal }) =>
+      api.get<{ folder: Folder | null; canEdit?: boolean }>(`${base}/folder`, target, { signal }),
   });
   const link = useMutation({
     mutationFn: (folderId: string | null) =>
@@ -59,7 +60,9 @@ function ServiceFolder({ drive, target }: { drive: Drive; target: Target }) {
   });
   if (!query.data) return null;
   const { folder } = query.data;
-  if (!folder && perms.readOnly) return null;
+  // Vincular, trocar ou desvincular é de quem pode editar a ficha.
+  const canEdit = !perms.readOnly && query.data.canEdit !== false;
+  if (!folder && !canEdit) return null;
 
   const choose = async () => {
     const picked = await drive.choose({ title: 'Escolha a pasta', folder: true });
@@ -101,7 +104,7 @@ function ServiceFolder({ drive, target }: { drive: Drive; target: Target }) {
           >
             {folder.name}
           </a>
-          {!perms.readOnly && (
+          {canEdit && (
             <RowMenu
               label={`Opções da pasta do ${name}`}
               items={[

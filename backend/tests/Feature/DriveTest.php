@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\Document;
 use App\Models\GoogleDriveConnection;
 use App\Models\GoogleDriveFolder;
+use App\Models\Matter;
 use App\Models\Session;
 use App\Modules\Drive\DrivePlatform;
 use Illuminate\Http\Client\ConnectionException;
@@ -213,6 +214,31 @@ class DriveTest extends TestCase
         $this->assertSame(1, GoogleDriveFolder::admin()->where('contactId', $contact->id)->count());
         $other['client']->get('/drive/folder?contactId='.$contact->id)->assertStatus(404);
         $o['client']->del('/drive/folder', ['contactId' => $contact->id])->assertOk()->assertJson(['folder' => null]);
+    }
+
+    public function test_a_pasta_e_de_quem_edita_a_ficha_e_a_do_contato_nao_recebe_documento_de_processo_restrito(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $this->connect($o);
+        $base = ['tenantId' => $o['tenant']->id, 'createdById' => $o['user']->id];
+        $contact = Contact::admin()->create($base + ['kind' => 'PERSON', 'name' => 'Maria']);
+        $matter = Matter::admin()->create($base + ['type' => 'CASE', 'title' => 'Inventário', 'responsibleId' => $o['user']->id]);
+        $o['client']->put('/drive/folder', ['contactId' => $contact->id, 'folderId' => 'pastaCliente'])->assertOk();
+
+        $member = $this->addMember($o['tenant']->id, 'COLLABORATOR')['client'];
+        $member->get('/drive/folder?contactId='.$contact->id)->assertOk()->assertJson(['folder' => ['name' => 'Cliente'], 'canEdit' => false]);
+        $member->put('/drive/folder', ['contactId' => $contact->id])->assertStatus(403);
+        $member->del('/drive/folder', ['contactId' => $contact->id])->assertStatus(403);
+
+        $id = $o['client']->upload('/documents', 'files', "%PDF-1.7\n%%EOF", 'Partilha.pdf', ['description' => 'Partilha', 'matterId' => $matter->id, 'contactId' => $contact->id])->assertCreated()->json('0.id');
+        $folder = static fn () => $o['client']->post('/drive/files', ['documentId' => $id])->assertOk()->json('folder');
+        $this->assertSame('Cliente', $folder());
+        foreach ([['visibility' => 'PRIVATE'], ['visibility' => 'PUBLIC', 'judicialSecrecy' => true]] as $restricted) {
+            Matter::admin()->where('id', $matter->id)->update($restricted);
+            $this->assertNull($folder());
+        }
+        $o['client']->put('/drive/folder', ['matterId' => $matter->id, 'folderId' => 'pastaCliente'])->assertOk();
+        $this->assertSame('Cliente', $folder());
     }
 
     public function test_desconectar_apaga_os_tokens(): void

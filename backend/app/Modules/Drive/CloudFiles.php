@@ -7,6 +7,7 @@ use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Http\Http;
 use App\Core\Services\AuditService;
+use App\Core\Shared\Permissions;
 use App\Core\Shared\Uploads;
 use App\Models\BoxFolder;
 use App\Models\Consultation;
@@ -61,8 +62,8 @@ abstract class CloudFiles
     }
 
     /**
-     * Guarda no serviço um documento ou o arquivo de um envelope: na pasta do processo, do atendimento ou do contato dele, se a
-     * pessoa tem acesso a ela, ou no início do armazenamento dela.
+     * Guarda no serviço um documento ou o arquivo de um envelope: na pasta do processo, do atendimento ou do contato dele
+     * (`folderFields`), se a pessoa tem acesso a ela, ou no início do armazenamento dela.
      *
      * @param  array{documentId?: ?string, envelopeId?: ?string, kind?: ?string}  $input
      * @return array{id: string, name: string, url: ?string, folder: ?string}
@@ -72,7 +73,8 @@ abstract class CloudFiles
         $drive = $this->connections->client();
         if (! empty($input['documentId'])) {
             $file = $this->documents->fileToSend($input['documentId'], Uploads::UPLOAD_MAX_FILE_BYTES);
-            $links = Document::query()->findOrFail($input['documentId'], ['matterId', 'consultationId', 'contactId'])->only(['matterId', 'consultationId', 'contactId']);
+            $fields = ['matterId', 'consultationId', 'contactId', 'restrictedMatterId'];
+            $links = Document::query()->findOrFail($input['documentId'], $fields)->only($fields);
             $entity = ['Document', $input['documentId']];
         } else {
             $envelopes = app(OdsignEnvelopesService::class);
@@ -82,8 +84,8 @@ abstract class CloudFiles
             $entity = ['OdsignEnvelope', (string) $input['envelopeId']];
         }
         $folder = null;
-        foreach (['matterId', 'consultationId', 'contactId'] as $field) {
-            $folder ??= ! empty($links[$field]) ? static::FOLDER::query()->where($field, $links[$field])->first() : null;
+        foreach (self::folderFields($links) as $field) {
+            $folder ??= static::FOLDER::query()->where($field, $links[$field])->first();
         }
         $mime = Files::detectContentType($file['bytes'], null, $file['name']);
         try {
@@ -105,15 +107,32 @@ abstract class CloudFiles
         return ['id' => $saved['id'], 'name' => $file['name'], 'url' => $saved['url'] ?: null, 'folder' => $folder?->name];
     }
 
+    /**
+     * Os vínculos com a pasta que o arquivo pode usar, na ordem de preferência. O de processo que nem todos veem só vai para a
+     * do próprio processo ou atendimento: a do contato é do escritório inteiro.
+     *
+     * @param  array<string, ?string>  $links
+     * @return array<int, string>
+     */
+    private static function folderFields(array $links): array
+    {
+        $fields = array_values(array_filter(['matterId', 'consultationId', 'contactId'], static fn (string $field) => ! empty($links[$field])));
+        $consultation = empty($links['consultationId']) ? null : Consultation::query()->where('id', $links['consultationId'])->first(['id', 'matterId', 'restrictedMatterId']);
+        $matters = array_filter([$links['matterId'] ?? null, $links['restrictedMatterId'] ?? null, $consultation?->matterId, $consultation?->restrictedMatterId]);
+        $restricted = $matters !== [] && Matter::query()->whereIn('id', $matters)->where(static fn ($q) => $q->where('visibility', '<>', 'PUBLIC')->orWhere('judicialSecrecy', true))->exists();
+
+        return $restricted ? array_slice(array_diff($fields, ['contactId']), 0, 1) : $fields;
+    }
+
     // ------------------------------------------------------------------ Pasta do processo, contato ou atendimento
 
     /**
-     * O registro da pasta, que a pessoa precisa ver.
+     * O registro da pasta, que a pessoa precisa ver e, com `$edit`, poder editar.
      *
      * @param  array<string, ?string>  $input
-     * @return array{0: string, 1: string, 2: string} campo, ID e nome do registro
+     * @return array{0: string, 1: string, 2: string, 3: bool} campo, ID e nome do registro, e se a pessoa pode editá-lo
      */
-    private static function target(array $input): array
+    private static function target(array $input, bool $edit = false): array
     {
         $given = array_filter(array_intersect_key($input, self::LINKS));
         if (count($given) !== 1) {
@@ -125,17 +144,21 @@ abstract class CloudFiles
         if ($field !== 'contactId') {
             $q->where($field === 'matterId' ? ActivityUtils::visibleMatterWhere(Ctx::member()) : ActivityUtils::visibleConsultationWhere(Ctx::member()));
         }
-        $row = $q->first(['id', $name]) ?? throw Errors::notFound();
+        $row = $q->first() ?? throw Errors::notFound();
+        $canEdit = Permissions::canEditRecord(Ctx::member(), $row);
+        if ($edit && ! $canEdit) {
+            throw Errors::forbidden();
+        }
 
-        return [$field, $row->id, (string) $row->$name];
+        return [$field, $row->id, (string) $row->$name, $canEdit];
     }
 
-    /** @return array{folder: ?array<string, mixed>} */
+    /** @return array{folder: ?array<string, mixed>, canEdit: bool} */
     public function folder(array $input): array
     {
-        [$field, $id] = self::target($input);
+        [$field, $id, , $canEdit] = self::target($input);
 
-        return ['folder' => self::view(static::FOLDER::query()->where($field, $id)->first())];
+        return ['folder' => self::view(static::FOLDER::query()->where($field, $id)->first()), 'canEdit' => $canEdit];
     }
 
     private static function view(GoogleDriveFolder|OneDriveFolder|DropboxFolder|BoxFolder|null $f): ?array
@@ -146,7 +169,7 @@ abstract class CloudFiles
     /** Vincula a pasta escolhida (`folderId`) ou, sem ela, cria uma com o nome do registro. Substitui a que houver. */
     public function setFolder(array $input): array
     {
-        [$field, $id, $name] = self::target($input);
+        [$field, $id, $name] = self::target($input, true);
         $drive = $this->connections->client();
         if (! empty($input['folderId'])) {
             $f = $drive->item($input['folderId']);
@@ -170,7 +193,7 @@ abstract class CloudFiles
     /** Tira só o vínculo: a pasta e os arquivos continuam no serviço. */
     public function removeFolder(array $input): array
     {
-        [$field, $id] = self::target($input);
+        [$field, $id] = self::target($input, true);
         $row = static::FOLDER::query()->where($field, $id)->first();
         if ($row) {
             $row->delete();

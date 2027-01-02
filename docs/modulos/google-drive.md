@@ -8,9 +8,10 @@ Cada pessoa do escritório conecta a própria conta em Configurações › Integ
 - **Sem a conta conectada:** nos campos e menus de anexo, a opção não aparece. Nos botões de salvar e na pasta, aparece
   bloqueada, sem cor e com o cadeado, e o clique abre a conexão.
 - **Guardar:** documentos e envelopes concluídos têm "Salvar no Google Drive". Vão para a pasta do processo, do atendimento
-  ou do contato, nessa ordem; sem pasta, ou sem acesso a ela, para Meu Drive.
-- **Pasta:** processo, contato e atendimento têm uma (`GoogleDriveFolder`). É só o vínculo: excluir o cadastro ou desvincular
-  não mexe no Google Drive. Na mescla de contatos, fica a do mantido.
+  ou do contato, nessa ordem; sem pasta, ou sem acesso a ela, para Meu Drive. O de processo restrito ou em segredo de justiça
+  só usa a pasta do próprio processo ou atendimento, nunca a do contato.
+- **Pasta:** processo, contato e atendimento têm uma (`GoogleDriveFolder`), vinculada e trocada por quem pode editar a ficha.
+  É só o vínculo: excluir o cadastro ou desvincular não mexe no Google Drive. Na mescla de contatos, fica a do mantido.
 
 ## Como funciona
 
