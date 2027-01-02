@@ -60,6 +60,7 @@
   --captain-soft: var(--identity-inbox-soft);
   --captain-button: var(--identity-inbox-fill);
   --wa-panel: var(--identity-inbox-panel);
+  --wa-in: var(--identity-inbox-bubble);
   --wa-hover: var(--identity-inbox-hover);
   --wa-button: var(--identity-inbox-hover);
   --wa-button-hover: var(--identity-inbox-line);
