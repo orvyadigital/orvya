@@ -414,9 +414,6 @@
   height: 16px;
   flex: none;
 }
-.wa-mode[data-current] > :not(kbd) {
-  color: var(--primary-text);
-}
 
 /* Inserções: o alfinete no fim da linha põe ou tira o botão da barra. */
 .wa-inserters [data-slot='dropdown-menu-item'] > .app-icon {

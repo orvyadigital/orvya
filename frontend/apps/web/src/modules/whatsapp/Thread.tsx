@@ -522,7 +522,7 @@ function ModeMenu({ mode, onMode }: { mode: WriteMode; onMode: (mode: WriteMode)
       )}
       items={MODES.map((m) => ({
         label: (
-          <span className="wa-mode" data-current={m.mode === mode || undefined}>
+          <span className="wa-mode">
             <Icon name={m.icon} aria-hidden />
             <span>{m.label}</span>
             {m.mode === mode && <Icon name="check" aria-label="Em uso" />}
