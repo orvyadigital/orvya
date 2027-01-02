@@ -457,7 +457,8 @@ class OfficeAccountService
      * com o custo real, sem cobrar.
      *
      * Com `$onEvent`, a resposta chega em tempo real ({@see OfficeLlm::run()}); interrompida pela pessoa, é cobrada (os
-     * tokens foram gastos) e volta com `stopped`.
+     * tokens foram gastos) e volta com `stopped`. Antes de a pergunta ir de novo ao modelo, pela chave de API ou pela
+     * Reserva, ele recebe `retry`: o que a tentativa que falhou pediu e ficou à espera não vale mais.
      *
      * Cortada no tamanho máximo ({@see OfficeLlm::run()}), a resposta não é cobrada: a pessoa ainda vai pedir o resto. Com
      * `$onEvent`, volta com `cut`; sem ele, falha com CAPTAIN_CUT, porque um texto pela metade não serve. `$partial` é de
@@ -489,6 +490,11 @@ class OfficeAccountService
 
             return $onEvent($type, $data);
         };
+        $retry = static function () use ($onEvent): void {
+            if ($onEvent !== null) {
+                $onEvent('retry', []);
+            }
+        };
         $target = $this->policy->route($route) ?? $this->policy->route(OfficePolicy::STANDARD);
         try {
             $r = $llm->run($key, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
@@ -498,6 +504,7 @@ class OfficeAccountService
             $apiKey = $by === self::BY_SUBSCRIPTION && ! $emitted ? $this->platform->apiKey() : null;
             if ($apiKey !== null) {
                 Log::warning('Assistente: a assinatura do Claude falhou e a chave de API respondeu', ['mensagem' => $e->getMessage()]);
+                $retry();
                 try {
                     $r = $this->llm->run($apiKey, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
                     $by = self::BY_KEY;
@@ -518,6 +525,7 @@ class OfficeAccountService
             Log::warning('Assistente: a rota Forte falhou e a Reserva respondeu', ['mensagem' => $e->getMessage()]);
             $route = OfficePolicy::FALLBACK;
             $target = $fallback;
+            $retry();
             try {
                 $r = $llm->run($key, $target['model'], $system, $e->transcript !== [] ? $e->transcript : $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
             } catch (OfficeLlmException $again) {

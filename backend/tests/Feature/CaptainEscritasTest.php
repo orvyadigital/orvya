@@ -149,6 +149,30 @@ class CaptainEscritasTest extends TestCase
         $this->assertStringContainsString('alterado por outra pessoa', $end['error']);
     }
 
+    public function test_pergunta_refeita_noutro_modelo_nao_mistura_os_cartoes(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tasks = self::tasks($t, 3);
+        $edit = static fn (int $i, string $text) => ['editar_atividade', ['id' => $tasks[$i]->id, 'descricao' => $text]];
+        // O modelo cai depois do primeiro cartão, sem ter escrito nada, e a Reserva faz os pedidos dela.
+        $this->llm->script = [
+            ['tools' => [$edit(0, 'Da tentativa que caiu')], 'throw' => ['UPSTREAM', 'Sobrecarga.']],
+            ['tools' => [$edit(1, 'Falar com a Ana'), $edit(2, 'Falar com o Bruno')]],
+        ];
+        $frames = self::frames((string) $t['client']->post('/captain/chat/messages', ['content' => 'Faça isto', 'deep' => true])->assertOk()->streamedContent());
+        $this->assertCount(2, $this->llm->calls);
+        $shown = array_values(array_map(static fn ($f) => [$f[1]['approval']['item'], $f[1]['approval']['state']], array_filter($frames, static fn ($f) => $f[0] === 'approval')));
+        $this->assertSame([['Tarefa 1', 'requested'], ['Tarefa 1', 'skipped'], ['Tarefa 2', 'requested'], ['Tarefa 3', 'requested']], $shown);
+        $message = array_values(array_filter($frames, static fn ($f) => $f[0] === 'done'))[0][1]['message'];
+        $cards = array_values(array_filter(array_map(static fn ($p) => $p['approval'] ?? null, $message['parts'])));
+        $this->assertSame(['Tarefa 2', 'Tarefa 3'], array_column($cards, 'item'));
+
+        // Autorizado só o cartão da Tarefa 2: vale o que está escrito nele, e em mais nenhuma.
+        $decisions = array_map(static fn ($c) => ['callId' => $c['callId'], 'approved' => $c['item'] === 'Tarefa 2'], $cards);
+        $t['client']->post("/captain/chat/messages/{$message['id']}/decide", ['decisions' => $decisions])->assertOk()->streamedContent();
+        $this->assertSame([null, 'Falar com a Ana', null], array_map(static fn (Activity $a) => $a->fresh()->description, $tasks));
+    }
+
     public function test_mudar_a_situacao_nao_encobre_a_alteracao_da_colega(): void
     {
         $t = $this->createTenantWithOwner();

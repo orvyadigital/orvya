@@ -1209,7 +1209,18 @@ class OfficeChat
         $asked = [];
         $produced = '';
         $stopped = false;
-        $onEvent = function (string $type, array $data) use (&$state, &$queue, &$produced, &$stopped, $emit, $aborted) {
+        // Cartão pedido numa resposta que não parou à espera dele (interrompida, com erro ou refeita): fica sem confirmação e nada é gravado.
+        $skip = static function () use (&$state, &$asked): array {
+            $cards = array_merge([], ...$asked);
+            foreach ($cards as $index) {
+                $state['parts'][$index]['approval']['state'] = 'skipped';
+                $state['parts'][$index]['summary'] = self::decided($state['parts'][$index]['approval']);
+            }
+            $asked = [];
+
+            return $cards;
+        };
+        $onEvent = function (string $type, array $data) use (&$state, &$queue, &$produced, &$stopped, $emit, $aborted, $skip) {
             if ($type === 'text') {
                 $chunk = (string) ($data['text'] ?? '');
                 $last = array_key_last($state['parts']);
@@ -1239,6 +1250,14 @@ class OfficeChat
             } elseif ($type === 'found') {
                 self::remember($state, (string) $data['name'], $data['input'], $data['result']);
                 $emit('draft', []);
+            } elseif ($type === 'retry') {
+                // A pergunta vai de novo ao modelo: as etapas e os cartões da tentativa que falhou não são dos pedidos novos, e a
+                // resposta fica só com os cartões dela.
+                $queue = [];
+                foreach ($skip() as $index) {
+                    $emit('approval', ['index' => $index, 'summary' => $state['parts'][$index]['summary'], 'approval' => $state['parts'][$index]['approval']]);
+                    unset($state['parts'][$index]['approval']);
+                }
             }
             if ($aborted()) {
                 $stopped = true;
@@ -1284,7 +1303,7 @@ class OfficeChat
                 $title = self::prepared(count($cards), 0);
 
                 throw new ToolApprovalRequired($title, [
-                    'tool' => $name, 'kind' => 'BUILTIN', 'title' => $title, 'left' => $batch['fora'],
+                    'tool' => $name, 'kind' => 'BUILTIN', 'title' => $title, 'cards' => $cards, 'left' => $batch['fora'],
                     'batch' => array_map(static fn (array $c) => ['tool' => $c['tool'], 'input' => $c['input']], $batch['cartoes']),
                 ]);
             }
@@ -1301,7 +1320,7 @@ class OfficeChat
                 $asked[] = [$index];
                 $emit('approval', ['index' => $index, 'summary' => $state['parts'][$index]['summary'], 'approval' => $state['parts'][$index]['approval']]);
 
-                throw new ToolApprovalRequired((string) $prepared['card']['title'], ['tool' => $name, 'kind' => 'BUILTIN', 'title' => $prepared['card']['title'], 'input' => $prepared['input']]);
+                throw new ToolApprovalRequired((string) $prepared['card']['title'], ['tool' => $name, 'kind' => 'BUILTIN', 'title' => $prepared['card']['title'], 'cards' => [$index], 'input' => $prepared['input']]);
             }
             $before = count($state['proposals']);
             $result = $this->copilot->execute($name, $input, $state['proposals']);
@@ -1337,7 +1356,7 @@ class OfficeChat
                 // Fica até onde chegou, com o rascunho do que era escrito.
             } elseif (($r['paused'] ?? false) === true) {
                 $paused = [
-                    'transcript' => $r['transcript'] ?? [], 'results' => $r['results'] ?? [], 'pending' => $r['pending'] ?? [], 'asked' => $asked,
+                    'transcript' => $r['transcript'] ?? [], 'results' => $r['results'] ?? [], 'pending' => $r['pending'] ?? [],
                     'inputTokens' => (int) $r['inputTokens'], 'outputTokens' => (int) $r['outputTokens'],
                 ];
             }
@@ -1356,12 +1375,8 @@ class OfficeChat
             $status = 'FAILED';
             $error = 'O Orvya IA não conseguiu responder agora. Tente de novo.';
         }
-        // Cartão pedido numa resposta que não parou à espera (interrompida ou com erro): fica sem confirmação e nada é gravado.
         if ($paused === null) {
-            foreach (array_merge([], ...$asked) as $index) {
-                $state['parts'][$index]['approval']['state'] = 'skipped';
-                $state['parts'][$index]['summary'] = self::decided($state['parts'][$index]['approval']);
-            }
+            $skip();
         }
 
         return ['status' => $status, 'error' => $error, 'code' => $code, 'model' => $model, 'route' => $used, 'paused' => $paused];
@@ -1394,10 +1409,11 @@ class OfficeChat
         // A rota segue na continuação: a resposta termina no mesmo modelo em que começou.
         $context = ['system' => $system, 'skill' => $skill, 'results' => $paused['results'], 'route' => $paused['route'] ?? OfficePolicy::STANDARD, 'batches' => []];
         $calls = [];
-        foreach ($paused['pending'] as $k => $call) {
+        foreach ($paused['pending'] as $call) {
             $detail = is_array($call['detail'] ?? null) ? $call['detail'] : [];
             $id = (string) $call['id'];
-            $cards = $paused['asked'][$k] ?? [];
+            // Cada pedido traz o lugar do próprio cartão: a pessoa autoriza o que leu.
+            $cards = is_array($detail['cards'] ?? null) ? $detail['cards'] : [];
             if (is_array($detail['batch'] ?? null)) {
                 $context['batches'][$id] = is_array($detail['left'] ?? null) ? $detail['left'] : [];
                 foreach ($detail['batch'] as $n => $item) {
