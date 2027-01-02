@@ -18,6 +18,7 @@ use App\Models\StakeholderRole;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Contacts\ContactTimeline;
 use App\Modules\Odsign\OdsignCatalog;
+use Collator;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -46,7 +47,8 @@ class RecordPeek
         $parties = MatterParty::query()->where('matterId', $id)->with('contact:id,name,kind')->get(['id', 'contactId', 'roleId', 'isClient', 'isMainClient', 'pole']);
         $roleIds = $parties->pluck('roleId')->filter(Js::truthy(...))->unique()->values()->all();
         $roles = $roleIds !== [] ? StakeholderRole::query()->whereIn('id', $roleIds)->pluck('name', 'id') : collect();
-        $sorted = $parties->sortBy([['isMainClient', 'desc'], ['isClient', 'desc'], [static fn ($p) => mb_strtolower($p->contact->name ?? ''), 'asc']])->values();
+        $collator = new Collator('pt_BR');
+        $sorted = $parties->sortBy([['isMainClient', 'desc'], ['isClient', 'desc'], static fn (MatterParty $a, MatterParty $b) => $collator->compare($a->contact->name ?? '', $b->contact->name ?? '')])->values();
 
         return [
             'deadlines' => [

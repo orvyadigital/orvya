@@ -29,6 +29,10 @@ class RecordPeekTest extends TestCase
         $m = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'LAWSUIT', 'title' => 'Ação '.self::uid(), 'status' => 'ACTIVE', 'visibility' => 'PUBLIC', 'responsibleId' => $u, 'createdById' => $u]);
         MatterParty::admin()->create(['tenantId' => $tenantId, 'matterId' => $m->id, 'contactId' => $other->id, 'isClient' => false, 'roleId' => $role->id]);
         MatterParty::admin()->create(['tenantId' => $tenantId, 'matterId' => $m->id, 'contactId' => $client->id, 'isClient' => true, 'isMainClient' => true]);
+        foreach (['Zélia', 'Ágata'] as $name) {
+            $contact = Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => $name, 'createdById' => $u]);
+            MatterParty::admin()->create(['tenantId' => $tenantId, 'matterId' => $m->id, 'contactId' => $contact->id, 'isClient' => false]);
+        }
         $act = static fn (string $type, string $title, array $extra) => Activity::admin()->create($extra + ['tenantId' => $tenantId, 'type' => $type, 'title' => $title, 'responsibleId' => $u, 'createdById' => $u, 'matterId' => $m->id]);
         $act('DEADLINE', 'Contestação', ['dueDate' => Carbon::parse('2026-01-10')]);
         $act('HEARING', 'Audiência de conciliação', ['startAt' => Carbon::now()->addDays(10)]);
@@ -51,8 +55,8 @@ class RecordPeekTest extends TestCase
         // A parcela 1 venceu há 20 dias; a parcela 2 vence daqui a 20.
         $this->assertSame(['total' => 1, 'value' => '200.00'], $res->json('charges.overdue'));
         $this->assertSame(['Parcela 1', 'Parcela 2'], array_column($res->json('charges.items'), 'description'));
-        $this->assertSame(['Ana Cliente', 'Banco Réu'], array_column($res->json('parties.items'), 'name'));
-        $this->assertSame('Réu', $res->json('parties.items.1.roleName'));
+        $this->assertSame(['Ana Cliente', 'Ágata', 'Banco Réu', 'Zélia'], array_column($res->json('parties.items'), 'name'));
+        $this->assertSame('Réu', $res->json('parties.items.2.roleName'));
 
         // Sem acesso ao financeiro: o bloco de cobranças não vem.
         $member = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
