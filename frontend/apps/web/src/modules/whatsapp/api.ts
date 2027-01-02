@@ -294,6 +294,7 @@ export const keys = {
   connections: [...KEY, 'connections'] as const,
   pairing: (id: string) => [...KEY, 'pairing', id] as const,
   lists: [...KEY, 'list'] as const,
+  conversations: [...KEY, 'conversation'] as const,
   conversation: (id: string) => [...KEY, 'conversation', id] as const,
   detail: (id: string) => [...KEY, 'conversation', id, 'detail'] as const,
   messages: (id: string) => [...KEY, 'conversation', id, 'messages'] as const,

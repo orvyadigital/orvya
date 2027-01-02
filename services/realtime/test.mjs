@@ -84,7 +84,8 @@ async function fakeRedis() {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const publish = (channel, message) => { for (const s of sockets) s.write(encodeCommand(['message', channel, message])); };
-  return { subscribed, publish, port: server.address().port, close: () => { for (const s of sockets) s.destroy(); server.close(); } };
+  const drop = () => { for (const s of sockets) s.destroy(); };
+  return { subscribed, publish, drop, port: server.address().port, close: () => { drop(); server.close(); } };
 }
 
 /** Porta livre agora: sorteada, às vezes caía numa em uso, e o relay não subia. */
@@ -207,6 +208,21 @@ test('PHP fora do ar na abertura: 200 com retry, para a aba voltar sozinha', asy
       const ms = Number(/^retry: (\d+)\n\n$/.exec(r.body)?.[1]);
       assert.ok(ms >= 10000 && ms <= 20000, r.body);
     }
+  } finally {
+    relay.stop();
+  }
+});
+
+test('queda do Redis: com a assinatura de volta, a aba que continuou ligada recebe o ready de novo', async () => {
+  const relay = await startRelay({ HEARTBEAT_MS: '60000' });
+  try {
+    const pending = openStream(relay.port, { until: (b) => b.split('event: ready').length > 2, timeoutMs: 6000 });
+    await waitFor(() => relay.redis.subscribed.length === 1);
+    relay.redis.drop();
+    const r = await pending;
+    assert.equal(r.ended, false, 'a conexão da aba não cai');
+    assert.equal(r.body.match(/event: ready/g).length, 2);
+    assert.deepEqual(relay.redis.subscribed, ['p:events:t1:u1', 'p:events:t1:u1']);
   } finally {
     relay.stop();
   }

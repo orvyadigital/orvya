@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useMe } from '@/lib/auth';
+import { keys } from '@/modules/whatsapp/api';
 import { whatsappChanged } from '@/modules/whatsapp/live';
 
 type Listener = (type: string, data: unknown) => void;
@@ -15,6 +16,8 @@ const REOPEN_MAX_MS = 5 * 60_000;
 function refreshFrom(qc: QueryClient, type: string, data: unknown) {
   // `ready` é a conexão que (re)abriu: o que mudou no intervalo não chega em evento.
   if (type === 'whatsapp.changed' || type === 'ready') whatsappChanged(qc, data);
+  // Ele não diz em qual conversa: a que está aberta também é relida.
+  if (type === 'ready') qc.invalidateQueries({ queryKey: keys.conversations });
   if (type.startsWith('alert.') || type === 'ready') {
     qc.invalidateQueries({ queryKey: ['alerts'] });
     // O contador do item ODSign do menu são avisos de envelopes não lidos: muda com cada aviso criado ou lido.

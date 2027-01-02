@@ -44,6 +44,8 @@ As rotinas são declaradas com `cron()` no `*Module.php` de cada módulo, no fus
 
 `GET /api/v1/events/stream` vai ao relay em Node, que assina o Redis e repassa os eventos às abas abertas. Se o relay não responder, o nginx volta ao stream em PHP, num pool separado.
 
+O canal só avisa que algo mudou e não repete o que se perdeu. Na abertura da conexão e na volta de uma queda do Redis, o evento `ready` manda a tela reler, inclusive a conversa de WhatsApp aberta.
+
 ## Subida
 
 O serviço `setup` roda `orvya:setup` a cada subida: migrations, RLS, bucket, catálogos globais e, fora de produção com `DEMO_SEED=true`, os dados fictícios. Os demais serviços do backend esperam por ele. A troca de versão está em [publicação](publicacao.md).

@@ -20,7 +20,8 @@ use Throwable;
  *
  * O pub/sub não é a fonte de verdade: a leitura usa `read_timeout` curto para o laço conseguir observar a
  * desconexão do cliente, e cada expiração reabre a assinatura. Mensagens no breve intervalo entre duas
- * assinaturas se perdem como no original em queda do Redis; a tela consulta os dados na reconexão.
+ * assinaturas se perdem como no original em queda do Redis; a tela consulta os dados no `ready`, que vai de novo
+ * quando o Redis volta.
  *
  * Manutenção de banco (troca ou transferência): a barreira é conferida antes de cada evento e a cada volta do laço
  * (no máximo 5 s); com ela ativa, nenhum evento é entregue e o stream fecha com `retry`, para o navegador reconectar
@@ -76,6 +77,12 @@ class EventStream
         flush();
     }
 
+    private static function ready(): void
+    {
+        self::emit("retry: 5000\n");
+        self::emit('event: ready'."\n".'data: '.json_encode(['at' => Js::isoFromMs(Js::now())], JSON_UNESCAPED_SLASHES)."\n\n");
+    }
+
     /** Sem conexões de banco paradas durante a espera: `canStream` reabre e o laço devolve logo depois. */
     private static function releaseDatabase(): void
     {
@@ -104,15 +111,19 @@ class EventStream
             ob_end_flush();
         }
         self::releaseDatabase();
-        self::emit("retry: 5000\n");
-        self::emit('event: ready'."\n".'data: '.json_encode(['at' => Js::isoFromMs(Js::now())], JSON_UNESCAPED_SLASHES)."\n\n");
+        self::ready();
 
         $channel = EventsService::channel($tenantId, $userId);
         $open = true;
+        $down = false;
         $nextHeartbeat = Js::now() + self::HEARTBEAT_MS;
         while ($open && ! connection_aborted()) {
+            $client = null;
             try {
                 $client = $this->subscriber();
+                if ($down) {
+                    self::ready();
+                }
                 $client->subscribe([$channel], function ($redis, string $name, string $message) use (&$open, $userId, $tenantId, $sessionId) {
                     if (self::maintenance()) {
                         $open = false;
@@ -132,6 +143,7 @@ class EventStream
             } catch (RedisException) {
                 // Sem mensagens no intervalo de leitura (a phpredis fecha o socket) ou Redis indisponível: reabre a assinatura.
             }
+            $down = $client === null;
             if (! $open || connection_aborted() || self::maintenance()) {
                 break;
             }

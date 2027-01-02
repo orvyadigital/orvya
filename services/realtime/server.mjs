@@ -26,7 +26,8 @@ const log = (msg) => process.stdout.write(`${new Date().toISOString()} realtime 
 
 // ---------------------------------------------------------------- Redis (só SUBSCRIBE/UNSUBSCRIBE)
 
-const listeners = new Map(); // canal completo → Set<fn(message)>
+const listeners = new Map(); // canal completo → Set<fn(message)>; `null` é a volta de uma queda do Redis
+const missed = new Set(); // canais que perderam mensagens na queda, até o Redis confirmar a assinatura nova
 let socket = null;
 let ready = false;
 let retryDelay = 500;
@@ -45,7 +46,9 @@ function connectRedis() {
     if (REDIS_PASSWORD) s.write(encodeCommand(['AUTH', REDIS_PASSWORD]));
     ready = true;
     retryDelay = 500;
-    // Reassina tudo depois de uma queda: mensagens do intervalo se perdem, como no original (a tela relê na reconexão).
+    // Reassina tudo depois de uma queda. As mensagens do intervalo se perderam, e a aba continuou ligada: com a assinatura
+    // confirmada, ela recebe o `ready` de novo e relê.
+    for (const channel of listeners.keys()) missed.add(channel);
     if (listeners.size) s.write(encodeCommand(['SUBSCRIBE', ...listeners.keys()]));
     log(`redis conectado, ${listeners.size} canais`);
   });
@@ -53,9 +56,9 @@ function connectRedis() {
     reader.push(chunk);
     for (let msg = reader.next(); msg !== undefined; msg = reader.next()) {
       if (msg && msg.error) { log(`redis: ${msg.error}`); continue; }
-      if (Array.isArray(msg) && msg[0] === 'message') {
-        for (const fn of listeners.get(msg[1]) ?? []) fn(msg[2]);
-      }
+      if (!Array.isArray(msg)) continue;
+      if (msg[0] === 'message') for (const fn of listeners.get(msg[1]) ?? []) fn(msg[2]);
+      if (msg[0] === 'subscribe' && missed.delete(msg[1])) for (const fn of listeners.get(msg[1]) ?? []) fn(null);
     }
   });
   s.on('error', (err) => log(`redis erro: ${err.message}`));
@@ -209,7 +212,7 @@ async function stream(req, res) {
       if (!closed) then();
     });
   };
-  const unsubscribe = subscribe(identity.channel, (message) => authorized(() => res.write(frame(message)), true));
+  const unsubscribe = subscribe(identity.channel, (message) => authorized(() => res.write(message === null ? preamble() : frame(message)), true));
   const timer = setInterval(() => authorized(() => res.write(`: heartbeat ${Date.now()}\n\n`)), HEARTBEAT_MS);
   req.on('close', () => close());
   res.on('error', () => close());

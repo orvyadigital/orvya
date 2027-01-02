@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/auth', () => ({ useMe: () => ({ user: { id: 'u1' }, tenant: { id: 't1' } }) }));
+import { keys } from '@/modules/whatsapp/api';
 import { useLiveEvents } from './live';
 
 class FakeEventSource extends EventTarget {
@@ -64,4 +65,23 @@ it('reabre o tempo real quando o servidor responde com erro, com espera crescent
   unmount();
   act(() => vi.advanceTimersByTime(600_000));
   expect(opened).toHaveLength(4);
+});
+
+it('quando o tempo real volta, a conversa aberta é relida; numa mudança de número, não', () => {
+  const client = new QueryClient();
+  client.setQueryData(keys.messages('c1'), { pages: [], pageParams: [] });
+  const stale = () => client.getQueryState(keys.messages('c1'))?.isInvalidated;
+  const { unmount } = renderHook(() => useLiveEvents(), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  const [source] = FakeEventSource.opened;
+  source.dispatchEvent(new MessageEvent('whatsapp.changed', { data: '{"payload":{"connectionId":"n1"}}' }));
+  act(() => vi.advanceTimersByTime(1_000));
+  expect(stale()).toBe(false);
+  source.dispatchEvent(new MessageEvent('ready', { data: '{}' }));
+  act(() => vi.advanceTimersByTime(1_000));
+  expect(stale()).toBe(true);
+  unmount();
 });
