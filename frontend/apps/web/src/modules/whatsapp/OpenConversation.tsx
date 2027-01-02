@@ -21,7 +21,6 @@ import { saveBlob } from '@/lib/saveBlob';
 import { useStoredFlag } from '@/lib/storedFlag';
 import { useIaName } from '@/modules/captain/brand';
 import { matterOf, useConversation, type Message, type MessagesPage, type Summary } from './api';
-import { ContactAvatar } from './ContactAvatar';
 import { DetailsPanel } from './DetailsPanel';
 import { MEDIA_LABEL } from './format';
 import { useInboxCommands } from './InboxCommands';
@@ -201,11 +200,10 @@ export function OpenConversation({
           >
             <Icon name={over ? 'times' : 'arrow-left'} />
           </IconButton>
-          {/* O botão é o nome, e a área de clique dele cobre o avatar e a linha de baixo. */}
-          <div className="relative flex min-w-0 flex-1 items-center gap-2.5 px-1.5 py-1">
-            <ContactAvatar conversation={c} />
+          {/* O botão é o nome, e a área de clique dele cobre a linha de baixo. O nome tem a medida do título da Intercom. */}
+          <div className="relative flex min-w-0 flex-1 items-center px-1 py-0.5">
             <div className="min-w-0 flex-1">
-              <h2 className="m-0 flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+              <h2 className="m-0 flex min-w-0 items-center gap-1.5 text-xl leading-6 font-semibold">
                 <Tooltip content={panelTitle}>
                   <button
                     ref={opener}
