@@ -60,6 +60,7 @@ export type PendingSignup = {
   phone?: string | null;
   expiresAt: string;
   resendAt: string;
+  now?: string;
 };
 const PENDING_KEY = 'orvya.signup.verification';
 

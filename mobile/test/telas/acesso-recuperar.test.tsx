@@ -131,6 +131,23 @@ test('reenvia só depois de um minuto; o código anterior sai do campo', async (
   expect(screen.getByText('Reenviar em 60 s')).toBeTruthy();
 });
 
+test.each([-2, 2])(
+  'com o relógio do aparelho errado (%i h), o código vale e o reenvio conta um minuto',
+  async (hours) => {
+    await askCode({
+      'POST /auth/forgot-password': () => {
+        const server = Date.now() + hours * 60 * 60_000;
+        const at = (minutes: number) => new Date(server + minutes * 60_000).toISOString();
+        return { ...resetChallenge(), now: at(0), resendAt: at(1), expiresAt: at(60) };
+      },
+    });
+    expect(screen.getByText('O código vale por 1 hora.')).toBeTruthy();
+    expect(screen.getByText(/^Reenviar em (5\d|60) s$/)).toBeTruthy();
+    await typeCode('123456');
+    expect(await screen.findByText('Criar nova senha')).toBeTruthy();
+  },
+);
+
 test('código vencido pede outro e não deixa continuar', async () => {
   jest.useFakeTimers();
   await askCode();

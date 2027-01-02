@@ -518,7 +518,7 @@ class AuthService
      * Recuperação pela tela: o código segue por e-mail, que também traz o link. A resposta tem sempre o mesmo
      * formato, exista a conta ou não.
      *
-     * @return array{token: string, expiresAt: Carbon, resendAt: Carbon}
+     * @return array{token: string, expiresAt: Carbon, resendAt: Carbon, now: Carbon}
      */
     public function forgotPassword(Request $req, string $email): array
     {
@@ -538,6 +538,9 @@ class AuthService
             'token' => $token,
             'expiresAt' => $now->copy()->addMilliseconds(self::RESET_EMAIL_TTL_MS),
             'resendAt' => $now->copy()->addMilliseconds(60000),
+            // A tela conta os prazos a partir desta hora, e não do relógio do aparelho. É a do pedido: a da resposta
+            // mostraria quanto ele demorou, que muda com a conta existir ou não.
+            'now' => $now,
         ];
     }
 
@@ -952,7 +955,7 @@ class AuthService
      * removida em 11/2026).
      *
      * @param  array{officeName: string, user: array<string, mixed>}  $input
-     * @return array{token: string, email: string, phone: ?string, expiresAt: Carbon, resendAt: Carbon}
+     * @return array{token: string, email: string, phone: ?string, expiresAt: Carbon, resendAt: Carbon, now: Carbon}
      */
     public function beginOfficeSignup(array $input): array
     {
@@ -975,12 +978,16 @@ class AuthService
         return $this->signupChallenge($token, $pending, $input['user']['phone'] ?? null);
     }
 
-    /** @return array{token: string, email: string, phone: ?string, expiresAt: Carbon, resendAt: Carbon} */
+    /**
+     * `now`: a tela conta os prazos a partir da hora do servidor, e não do relógio do aparelho.
+     *
+     * @return array{token: string, email: string, phone: ?string, expiresAt: Carbon, resendAt: Carbon, now: Carbon}
+     */
     private function signupChallenge(string $token, PendingSignup $pending, ?string $phone): array
     {
         return [
             'token' => $token, 'email' => $pending->email, 'phone' => $phone,
-            'expiresAt' => $pending->expiresAt, 'resendAt' => $pending->sentAt->copy()->addMilliseconds(60000),
+            'expiresAt' => $pending->expiresAt, 'resendAt' => $pending->sentAt->copy()->addMilliseconds(60000), 'now' => Carbon::now(),
         ];
     }
 
@@ -988,7 +995,7 @@ class AuthService
      * Novo código por e-mail, com o e-mail ou o celular corrigido. Um pré-cadastro antigo com o código enviado por SMS
      * passa a receber o código no e-mail.
      *
-     * @return array{token: string, email: string, phone: ?string, expiresAt: Carbon, resendAt: Carbon}
+     * @return array{token: string, email: string, phone: ?string, expiresAt: Carbon, resendAt: Carbon, now: Carbon}
      */
     public function resendSignup(Request $req, string $token, ?string $email = null, ?string $phone = null): array
     {

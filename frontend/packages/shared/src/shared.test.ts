@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   cleanCpfCnpj,
   addBusinessDays,
@@ -27,6 +27,7 @@ import {
   isValidEmail,
   activityQuickSchema,
   deadline,
+  onDeviceClock,
 } from './index';
 import type { MemberCtx } from './index';
 
@@ -249,6 +250,30 @@ describe('senha', () => {
     expect(passwordProblem('123456')).toBeNull();
     expect(passwordProblem('joaosilva', 'joaosilva@x.com')).toBeNull();
     expect(passwordProblem('aaaaaa')).toBeNull();
+  });
+});
+
+describe('prazos do código enviado por e-mail', () => {
+  const challenge = {
+    token: 't',
+    now: '2027-01-02T12:00:00.000Z',
+    resendAt: '2027-01-02T12:01:00.000Z',
+    expiresAt: '2027-01-02T12:15:00.000Z',
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ['adiantado', '2027-01-02T12:20:00.000Z', '2027-01-02T12:21:00.000Z', '2027-01-02T12:35:00.000Z'],
+    ['atrasado', '2027-01-02T11:00:00.000Z', '2027-01-02T11:01:00.000Z', '2027-01-02T11:15:00.000Z'],
+  ])('passam para o relógio do aparelho %s', (_clock, device, resendAt, expiresAt) => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(device));
+    const local = onDeviceClock(challenge);
+    expect(local).toEqual({ token: 't', resendAt, expiresAt });
+    expect(onDeviceClock(local)).toEqual(local);
+  });
+  it('ficam como vieram sem a hora do servidor', () => {
+    const older = { token: 't', resendAt: challenge.resendAt, expiresAt: challenge.expiresAt };
+    expect(onDeviceClock(older)).toEqual(older);
   });
 });
 

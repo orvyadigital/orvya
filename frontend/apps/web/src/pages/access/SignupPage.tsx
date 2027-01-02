@@ -14,6 +14,7 @@ import {
   hasOrigin,
   mobilePhoneDigits,
   mobilePhoneSchema,
+  onDeviceClock,
   SIGNUP_PROCESS_VOLUME_LABELS,
   type SignupProcessVolume,
 } from '@orvya/shared';
@@ -123,8 +124,9 @@ export function SignupPage() {
   const [pending, setPending] = useState<PendingSignup | null>(loadPendingSignup);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const updatePending = (value: PendingSignup | null) => {
-    storePendingSignup(value);
-    setPending(value);
+    const next = value && onDeviceClock(value);
+    storePendingSignup(next);
+    setPending(next);
   };
 
   if (settings.data?.signupEnabled === false) return <SignupClosed />;
@@ -726,7 +728,8 @@ function ConfirmEmailStep({
               {notice}
             </p>
           )}
-          <Button type="submit" size="lg" block loading={busy} disabled={editing ? wait > 0 : expired}>
+          {/* O código vencido não desliga o botão: quem recusa é o servidor. */}
+          <Button type="submit" size="lg" block loading={busy} disabled={editing && wait > 0}>
             {editing ? 'Salvar e reenviar o código' : 'Confirmar e entrar'}
           </Button>
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

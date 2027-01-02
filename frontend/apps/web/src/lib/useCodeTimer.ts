@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 
-/** Contagem regressiva do reenvio e prazo de um código enviado por e-mail. */
+/**
+ * Contagem regressiva do reenvio e prazo de um código enviado por e-mail. Os horários chegam aqui já no relógio deste
+ * aparelho (`onDeviceClock`).
+ */
 export function useCodeTimer(resendAt: string, expiresAt: string) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {

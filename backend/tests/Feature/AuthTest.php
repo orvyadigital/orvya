@@ -377,7 +377,9 @@ class AuthTest extends TestCase
         foreach ([$known, $unknown] as $r) {
             $keys = array_keys($r->json());
             sort($keys);
-            $this->assertSame(['expiresAt', 'resendAt', 'token'], $keys);
+            $this->assertSame(['expiresAt', 'now', 'resendAt', 'token'], $keys);
+            // Sempre um minuto certo entre a hora do servidor e o reenvio: o tempo gasto no envio não aparece.
+            $this->assertEquals(60000, Carbon::parse($r->json('now'))->diffInMilliseconds(Carbon::parse($r->json('resendAt'))));
         }
         $mail = $this->ultimoEmail($email, 'password.reset');
         $this->assertStringContainsString('/reset-password/', (string) $mail->payload['html']);

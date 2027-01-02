@@ -55,7 +55,9 @@ class SignupTest extends TestCase
         ['agent' => $agent, 'input' => $input, 'token' => $token, 'response' => $response] = $this->iniciar();
         $keys = array_keys($response->json());
         sort($keys);
-        $this->assertSame(['email', 'expiresAt', 'phone', 'resendAt', 'token'], $keys);
+        $this->assertSame(['email', 'expiresAt', 'now', 'phone', 'resendAt', 'token'], $keys);
+        // A hora do servidor acompanha os prazos: a tela não depende do relógio do aparelho para contá-los.
+        $this->assertEqualsWithDelta(60, Carbon::parse($response->json('now'))->diffInSeconds(Carbon::parse($response->json('resendAt'))), 10);
         // O código vai só por e-mail; o celular é opcional e, quando informado, não é confirmado.
         $this->assertSame('45999991234', $response->json('phone'));
         $this->assertSame('EMAIL', PendingSignup::admin()->where('tokenHash', Crypto::sha256($token))->value('channel'));

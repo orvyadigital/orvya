@@ -281,7 +281,7 @@ it('celular em branco não vai no cadastro e o número digitado torto trava ante
 });
 
 /** Cadastro por e-mail que ficou esperando o código nesta aba. */
-const keepWaitingSignup = () =>
+const keepWaitingSignup = (deadlines: { expiresAt?: string; resendAt?: string } = {}) =>
   sessionStorage.setItem(
     'orvya.signup.verification',
     JSON.stringify({
@@ -289,6 +289,7 @@ const keepWaitingSignup = () =>
       email: 'antigo@example.com',
       expiresAt: minutes(15),
       resendAt: minutes(1),
+      ...deadlines,
     }),
   );
 
@@ -318,6 +319,57 @@ it('se o provedor não der certo, voltar ao cadastro continua no código que est
   fireEvent.click(await screen.findByRole('link', { name: 'Voltar ao cadastro' }));
   expect(await screen.findByRole('heading', { name: 'Confirme o seu e-mail' })).toBeTruthy();
   expect(screen.getByText('antigo@example.com')).toBeTruthy();
+});
+
+it.each([-120, 120])(
+  'com o relógio do aparelho errado (%i min), o código vale e o reenvio conta um minuto',
+  async (skew) => {
+    vi.mocked(api.post).mockImplementation(async (url) => {
+      const server = Date.now() + skew * 60_000;
+      const at = (value: number) => new Date(server + value * 60_000).toISOString();
+      return {
+        token: 'n'.repeat(43),
+        email: 'antigo@example.com',
+        now: at(0),
+        resendAt: at(1),
+        expiresAt: at(url === '/auth/forgot-password' ? 60 : 15),
+      } as never;
+    });
+    keepWaitingSignup({ resendAt: minutes(-1) });
+    open('/signup');
+    fireEvent.click(await screen.findByRole('button', { name: 'Reenviar código' }));
+    expect(await screen.findByRole('button', { name: /^Reenviar em (5\d|6[01]) s$/ })).toBeTruthy();
+    expect(screen.getByText('O código vale por 15 minutos.')).toBeTruthy();
+    cleanup();
+    open('/forgot-password');
+    fireEvent.change(await screen.findByLabelText(/^E-mail/), { target: { value: 'mariana@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar código por e-mail' }));
+    expect(await screen.findByRole('button', { name: /^Reenviar em (5\d|60) s$/ })).toBeTruthy();
+    expect(screen.getByText('O código vale por 1 hora.')).toBeTruthy();
+  },
+);
+
+it('código vencido pela conta da tela ainda vai ao servidor, que é quem recusa', async () => {
+  keepWaitingSignup({ expiresAt: minutes(-1) });
+  open('/signup');
+  expect(await screen.findByText('O código venceu. Peça outro abaixo.')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/Código recebido/), { target: { value: '123456' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar e entrar' }));
+  await screen.findByRole('heading', { name: 'Traga seus processos e suas publicações' });
+  expect(api.post).toHaveBeenCalledWith('/auth/signup/verify', { token: 't'.repeat(43), code: '123456' });
+  cleanup();
+  vi.mocked(api.post).mockResolvedValueOnce({
+    token: 'r'.repeat(43),
+    expiresAt: minutes(-1),
+    resendAt: minutes(1),
+  } as never);
+  open('/forgot-password');
+  fireEvent.change(await screen.findByLabelText(/^E-mail/), { target: { value: 'mariana@example.com' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar código por e-mail' }));
+  expect(await screen.findByText('O código venceu. Peça outro abaixo.')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/Código recebido/), { target: { value: '654321' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+  expect(await screen.findByLabelText(/Nova senha/)).toBeTruthy();
 });
 
 it('o rodapé do acesso não consulta nem anuncia a situação dos tribunais', async () => {

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Contagem do reenvio e prazo do código, como no web. A conta sai sempre das datas do servidor: quem foi ao e-mail e
- * voltou vê o tempo certo.
+ * Contagem do reenvio e prazo do código, como no web. A conta sai sempre das datas do servidor, passadas para o relógio
+ * do aparelho na chegada (`requestReset`): quem foi ao e-mail e voltou vê o tempo certo.
  */
 export function useCodeTimer(resendAt: string, expiresAt: string) {
   const [now, setNow] = useState(Date.now);

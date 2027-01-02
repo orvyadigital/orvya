@@ -57,7 +57,7 @@ class AcessoSemSmsTest extends TestCase
         $guest = AcessoAgent::guest($this);
         // Uma tela antiga que ainda peça SMS recebe o código no e-mail: a chave desconhecida é descartada.
         $r = $guest->post('/auth/forgot-password', ['email' => $email, 'channel' => 'SMS'])->assertOk();
-        $this->assertEqualsCanonicalizing(['expiresAt', 'resendAt', 'token'], array_keys($r->json()));
+        $this->assertEqualsCanonicalizing(['expiresAt', 'now', 'resendAt', 'token'], array_keys($r->json()));
         $mail = $this->ultimoEmail($email, 'password.reset');
         $this->assertStringContainsString('/reset-password/', (string) $mail->payload['html']);
         $this->assertSame('EMAIL', PasswordResetToken::admin()->where('requestTokenHash', Crypto::sha256($r->json('token')))->value('channel'));
@@ -78,7 +78,7 @@ class AcessoSemSmsTest extends TestCase
         ['email' => $email] = $this->escritorio();
         $guest = AcessoAgent::guest($this);
         $semConta = $guest->post('/auth/forgot-password', ['email' => 'ninguem-'.self::uid().'@teste.local'])->assertOk();
-        $this->assertEqualsCanonicalizing(['expiresAt', 'resendAt', 'token'], array_keys($semConta->json()));
+        $this->assertEqualsCanonicalizing(['expiresAt', 'now', 'resendAt', 'token'], array_keys($semConta->json()));
         $recusa = static fn ($response) => [$response->status(), $response->json('error.code'), $response->json('error.message')];
         $esperada = [422, 'RESET_CODE_INVALID', 'Código inválido ou expirado. Confira os seis dígitos ou solicite um novo código.'];
         $this->assertSame($esperada, $recusa($guest->post('/auth/reset-password/code', ['token' => $semConta->json('token'), 'code' => '123456', 'password' => 'Senha-2026!'])));

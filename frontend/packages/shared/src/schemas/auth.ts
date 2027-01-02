@@ -29,7 +29,24 @@ export const mobilePhoneSchema = z
   .transform(mobilePhoneDigits)
   .pipe(z.string().regex(MOBILE_PHONE_PATTERN, 'Informe um celular válido com DDD, como (45) 99999-9999.'));
 
-export type PasswordResetChallenge = { token: string; expiresAt: string; resendAt: string };
+/** Prazos de um código enviado por e-mail, com a hora do servidor na resposta (`now`, ausente numa API anterior). */
+export type CodeDeadlines = { expiresAt: string; resendAt: string; now?: string };
+export type PasswordResetChallenge = CodeDeadlines & { token: string };
+/**
+ * Passa os prazos para o relógio do aparelho, que pode estar adiantado ou atrasado e é por onde as telas contam o tempo.
+ * Chamar assim que a resposta chega; o resultado sai sem `now`, para não passar duas vezes.
+ */
+export function onDeviceClock<T extends CodeDeadlines>(challenge: T): T {
+  if (!challenge.now) return challenge;
+  const ahead = Date.now() - Date.parse(challenge.now);
+  const shift = (at: string) => new Date(Date.parse(at) + ahead).toISOString();
+  return {
+    ...challenge,
+    now: undefined,
+    expiresAt: shift(challenge.expiresAt),
+    resendAt: shift(challenge.resendAt),
+  };
+}
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Informe a senha atual'),

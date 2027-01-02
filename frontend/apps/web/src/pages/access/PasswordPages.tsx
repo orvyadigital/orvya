@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { email as emailSchema, type PasswordResetChallenge } from '@orvya/shared';
+import { email as emailSchema, onDeviceClock, type PasswordResetChallenge } from '@orvya/shared';
 import { Banner, Button, CodeInput, Field, PasswordInput, TextInput, useToast } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useCodeTimer } from '@/lib/useCodeTimer';
@@ -26,7 +26,8 @@ const RESET_DONE =
   'Senha redefinida. Entre com a nova senha. Se você assina a agenda do Orvya em outro calendário, copie o novo link em Meu perfil › Agenda.';
 
 async function requestReset(email: string): Promise<ResetRequest> {
-  return { ...(await api.post<PasswordResetChallenge>('/auth/forgot-password', { email })), email };
+  const challenge = await api.post<PasswordResetChallenge>('/auth/forgot-password', { email });
+  return { ...onDeviceClock(challenge), email };
 }
 
 /** Confere a nova senha antes de enviar: 6 caracteres no mínimo e a confirmação igual. */
@@ -317,7 +318,8 @@ function CodeStep({
               {notice}
             </p>
           )}
-          <Button type="submit" size="lg" block disabled={expired}>
+          {/* O código vencido não desliga o botão: quem recusa é o servidor. */}
+          <Button type="submit" size="lg" block>
             Continuar
           </Button>
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
