@@ -432,13 +432,15 @@ function SettingCard({
     if (!editor.dirty) reset();
   }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
   const m = useMutation({
-    mutationFn: () => {
-      const body = Object.fromEntries(fields.map((f) => [f.name, fromForm(f, state[f.name])]));
-      const value = changedInput(body, state, opened.current);
+    mutationFn: (sent: Record<string, unknown>) => {
+      const body = Object.fromEntries(fields.map((f) => [f.name, fromForm(f, sent[f.name])]));
+      const value = changedInput(body, sent, opened.current);
       return api.put(`/superadmin/settings/${encodeURIComponent(section.key)}`, { value });
     },
     onMutate: () => toast.loading('Salvando configuração…'),
-    onSuccess: (_r, _v, id) => {
+    onSuccess: (_r, sent, id) => {
+      // Até a releitura chegar, a base é o que foi gravado: voltar um campo ao valor da abertura também é uma alteração.
+      opened.current = sent;
       editor.commit();
       toast.success('Configuração salva.', { id });
       qc.invalidateQueries({ queryKey: ['sa', 'settings'] });
@@ -474,7 +476,7 @@ function SettingCard({
       }))
     )
       return;
-    m.mutate();
+    m.mutate(state);
   };
   return (
     <Card

@@ -207,6 +207,21 @@ describe('configurações do Super Admin', () => {
     );
   });
 
+  it('depois de salvar, voltar o campo ao valor de antes também é uma alteração', async () => {
+    const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+    // A consulta da página continua com o valor antigo: é como se a releitura ainda não tivesse chegado.
+    renderPage('/superadmin/settings?tab=security&secao=login');
+    const field = await screen.findByDisplayValue('10');
+    fireEvent.change(field, { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await screen.findByText('Configuração salva.');
+    fireEvent.change(field, { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() =>
+      expect(put).toHaveBeenLastCalledWith('/superadmin/settings/security', { value: { loginIpMax: 10 } }),
+    );
+  });
+
   it('mostra só as seções liberadas pela API e avisa quando não há nenhuma', async () => {
     me.current = {
       ...fixtures.me,
