@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Context\Ctx;
 use App\Core\Services\SettingsService;
 use App\Models\CaptainMcpServer;
 use App\Models\CaptainMcpTool;
@@ -14,6 +15,7 @@ use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeLlm;
 use App\Modules\Captain\Office\OfficePolicy;
 use App\Modules\Captain\Tools\HttpToolRunner;
+use App\Modules\Captain\Tools\McpServerService;
 use App\Modules\Captain\Tools\RunService;
 use GuzzleHttp\Exception\ResponseException;
 use GuzzleHttp\Psr7\Response as PsrResponse;
@@ -543,6 +545,26 @@ class CaptainToolsTest extends TestCase
         $this->assertSame('AWAITING_APPROVAL', $paused->json('status'));
         $this->assertSame('MCP', $paused->json('pending.0.kind'));
         $this->assertStringContainsString('criar_cliente', $paused->json('pending.0.summary'));
+    }
+
+    public function test_ferramenta_externa_sem_parametros_vai_ao_modelo_com_o_esquema_certo(): void
+    {
+        [$t, $assistantId] = $this->office();
+        $server = $this->connectServer($t, $assistantId, [
+            ['name' => 'buscar', 'inputSchema' => ['type' => 'object', 'properties' => ['ids' => ['type' => 'array', 'items' => (object) []], 'filtro' => (object) []], 'required' => []]],
+            ['name' => 'listar', 'inputSchema' => ['type' => 'object', 'properties' => (object) []]],
+            ['name' => 'sem_esquema', 'inputSchema' => (object) []],
+        ]);
+        foreach ($server['items'] as $tool) {
+            $t['client']->patch('/captain/tools/mcp/tools/'.$tool['id'], ['approved' => true])->assertOk();
+        }
+
+        $tools = Ctx::runAsTenant($t['tenant']->id, static fn () => app(McpServerService::class)->forModel($assistantId));
+        $this->assertSame([
+            '{"type":"object","required":[],"properties":{"ids":{"type":"array","items":{}},"filtro":{}}}',
+            '{"type":"object","properties":{}}',
+            '{"type":"object","properties":{}}',
+        ], array_map(static fn (array $tool) => json_encode($tool['schema']), $tools));
     }
 
     public function test_quando_o_servidor_muda_a_ferramenta_perde_a_aprovacao(): void

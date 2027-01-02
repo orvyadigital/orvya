@@ -293,19 +293,38 @@ class McpServerService
         $out = [];
         foreach ($tools as $tool) {
             $server = $servers[$tool->mcpServerId];
-            $schema = is_array($tool->inputSchema) ? $tool->inputSchema : ['type' => 'object', 'properties' => new \stdClass];
             $out[] = [
                 'name' => self::modelName($server, $tool),
                 'description' => $tool->readOnly
                     ? $tool->description
                     : $tool->description.' Esta ferramenta altera dados: a pessoa confirma na tela antes de ela rodar.',
-                'schema' => $schema,
+                'schema' => (array) self::schema($tool->inputSchema) + ['type' => 'object', 'properties' => new \stdClass],
                 'server' => $server,
                 'tool' => $tool,
             ];
         }
 
         return $out;
+    }
+
+    /** O esquema com os objetos vazios de volta: a leitura do servidor guarda `{}` como lista, e ferramenta sem parâmetros sairia errada. */
+    private static function schema(mixed $schema): mixed
+    {
+        if (! is_array($schema)) {
+            return $schema;
+        }
+        foreach ($schema as $key => $value) {
+            if (is_array($value)) {
+                $schema[$key] = match ($key) {
+                    'properties', 'patternProperties', '$defs', 'definitions' => (object) array_map(self::schema(...), $value),
+                    'allOf', 'anyOf', 'oneOf', 'prefixItems' => array_map(self::schema(...), $value),
+                    'items', 'additionalProperties', 'not' => self::schema($value),
+                    default => $value,
+                };
+            }
+        }
+
+        return $schema === [] ? new \stdClass : $schema;
     }
 
     /** O nome que o modelo vê: `mcp_<servidor>_<ferramenta>`, para duas fontes não colidirem. */
