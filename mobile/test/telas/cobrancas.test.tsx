@@ -12,7 +12,7 @@ import {
 } from '../dados/cobrancas';
 import { account, answerAlert, freezeToday, pick } from '../dados/financeiro';
 import { chooseFromMenus, openedMenus } from '../menu';
-import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { ChargesScreen } from '@/features/cobrancas/ChargesScreen';
 import { ContactChargesPanel } from '@/features/cobrancas/ContactChargesPanel';
 
@@ -34,6 +34,13 @@ const open = (answers: Record<string, unknown> = ONE_ACCOUNT, options = {}) =>
 
 const queries = (route = 'GET /financial/charges') =>
   server.sent(route).map(({ query }) => Object.fromEntries(query));
+/** Cobranças guardadas há duas horas. */
+const mirror = (problem: string | null) => ({
+  syncedAt: '2026-12-22T13:00:00.000Z',
+  from: '2025-12-22',
+  problem,
+  message: problem && 'A Efí não respondeu.',
+});
 const ALL = { accountId: 'a-1', sort: 'created', dir: 'desc', pageSize: '30', page: '1' };
 const READ_ONLY = { me: person({ tenant: { readOnly: true } }) };
 
@@ -164,6 +171,46 @@ describe('lista', () => {
     await fireEvent(screen.getByTestId('cobrancas'), 'refresh');
     await waitFor(() => expect(queries()).toHaveLength(2));
     expect(queries('GET /financial/charges/summary')).toEqual([{ accountId: 'a-1', fresh: 'true' }]);
+  });
+
+  test('sem conseguir sincronizar, diz de quando é a lista, sem o nome do serviço', async () => {
+    await open({
+      ...ONE_ACCOUNT,
+      'GET /financial/charges': chargesPage([charge()], { mirror: mirror('UNAVAILABLE') }),
+    });
+    expect(await screen.findByText('Lista sem as últimas mudanças')).toBeTruthy();
+    expect(screen.getByText(/Mostrando o que foi sincronizado há 2 h\./)).toBeTruthy();
+    expect(screen.queryByText(/ef[ií]/i)).toBeNull();
+  });
+
+  test('puxar sem conseguir sincronizar também avisa', async () => {
+    await open({
+      ...ONE_ACCOUNT,
+      'GET /financial/charges': chargesPage([charge()], { mirror: mirror(null) }),
+      'GET /financial/charges/summary': { mirror: mirror('UNAVAILABLE') },
+    });
+    await screen.findByLabelText(/^Marina Duarte/);
+    expect(screen.queryByText('Lista sem as últimas mudanças')).toBeNull();
+    await fireEvent(screen.getByTestId('cobrancas'), 'refresh');
+    expect(await screen.findByText('Lista sem as últimas mudanças')).toBeTruthy();
+  });
+
+  test('durante a sincronização avisa, não diz que nada foi emitido e busca de novo sozinha', async () => {
+    jest.useFakeTimers({ advanceTimers: true });
+    let syncing = true;
+    await open({
+      ...ONE_ACCOUNT,
+      'GET /financial/charges': () =>
+        syncing
+          ? chargesPage([], { mirror: { ...mirror('BUSY'), syncedAt: null } })
+          : chargesPage([PAID], { mirror: mirror(null) }),
+    });
+    expect(await screen.findByText('Sincronização em andamento')).toBeTruthy();
+    expect(screen.queryByText('Nenhuma cobrança emitida')).toBeNull();
+    syncing = false;
+    await act(async () => void jest.advanceTimersByTime(15_000));
+    expect(await screen.findByText('Otávio Lemos')).toBeTruthy();
+    expect(screen.queryByText('Sincronização em andamento')).toBeNull();
   });
 
   test('compartilha pelo menu da linha com a mensagem do web', async () => {
@@ -310,6 +357,18 @@ describe('cobranças de um contato', () => {
     expect(screen.queryByText(/provedor/i)).toBeNull();
     await fireEvent.press(screen.getByText('Abrir Cobranças'));
     expect(screen).toHavePathname('/cobrancas');
+  });
+
+  test('uma conta sem as últimas mudanças é avisada', async () => {
+    await openPanel({
+      items: [{ ...charge(), accountId: 'a-1', accountName: 'Conta principal' }],
+      accounts: [
+        { ...ACCOUNTS[0], mirror: null },
+        { ...ACCOUNTS[1], mirror: mirror('UNAVAILABLE') },
+      ],
+    });
+    expect(await screen.findByText('Lista sem as últimas mudanças')).toBeTruthy();
+    expect(screen.getByText(/sincronizado há 2 h/)).toBeTruthy();
   });
 
   test('sem cobranças e sem conta que as emita', async () => {

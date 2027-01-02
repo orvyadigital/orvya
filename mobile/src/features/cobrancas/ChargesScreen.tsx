@@ -20,7 +20,7 @@ import { money, plural } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { space } from '@/theme';
 import { ChargeRow } from './ChargeRow';
-import { NoChargeAccount, RestrictedCharges, Waiting } from './ChargeStates';
+import { MirrorNotice, NoChargeAccount, RestrictedCharges, Waiting } from './ChargeStates';
 import {
   refreshCharges,
   useChargeAccountInfo,
@@ -143,7 +143,7 @@ function AccountCharges({
     filters.mine && { key: 'mine', label: 'Minhas cobranças', onRemove: () => change({ mine: false }) },
   ].filter((item) => !!item);
   const filtered = applied.length > 0 || !!filters.q;
-  const unused = !filtered && list.first?.existing === 0;
+  const unused = !filtered && list.first?.existing === 0 && !list.first.mirror?.problem;
   const cancel = (charge: Parameters<typeof actions.cancel>[0]) =>
     void (charge.carnet ? actions.cancelCarnet(charge.carnet.id) : actions.cancel(charge));
 
@@ -183,6 +183,7 @@ function AccountCharges({
                 />
               </ButtonRow>
             )}
+            <MirrorNotice mirror={list.first?.mirror} />
             {!!list.total && (
               <Text tone="muted" style={styles.count}>
                 {`${plural(list.total, 'cobrança', 'cobranças')} · ${money(list.first?.totalValue)}`}

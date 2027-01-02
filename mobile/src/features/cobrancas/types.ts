@@ -53,6 +53,12 @@ export interface Charge {
   printable: boolean;
 }
 
+/** Cobranças guardadas no Orvya, nas contas que as têm: `problem` diz por que elas podem não ser as de agora. */
+export interface ChargeMirror {
+  syncedAt: string | null;
+  problem: 'UNAVAILABLE' | 'BUSY' | null;
+}
+
 /** GET /financial/charges: paginada por número de página. */
 export interface ChargesPage {
   items: Charge[];
@@ -60,6 +66,7 @@ export interface ChargesPage {
   totalValue: string;
   /** Cobranças do período antes dos demais filtros: zero é uma conta que ainda não emitiu nada. */
   existing: number;
+  mirror?: ChargeMirror | null;
 }
 
 /** O que a conta oferece e os padrões dela para multa, juros e desconto. */
@@ -136,5 +143,5 @@ export interface CarnetDetail {
 /** GET /financial/charges/contacts/{id}: uma conta que não respondeu volta com `error`, e as outras vêm assim mesmo. */
 export interface ContactCharges {
   items: (Charge & { accountId: string; accountName: string })[];
-  accounts: { id: string; name: string; error?: string }[];
+  accounts: { id: string; name: string; error?: string; mirror?: ChargeMirror | null }[];
 }

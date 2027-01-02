@@ -6,7 +6,7 @@ import { GroupedList, ListHeader } from '@/components/Screen';
 import { Banner, EmptyState, QueryView } from '@/components/States';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { ContactChargeRow } from './ChargeRow';
-import { NoChargeAccount } from './ChargeStates';
+import { MirrorNotice, NoChargeAccount } from './ChargeStates';
 import { useContactCharges } from './queries';
 import type { ContactCharges } from './types';
 
@@ -60,6 +60,7 @@ function ContactChargesList({
                   : `As cobranças de ${failed.map((account) => account.name).join(', ')} não estão na lista. Puxe para tentar de novo.`}
               </Banner>
             )}
+            <MirrorNotice mirror={accounts.find(({ mirror }) => mirror?.problem)?.mirror} />
             <Button
               title="Abrir Cobranças"
               variant="neutral"

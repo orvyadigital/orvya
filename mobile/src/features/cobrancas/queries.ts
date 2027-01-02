@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import type { Href } from 'expo-router';
 import { useToday } from '@/components/Calendar';
 import { useAccounts } from '@/features/financeiro/accounts';
@@ -15,6 +15,7 @@ import type {
   Charge,
   ChargeAccountInfo,
   ChargeDetail,
+  ChargeMirror,
   ChargesPage,
   ContactCharges,
 } from './types';
@@ -48,6 +49,8 @@ export interface ChargeFilters {
 }
 
 const PAGE_SIZE = 30;
+/** Enquanto as cobranças ainda estão chegando, a tela busca de novo, no mesmo passo do web. */
+const pollWhile = (syncing: boolean | undefined) => (syncing ? 15_000 : false);
 
 /** Cobranças da conta, da emissão mais nova para a mais antiga. A API pagina por número; aqui ele faz as vezes do cursor. */
 export function useCharges(
@@ -73,20 +76,36 @@ export function useCharges(
       const result = await charges.get<ChargesPage>('', { ...query, page }, signal);
       return { ...result, nextCursor: page * PAGE_SIZE < result.total ? String(page + 1) : null };
     },
+    refetchInterval: (first) => pollWhile(first?.mirror?.problem === 'BUSY'),
   });
 }
 
 /**
  * O servidor guarda cada leitura por um minuto. Ao puxar a tela, pede uma leitura nova do período à vista antes de buscar de
- * novo; se ela falhar, a busca seguinte mostra o motivo.
+ * novo; se ela falhar, a busca seguinte mostra o motivo. Se ela só não conseguiu sincronizar, a busca seguinte traz o que já
+ * estava guardado, sem dizer isso: o motivo passa daqui para a lista.
  */
 export async function refreshCharges(
   client: QueryClient,
   accountId: string,
   range: { from?: string; to?: string },
 ) {
-  await charges.get('/summary', { accountId, ...range, fresh: true }).catch(() => undefined);
+  const fresh = await charges
+    .get<{ mirror?: ChargeMirror | null }>('/summary', { accountId, ...range, fresh: true })
+    .catch(() => undefined);
   await client.refetchQueries({ queryKey: ['financial', 'charges'], type: 'active' });
+  const mirror = fresh?.mirror;
+  if (!mirror?.problem) return;
+  client.setQueriesData<InfiniteData<ChargesPage>>(
+    { queryKey: ['financial', 'charges', 'list'], type: 'active' },
+    (data) =>
+      data && {
+        ...data,
+        pages: data.pages.map((page) =>
+          page.mirror?.syncedAt === mirror.syncedAt ? { ...page, mirror } : page,
+        ),
+      },
+  );
 }
 
 // ---------------------------------------------------------------- uma cobrança
@@ -219,4 +238,6 @@ export const useContactCharges = (contactId: string) =>
     queryKey: ['financial', 'charges', 'by-contact', contactId],
     queryFn: ({ signal }) =>
       charges.get<ContactCharges>(`/contacts/${encodeURIComponent(contactId)}`, {}, signal),
+    refetchInterval: ({ state }) =>
+      pollWhile(state.data?.accounts.some(({ mirror }) => mirror?.problem === 'BUSY')),
   });

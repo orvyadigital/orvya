@@ -35,12 +35,15 @@ export function useCursorList<T extends { id: string }, P extends CursorPage<T> 
   fetchPage,
   enabled,
   keepPrevious = true,
+  refetchInterval,
 }: {
   queryKey: QueryKey;
   fetchPage: (cursor: string | undefined, signal: AbortSignal) => Promise<P>;
   enabled?: boolean;
   /** Ao mudar um filtro, mantém a lista anterior na tela até a nova chegar. */
   keepPrevious?: boolean;
+  /** De quanto em quanto tempo buscar de novo, conforme o que a primeira página diz. */
+  refetchInterval?: (first: P | undefined) => number | false;
 }): CursorList<T, P> {
   const query = useInfiniteQuery({
     queryKey,
@@ -49,6 +52,7 @@ export function useCursorList<T extends { id: string }, P extends CursorPage<T> 
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     placeholderData: keepPrevious ? keepPreviousData : undefined,
     enabled,
+    refetchInterval: ({ state }) => refetchInterval?.(state.data?.pages[0]) ?? false,
   });
   const pages = query.data?.pages;
   const items = useMemo(() => {
