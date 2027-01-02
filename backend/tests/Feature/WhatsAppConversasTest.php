@@ -21,6 +21,7 @@ use App\Models\WhatsAppMessage;
 use App\Modules\WhatsApp\InboundService;
 use App\Modules\WhatsApp\MediaService;
 use App\Modules\WhatsApp\Numbers;
+use App\Modules\WhatsApp\Transcriber;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
@@ -433,6 +434,32 @@ class WhatsAppConversasTest extends TestCase
         }
         $download(4);
         $this->assertSame('FAILED', $m->refresh()->mediaStatus);
+    }
+
+    public function test_audio_que_o_armazenamento_nao_entrega_deixa_pedir_a_transcricao_de_novo(): void
+    {
+        $this->platform(transcriptionKey: 'sk-teste-abcd');
+        $t = $this->office();
+        $m = self::lastMessage($this->conversation($this->number($t)));
+        $m->update(['type' => 'voice', 'mediaKey' => 'voz.ogg', 'mediaMime' => 'audio/ogg', 'mediaStatus' => 'READY', 'transcriptStatus' => 'PENDING']);
+        $this->app->instance(StorageService::class, new class(app(SettingsService::class)) extends StorageService
+        {
+            public function getBuffer(string $key, ?array $from = null): string
+            {
+                throw new \LogicException('armazenamento fora do ar');
+            }
+        });
+        Http::fake();
+        $run = static fn (int $attempt) => Ctx::runAsTenant($t['tenant']->id, static fn () => app(Transcriber::class)->run($m->id, new JobHandle('t', Transcriber::JOB, [], $attempt, 3)));
+        try {
+            $run(0);
+            $this->fail('A primeira falha volta para a fila.');
+        } catch (\RuntimeException) {
+            $this->assertSame('PENDING', $m->refresh()->transcriptStatus);
+        }
+        $run(2);
+        $this->assertSame('FAILED', $m->refresh()->transcriptStatus);
+        Http::assertNothingSent();
     }
 
     public function test_evento_retomado_avisa_uma_vez_da_mensagem_que_ja_estava_gravada(): void

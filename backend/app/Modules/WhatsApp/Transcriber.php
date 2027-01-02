@@ -15,6 +15,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
 /**
  * Áudio em texto, pelo serviço externo configurado em Super Admin › Integrações. Vai só o som: nem nome, nem telefone,
@@ -88,9 +89,10 @@ class Transcriber
                 ->attach('file', $this->storage->getBuffer($m->mediaKey), "audio.$ext")
                 ->post(self::URL, ['model' => self::MODEL, 'language' => 'pt', 'response_format' => 'json']);
             $failure = $res->successful() ? null : 'HTTP '.$res->status();
-        } catch (ConnectionException) {
+        } catch (Throwable $e) {
+            // Serviço sem resposta ou arquivo que o armazenamento não entregou: tenta até a última vez, e a tela deixa pedir de novo.
             $res = null;
-            $failure = 'sem resposta';
+            $failure = $e instanceof ConnectionException ? 'sem resposta' : $e::class;
         }
         if ($failure !== null) {
             Log::warning("[WhatsApp] Transcrição da mensagem {$m->id} falhou: $failure");
