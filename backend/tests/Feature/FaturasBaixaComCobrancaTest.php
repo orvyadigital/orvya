@@ -72,6 +72,17 @@ class FaturasBaixaComCobrancaTest extends TestCase
         $this->assertSame('PENDING', $this->billOf($s)->chargeStatus);
     }
 
+    public function test_fatura_de_conta_desativada_pode_ser_paga_na_conta_que_ja_tem(): void
+    {
+        $s = $this->officeWithBill();
+        $other = $this->secondAccount($s)->id;
+        FinancialAccount::admin()->where('tenantId', $s['tenant']->id)->update(['isActive' => false]);
+        $pay = static fn (string $account) => $s['client']->post("/financial/bills/{$s['bill']['id']}/mark-paid", ['date' => self::today(), 'accountId' => $account]);
+        $pay($other)->assertStatus(422);
+        // A tela manda a conta do lançamento quando ninguém a troca.
+        $pay($s['defaultAccount']['id'])->assertOk()->assertJsonPath('status', 'PAID');
+    }
+
     public function test_pagamento_confirmado_pelo_provedor_nao_se_desfaz_a_mao(): void
     {
         $s = $this->officeWithBill();

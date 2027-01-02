@@ -463,7 +463,9 @@ class BillsService
         if ($b->status === 'PAID') {
             return $this->get($id);
         }
-        if (Js::truthy($accountId)) {
+        // A conta que o lançamento já tem vale mesmo desativada, como quando nenhuma é informada: só a troca é conferida.
+        $moves = Js::truthy($accountId) && $accountId !== ($b->entryId ? FinancialEntry::query()->where('id', $b->entryId)->value('accountId') : null);
+        if ($moves) {
             $a = FinancialAccount::query()->where('id', $accountId)->first(['isActive']);
             if (! $a) {
                 throw Errors::field('accountId', 'Conta não encontrada');
@@ -474,8 +476,7 @@ class BillsService
         }
         if ($cancelCharge && self::hasOpenCharge($b)) {
             $this->cancelOpenCharge($id);
-        } elseif (Js::truthy($accountId) && self::hasOpenCharge($b) && self::chargeReachable($b)
-            && FinancialEntry::query()->where('id', $b->entryId)->value('accountId') !== $accountId) {
+        } elseif ($moves && self::hasOpenCharge($b) && self::chargeReachable($b)) {
             // O pagamento do boleto só é reconhecido na conta que o emitiu (`TenantAsaasService::applyEvent`).
             throw Errors::field('accountId', 'Com a cobrança em aberto, o recebimento fica na conta que a emitiu. Cancele a cobrança para receber em outra conta.');
         }
