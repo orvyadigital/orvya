@@ -169,6 +169,21 @@ describe('Configurar envelope › campos no documento', () => {
     expect(payload(upload).fields).toMatchObject([{ documentIndex: 1 }, { documentIndex: 0 }]);
   });
 
+  it('Enter num campo de texto não envia o envelope; só o botão envia', async () => {
+    const upload = uploads();
+    await compose('?copiar=e1', { '/odsign/envelopes/e1': envelope({ status: 'sent' }) });
+    await addFiles('contrato.pdf');
+    // Enter num campo de uma linha dispara o submit do formulário.
+    const form = document.querySelector('form')!;
+    expect(form.querySelector('button[type=submit]')).toBeNull();
+    fireEvent.submit(form);
+    await Promise.resolve();
+    expect(upload).not.toHaveBeenCalled();
+    send();
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    expect(payload(upload).send).toBe(true);
+  });
+
   it('o campo posto antes do arquivo fica com o primeiro que entrar', async () => {
     const upload = uploads();
     await compose('?copiar=e1', { '/odsign/envelopes/e1': envelope({ status: 'sent' }) });

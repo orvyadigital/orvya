@@ -707,10 +707,8 @@ export default function EnvelopeComposePage() {
   return (
     <form
       noValidate
-      onSubmit={(event: FormEvent) => {
-        event.preventDefault();
-        void submit(true);
-      }}
+      // O envio sai só do botão: Enter num campo de texto não pode mandar o documento para terceiros.
+      onSubmit={(event: FormEvent) => event.preventDefault()}
       onChange={touch}
     >
       <PageHeader
@@ -1045,10 +1043,10 @@ export default function EnvelopeComposePage() {
             Salvar rascunho
           </Button>
           <Button
-            type="submit"
             icon={<Icon name="paper-plane" />}
             loading={submitting === 'send'}
             disabled={!!submitting || perms.readOnly}
+            onClick={() => void submit(true)}
           >
             Enviar para assinatura
           </Button>
