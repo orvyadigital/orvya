@@ -69,7 +69,11 @@ A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`
 **Caixa de entrada** (01/01/2027, pedido do dono): o layout e as funções da caixa de entrada da Intercom, com os componentes, os ícones e as cores do Orvya. São painéis numa superfície só, separados por linhas finas: as caixas (`InboxNav.tsx`), a lista (`ConversationList.tsx`), a conversa (`OpenConversation.tsx`) e os detalhes (`DetailsPanel.tsx`). O que não cabe na largura da página abre em gaveta; no celular, um painel por vez. Os painéis, a lista e os comandos estão em `styles/whatsapp-inbox.css`; as mensagens e a caixa de texto, em `styles/whatsapp.css`.
 
 - **Caixas:** Minhas, Menções, Criadas por você, Todas, Sem responsável, Não lidas, Favoritas, Prioridade e Grupos, com a contagem das abertas, e por equipe, pessoa, etiqueta ou número. A equipe é a das pessoas dela: o responsável continua sendo uma pessoa.
-- **Lista:** situação (abertas, adiadas, fechadas), ordem, pesquisa, ações em lote e a visão em tabela, em que a conversa abre por cima. O que está escolhido fica no endereço (`inbox.ts`).
+- **Avatares** (`ContactAvatar.tsx`): sem foto, um círculo com a primeira letra do nome, numa das oito cores `--identity-avatar-*`, sempre a mesma para a pessoa; no grupo, o nome de quem escreve leva a versão escura dela. O Orvya IA e o celular levam o ícone, em cinza.
+
+**Ações da mensagem** (`wa-actions`): com o mouse no balão, uma cápsula na borda de baixo com opções, copiar, responder, encaminhar e reagir. No toque, só as opções, que têm todas elas.
+
+**Lista:** situação (abertas, adiadas, fechadas), ordem, pesquisa, ações em lote e a visão em tabela, em que a conversa abre por cima. O que está escolhido fica no endereço (`inbox.ts`).
 - **Nota interna** (`NoteBox.tsx`, `POST whatsapp/conversations/{id}/notes`): só a equipe vê. O `@` avisa a pessoa no sino. Vale com a janela de 24 horas fechada, não vai ao cliente, ao Orvya IA nem à exportação. Quem escreveu e os administradores apagam.
 - **Registros:** quem atribuiu, adiou, fechou, reabriu ou priorizou (`WhatsAppConversationEvent`). Ficam escondidos até a pessoa pedir, nas ações da conversa.
 - **Adiar:** a conversa sai das abertas e volta, como não lida e com aviso no sino, na hora marcada (`whatsapp.snooze`, a cada minuto) ou quando o cliente escreve. O campo aceita texto: "2 horas", "amanhã 14h", "15/01 às 10h" (`snooze.ts`).

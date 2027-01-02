@@ -76,7 +76,7 @@
   }
   /* Os botões dentro dos campos forçam a moldura do ícone a 14 px, e o desenho, a 20 px. */
   :is(.wa-chat, .wa-dialog)
-    :is(.wa-tool, .wa-mini-button, .wa-menu, .wa-play, .wa-choice, .wa-pill, .wa-tile, .wa-ask)
+    :is(.wa-tool, .wa-mini-button, .wa-play, .wa-choice, .wa-pill, .wa-tile, .wa-ask)
     > :is(.app-icon, .app-icon > svg, svg),
   :is(.wa-chat, .wa-dialog)
     [data-slot='button']:not([data-size='inline'], [data-size^='icon'])

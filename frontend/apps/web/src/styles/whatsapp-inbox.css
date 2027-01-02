@@ -375,11 +375,10 @@
 
 /* Nota interna e registros, entre as mensagens */
 .wa-bubble.wa-note {
-  --wa-side: var(--warning-soft);
   background-color: var(--warning-soft);
   color: var(--warning-soft-foreground);
 }
-.wa-note :is(.wa-from, .wa-meta, .wa-menu) {
+.wa-note :is(.wa-from, .wa-meta) {
   color: inherit;
 }
 .wa-record {

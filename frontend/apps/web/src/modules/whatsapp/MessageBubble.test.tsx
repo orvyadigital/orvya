@@ -159,17 +159,21 @@ it('o documento mostra o tipo e o tamanho e abre no visualizador; a planilha é 
   expect(onView).toHaveBeenCalledOnce();
 });
 
-it('a seta sobre a foto é a branca, e encaminhar fica ao lado dela', () => {
+it('a cápsula do balão responde, encaminha e copia; sem texto, não há o que copiar', () => {
   vi.spyOn(api, 'file').mockReturnValue(new Promise(() => {}) as never);
   const media = { status: 'READY' as const, mime: 'image/jpeg', name: null, size: 10 };
   const onForward = vi.fn();
-  setup(message({ type: 'image', body: null, media }), { onForward });
-  expect(screen.getByRole('button', { name: 'Opções da mensagem' }).getAttribute('data-tone')).toBe('photo');
+  const onReply = vi.fn();
+  setup(message({ type: 'image', body: null, media }), { onForward, onReply });
+  expect(screen.getByRole('button', { name: 'Opções da mensagem' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Copiar o texto' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Responder à mensagem' }));
+  expect(onReply).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole('button', { name: 'Encaminhar' }));
   expect(onForward).toHaveBeenCalledOnce();
   cleanup();
-  setup(message());
-  expect(screen.getByRole('button', { name: 'Opções da mensagem' }).getAttribute('data-tone')).toBe('text');
+  setup(message(), { onForward: undefined });
+  expect(screen.getByRole('button', { name: 'Copiar o texto' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Encaminhar' })).toBeNull();
 });
 

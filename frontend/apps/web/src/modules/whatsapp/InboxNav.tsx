@@ -6,6 +6,7 @@ import { usePerms } from '@/lib/auth';
 import { useStoredFlag } from '@/lib/storedFlag';
 import { TagDot } from '@/modules/tags/TagChips';
 import type { Summary } from './api';
+import { NameAvatar } from './ContactAvatar';
 import { BOXES, view, type InboxBox, type ListState } from './inbox';
 
 const ICON: Record<InboxBox, IconName | null> = {
@@ -113,7 +114,7 @@ export function InboxNav({
             <BoxItem
               key={p.id}
               label={p.name}
-              icon={<Icon name="user" aria-hidden />}
+              icon={<NameAvatar name={p.name} size="mini" />}
               count={p.open}
               current={state.assignedToId === p.id}
               onClick={() => onGo(view({ assignedToId: p.id }))}

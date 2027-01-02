@@ -1,7 +1,8 @@
-import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Avatar, Button, Checkbox, Dropdown, Icon, IconButton, useToast, type MenuItem } from '@orvya/ui';
+import { Button, Checkbox, Dropdown, Icon, IconButton, useToast, type MenuItem } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import type { IconName } from '@orvya/ui/icons';
 import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { canViewDocument } from '@/components/document-viewer';
 import { api, errorMessage } from '@/lib/api';
@@ -9,7 +10,7 @@ import { keys, type Message } from './api';
 import { AttachIcon } from './AttachIcon';
 import { AudioPlayer } from './AudioPlayer';
 import { Bubble } from './Bubble';
-import { ContactAvatar, type AvatarOf } from './ContactAvatar';
+import { ContactAvatar, NameAvatar, type AvatarOf } from './ContactAvatar';
 import { EmojiPicker } from './EmojiPicker';
 import { fileSize, hour, MEDIA_LABEL } from './format';
 import { FormattedText } from './FormattedText';
@@ -336,6 +337,16 @@ export function MessageBubble({
     setReacting(null);
     react(emoji);
   };
+  const copy = () =>
+    void navigator.clipboard
+      .writeText(text ?? '')
+      .then(() => toast.success('Texto copiado.'))
+      .catch(() => toast.error('Não foi possível copiar o texto.'));
+  /** Na cápsula do balão, entre as opções e o reagir. */
+  const actions: [label: string, icon: IconName, run: () => void][] = [];
+  if (text) actions.push(['Copiar o texto', 'copy', copy]);
+  if (onReply) actions.push(['Responder à mensagem', 'undo', () => onReply(message)]);
+  if (onForward) actions.push(['Encaminhar', 'share-alt', () => onForward(message)]);
   const menu: MenuItem[] = [
     {
       label: 'Dados da mensagem',
@@ -355,11 +366,7 @@ export function MessageBubble({
       label: 'Copiar texto',
       icon: <Icon name="copy" />,
       hidden: !text,
-      onClick: () =>
-        void navigator.clipboard
-          .writeText(text ?? '')
-          .then(() => toast.success('Texto copiado.'))
-          .catch(() => toast.error('Não foi possível copiar o texto.')),
+      onClick: copy,
     },
     {
       label: 'Encaminhar',
@@ -399,20 +406,11 @@ export function MessageBubble({
   const video = message.type === 'video' && ready;
   const over = (photo || video) && !body;
   const place = message.type === 'location' && !message.revoked && message.payload?.latitude !== undefined;
-  // No alto do balão há foto: a seta é branca, sobre um escurecido. No texto, ela cobre as letras com a cor do balão; sobre
-  // cartão, citação ou áudio, não cobre nada e fica sem fundo.
-  const headed = (!!from && first) || !!message.payload?.forwarded;
-  const tone = headed
-    ? 'text'
-    : message.replyTo
-      ? 'plain'
-      : photo || video
-        ? 'photo'
-        : message.type === 'document' && ready
-          ? 'file'
-          : message.media || place || message.type === 'contacts'
-            ? 'plain'
-            : 'text';
+  // Quem respondeu pelo escritório; a IA e o celular não são pessoas: levam o ícone.
+  const office =
+    message.origin === 'AI'
+      ? { icon: 'sparkles' as const }
+      : { name: message.sentBy, icon: 'mobile' as const };
   // Sem transcrição, a hora do áudio fica no tocador.
   const audioMeta = sound && ready && !message.transcript;
   const meta = <Meta message={message} status={status} />;
@@ -430,19 +428,7 @@ export function MessageBubble({
     ) : !mine ? (
       <ContactAvatar conversation={author ?? contact} size="audio" />
     ) : (
-      <Avatar
-        decorative
-        className="size-[55px]"
-        fallbackClassName="bg-blue-100 text-lg text-blue-700"
-        name={message.sentBy}
-        icon={
-          message.origin === 'AI' ? (
-            <Icon name="sparkles" />
-          ) : message.sentBy ? undefined : (
-            <Icon name="mobile" />
-          )
-        }
-      />
+      <NameAvatar {...office} size="audio" />
     );
   return (
     <div
@@ -471,19 +457,7 @@ export function MessageBubble({
       {last && !picking && (
         <span aria-hidden className="wa-author">
           {mine ? (
-            <Avatar
-              decorative
-              className="size-6"
-              fallbackClassName="bg-blue-100 text-[10px] text-blue-700"
-              name={message.sentBy}
-              icon={
-                message.origin === 'AI' ? (
-                  <Icon name="sparkles" className="size-3.5!" />
-                ) : message.sentBy ? undefined : (
-                  <Icon name="mobile" className="size-3.5!" />
-                )
-              }
-            />
+            <NameAvatar {...office} />
           ) : (
             <ContactAvatar conversation={author ?? contact} size="small" />
           )}
@@ -553,12 +527,7 @@ export function MessageBubble({
         {message.type === 'contacts' &&
           message.payload?.contacts?.map((c, n) => (
             <div key={n} className="wa-contact">
-              <Avatar
-                decorative
-                className="size-12"
-                fallbackClassName="bg-blue-100 text-sm text-blue-700"
-                name={c.name || null}
-              />
+              <NameAvatar name={c.name} size="card" />
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 <span className="block font-semibold">{c.name || 'Contato'}</span>
                 {c.phones.length > 0 && (
@@ -589,41 +558,44 @@ export function MessageBubble({
           />
         )}
         {!audioMeta && <span className="wa-meta">{meta}</span>}
+        {/* Cápsula na borda de baixo, com o mouse no balão. No toque, só as opções, no canto de cima. */}
         {hasMenu && (
-          <Dropdown
-            align={mine ? 'end' : 'start'}
-            trigger={(p) => (
+          <span
+            className="wa-actions"
+            style={{ '--wa-actions': 1 + actions.length + Number(reactable) } as CSSProperties}
+          >
+            <Dropdown
+              align={mine ? 'end' : 'start'}
+              trigger={(p) => (
+                <IconButton
+                  {...p}
+                  label="Opções da mensagem"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="no-fill wa-mini-button wa-menu"
+                >
+                  <Icon name="ellipsis-h" />
+                </IconButton>
+              )}
+              items={menu}
+            />
+            {actions.map(([label, icon, run]) => (
               <IconButton
-                {...p}
-                label="Opções da mensagem"
+                key={label}
+                label={label}
                 variant="ghost"
                 size="icon-xs"
-                className="no-fill wa-menu"
-                data-tone={tone}
-              >
-                <Icon name="ellipsis-h" />
-              </IconButton>
-            )}
-            items={menu}
-          />
-        )}
-        {/* Ao lado do balão: encaminhar, sempre à vista na foto, no vídeo e no documento, e reagir, com o mouse na linha. */}
-        {!picking && (reactable || (filled && onForward)) && (
-          <span className="wa-side">
-            {filled && onForward && (
-              <IconButton
-                label="Encaminhar"
-                size="icon-xs"
                 className="no-fill wa-mini-button"
-                onClick={() => onForward(message)}
+                onClick={run}
               >
-                <Icon name="share-alt" />
+                <Icon name={icon} />
               </IconButton>
-            )}
+            ))}
             {reactable && (
-              <span ref={anchor} className="wa-react">
+              <span ref={anchor} className="inline-flex">
                 <IconButton
                   label="Reagir"
+                  variant="ghost"
                   size="icon-xs"
                   className="no-fill wa-mini-button"
                   aria-expanded={!!reacting}

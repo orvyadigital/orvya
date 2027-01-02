@@ -13,22 +13,84 @@
   --wa-out: var(--identity-primary-100);
   --wa-blue: var(--identity-primary-600);
   --wa-picked: var(--identity-primary-50);
-  /* Nome de quem escreve no grupo: as cores dos avatares sem foto (ContactAvatar.tsx). */
-  --wa-name-blue: var(--color-blue-700);
-  --wa-name-green: var(--color-green-700);
-  --wa-name-amber: var(--color-amber-700);
-  --wa-name-red: var(--color-red-700);
-  --wa-name-slate: var(--color-slate-600);
+  /* Nome de quem escreve no grupo: a cor do avatar dele, mais escura. */
+  --wa-name-blue: var(--identity-avatar-blue-deep);
+  --wa-name-green: var(--identity-avatar-green-deep);
+  --wa-name-orange: var(--identity-avatar-orange-deep);
+  --wa-name-pink: var(--identity-avatar-pink-deep);
+  --wa-name-purple: var(--identity-avatar-purple-deep);
+  --wa-name-red: var(--identity-avatar-red-deep);
+  --wa-name-teal: var(--identity-avatar-teal-deep);
+  --wa-name-yellow: var(--identity-avatar-yellow-deep);
 }
 :root.dark .wa-chat {
   --wa-out: var(--identity-primary-dark-soft);
   --wa-blue: var(--identity-primary-400);
   --wa-picked: color-mix(in srgb, var(--identity-primary) 12%, var(--background));
-  --wa-name-blue: var(--color-blue-300);
-  --wa-name-green: var(--color-green-300);
-  --wa-name-amber: var(--color-amber-300);
-  --wa-name-red: var(--color-red-300);
-  --wa-name-slate: var(--color-slate-300);
+  --wa-name-blue: var(--identity-avatar-blue);
+  --wa-name-green: var(--identity-avatar-green);
+  --wa-name-orange: var(--identity-avatar-orange);
+  --wa-name-pink: var(--identity-avatar-pink);
+  --wa-name-purple: var(--identity-avatar-purple);
+  --wa-name-red: var(--identity-avatar-red);
+  --wa-name-teal: var(--identity-avatar-teal);
+  --wa-name-yellow: var(--identity-avatar-yellow);
+}
+/* Avatares sem foto (ContactAvatar.tsx): um fundo vivo por pessoa, com uma letra escura; no tema escuro, o inverso. Sem cor, o
+   cinza do que não é pessoa. O !important é pela regra geral dos avatares (rhea.css). */
+.wa-face[data-slot] {
+  background: var(--wa-face, color-mix(in srgb, var(--foreground) 12%, var(--background))) !important;
+  color: var(--foreground) !important;
+  font-weight: 600 !important;
+  line-height: 1;
+}
+.wa-face-blue {
+  --wa-face: var(--identity-avatar-blue);
+}
+.wa-face-green {
+  --wa-face: var(--identity-avatar-green);
+}
+.wa-face-orange {
+  --wa-face: var(--identity-avatar-orange);
+}
+.wa-face-pink {
+  --wa-face: var(--identity-avatar-pink);
+}
+.wa-face-purple {
+  --wa-face: var(--identity-avatar-purple);
+}
+.wa-face-red {
+  --wa-face: var(--identity-avatar-red);
+}
+.wa-face-teal {
+  --wa-face: var(--identity-avatar-teal);
+}
+.wa-face-yellow {
+  --wa-face: var(--identity-avatar-yellow);
+}
+:root.dark .wa-face-blue {
+  --wa-face: var(--identity-avatar-blue-deep);
+}
+:root.dark .wa-face-green {
+  --wa-face: var(--identity-avatar-green-deep);
+}
+:root.dark .wa-face-orange {
+  --wa-face: var(--identity-avatar-orange-deep);
+}
+:root.dark .wa-face-pink {
+  --wa-face: var(--identity-avatar-pink-deep);
+}
+:root.dark .wa-face-purple {
+  --wa-face: var(--identity-avatar-purple-deep);
+}
+:root.dark .wa-face-red {
+  --wa-face: var(--identity-avatar-red-deep);
+}
+:root.dark .wa-face-teal {
+  --wa-face: var(--identity-avatar-teal-deep);
+}
+:root.dark .wa-face-yellow {
+  --wa-face: var(--identity-avatar-yellow-deep);
 }
 .wa-page {
   isolation: isolate;
@@ -559,65 +621,67 @@
 }
 
 /*
- * Opções da mensagem: a seta no canto de cima, sem caixa. No texto, a cor do balão se desfaz por baixo dela, para cobrir as
- * letras; sobre a foto, o vídeo e a página do PDF, ela é branca, num escurecido que sai do canto; no resto, não tem nada
- * por baixo.
+ * Ações da mensagem: uma cápsula na borda de baixo do balão, com o mouse nele, que passa 12 px do lado de dentro da conversa. Num
+ * balão curto ela cresce para o meio, e não por cima do avatar: a largura sai do número de botões (`--wa-actions`).
  */
-.wa-chat .wa-menu {
+.wa-actions {
+  --wa-actions-end: max(0px, 100% + 12px - (var(--wa-actions, 1) * 26px + 8px));
   position: absolute;
-  top: 4px;
-  right: 5px;
-  z-index: 1;
-  width: 24px;
-  height: 24px;
-  isolation: isolate;
-  border: 0;
+  z-index: 3;
+  bottom: -14px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background-color: transparent;
+  background-color: var(--background);
+  box-shadow: 0 4px 8px color-mix(in srgb, black 15%, transparent);
   color: var(--foreground);
   opacity: 0;
-}
-.wa-chat .wa-menu:is(:hover, [aria-expanded='true']) {
-  background-color: var(--wa-button-hover);
-}
-.wa-chat .wa-menu[data-tone='text']::before {
-  position: absolute;
-  z-index: -1;
-  top: 1px;
-  right: 0;
-  width: 42px;
-  height: 27px;
-  background-image: radial-gradient(circle at 100% 0%, var(--wa-side) 40%, transparent 80%);
-  content: '';
   pointer-events: none;
 }
-.wa-bubble[data-side='in'] {
-  --wa-side: var(--wa-in);
+.wa-bubble[data-side='in'] > .wa-actions {
+  left: var(--wa-actions-end);
 }
-.wa-bubble[data-side='out'] {
-  --wa-side: var(--wa-out);
+.wa-bubble[data-side='out'] > .wa-actions {
+  right: var(--wa-actions-end);
 }
-.wa-chat :is(.wa-menu[data-tone='photo'], .wa-bubble:has(.wa-cover) .wa-menu[data-tone='file']) {
-  top: 6px;
-  right: 6px;
-  color: white;
+.wa-bubble:hover > .wa-actions,
+.wa-row[data-open] .wa-actions,
+.wa-actions:is(:has(:focus-visible), :has([aria-expanded='true'])) {
+  opacity: 1;
+  pointer-events: auto;
 }
-.wa-chat :is(.wa-menu[data-tone='photo'], .wa-bubble:has(.wa-cover) .wa-menu[data-tone='file'])::before {
-  position: absolute;
-  z-index: -1;
-  top: -3px;
-  right: -3px;
-  width: 156px;
-  height: 40px;
-  border-radius: 0 6px 0 0;
-  background-image: linear-gradient(
-    15deg,
-    transparent 45%,
-    color-mix(in srgb, black 12%, transparent) 70%,
-    color-mix(in srgb, black 33%, transparent)
-  );
-  content: '';
-  pointer-events: none;
+/* Com o mouse, o balão escurece um pouco. */
+@media (hover: hover) {
+  .wa-bubble:has(> .wa-actions):not([data-bare]):hover {
+    background-image: linear-gradient(
+      color-mix(in srgb, var(--foreground) 4%, transparent),
+      color-mix(in srgb, var(--foreground) 4%, transparent)
+    );
+  }
+}
+/* No toque não há hover: só as opções, à vista no canto de cima, com lugar próprio. As outras ações também estão nelas. */
+@media (pointer: coarse) {
+  .wa-bubble > .wa-actions[class] {
+    top: 4px;
+    right: 4px;
+    bottom: auto;
+    left: auto;
+    padding: 0;
+    border: 0;
+    background-color: color-mix(in srgb, var(--background) 70%, transparent);
+    box-shadow: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .wa-actions button:not(.wa-menu) {
+    display: none;
+  }
+  .wa-bubble[data-menu]:not([data-media]) {
+    padding-right: 40px;
+  }
 }
 @layer base {
   /* O desenho ocupa a caixa toda, sem o recuo que os ícones do app ganham a partir de 20 px. */
@@ -625,51 +689,6 @@
   .wa-chat .wa-last-icon > svg {
     width: 100% !important;
     height: 100% !important;
-  }
-}
-.wa-chat .wa-bubble:is(:hover, :has(:focus-visible)) .wa-menu,
-.wa-chat .wa-menu[aria-expanded='true'] {
-  opacity: 1;
-}
-/* No toque não há hover: a seta fica à vista, com lugar próprio. */
-@media (pointer: coarse) {
-  .wa-chat .wa-menu {
-    opacity: 1;
-  }
-  .wa-bubble[data-menu]:not([data-media]) {
-    padding-right: 32px;
-  }
-}
-
-/* Ao lado do balão: encaminhar, sempre à vista na mídia, e reagir, com o mouse na linha. Sem mouse ou sem espaço, os dois
-   ficam nas opções da mensagem. */
-.wa-side {
-  position: absolute;
-  top: 50%;
-  display: flex;
-  gap: 2px;
-  transform: translateY(-50%);
-}
-.wa-bubble[data-side='in'] > .wa-side {
-  left: calc(100% + 6px);
-}
-.wa-bubble[data-side='out'] > .wa-side {
-  right: calc(100% + 6px);
-  flex-direction: row-reverse;
-}
-.wa-react {
-  display: flex;
-}
-.wa-react > button {
-  opacity: 0;
-}
-.wa-row:is(:hover, [data-open]) .wa-react > button,
-.wa-react > button:focus-visible {
-  opacity: 1;
-}
-@media (max-width: 767px), (pointer: coarse) {
-  .wa-side button {
-    display: none;
   }
 }
 

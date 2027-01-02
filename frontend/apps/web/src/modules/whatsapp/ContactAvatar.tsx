@@ -1,39 +1,35 @@
 import { Avatar, Icon } from '@orvya/ui';
+import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import type { Conversation } from './api';
 import { contactInitials } from './format';
-import { toneOf } from './tones';
+import { faceClass } from './tones';
 import { useMedia, useSeen } from './useMedia';
 
-/** Fundo claro e letra escura da mesma cor, como no WhatsApp: cada conversa fica sempre com a sua. A ordem é a de tones.ts. */
-const COLORS = [
-  'bg-blue-100 text-blue-700',
-  'bg-green-100 text-green-700',
-  'bg-amber-100 text-amber-700',
-  'bg-red-100 text-red-700',
-  'bg-slate-200 text-slate-700',
-];
-const colorOf = (id: string) => COLORS[toneOf(id)];
-
-/** Cabeçalho, áudio, lista e o painel do contato: as proporções do WhatsApp Web, mais compactas. */
+/** Uma letra só, com metade do tamanho do avatar. */
 const SIZE = {
+  /** Nas caixas. */
+  mini: { box: 'size-4', text: 'text-[10px]', icon: 'size-2.5!' },
   /** Na lista e ao lado do balão. */
-  small: { box: 'size-6', text: 'text-[10px]', icon: 'size-3.5!' },
-  header: { box: 'size-9', text: 'text-[13px]', icon: 'size-4.5!' },
-  audio: { box: 'size-[55px]', text: 'text-lg', icon: 'size-7!' },
-  list: { box: 'size-10', text: 'text-sm', icon: 'size-5!' },
-  profile: { box: 'size-20', text: 'text-2xl', icon: 'size-9!' },
+  small: { box: 'size-6', text: 'text-sm', icon: 'size-3.5!' },
+  header: { box: 'size-8', text: 'text-base', icon: 'size-4.5!' },
+  list: { box: 'size-10', text: 'text-lg', icon: 'size-5!' },
+  card: { box: 'size-12', text: 'text-xl', icon: 'size-6!' },
+  audio: { box: 'size-[55px]', text: 'text-2xl', icon: 'size-7!' },
+  profile: { box: 'size-20', text: 'text-4xl', icon: 'size-9!' },
 };
+type Size = keyof typeof SIZE;
+const letterOf = (name: string | null | undefined) => [...(contactInitials(name ?? null) ?? '')][0];
 
 export type AvatarOf = Pick<Conversation, 'id' | 'contact' | 'profileName' | 'isGroup' | 'photoAt'>;
 
 interface Props {
   conversation: AvatarOf;
-  size?: keyof typeof SIZE;
+  size?: Size;
 }
 
 /**
- * Quem está do outro lado: a foto do perfil, que só os números por QR Code trazem, as iniciais do nome ou, só com o
+ * Quem está do outro lado: a foto do perfil, que só os números por QR Code trazem, a primeira letra do nome ou, só com o
  * telefone, o ícone de pessoa. O nome vem sempre ao lado.
  */
 export function ContactAvatar(props: Props) {
@@ -59,8 +55,29 @@ function Face({ conversation: c, size = 'header', src }: Props & { src?: string 
       decorative
       src={src}
       className={box}
-      icon={c.isGroup ? person : (contactInitials(c.contact?.name ?? c.profileName) ?? person)}
-      fallbackClassName={cn(colorOf(c.id), text)}
+      icon={c.isGroup ? person : (letterOf(c.contact?.name ?? c.profileName) ?? person)}
+      fallbackClassName={cn(faceClass(c.id), text)}
+    />
+  );
+}
+
+/** Pessoa do escritório ou de um cartão de contato: a letra e a cor dela. Sem nome, o ícone de quem enviou, em cinza. */
+export function NameAvatar({
+  name,
+  icon = 'user',
+  size = 'small',
+}: {
+  name?: string | null;
+  icon?: IconName;
+  size?: Size;
+}) {
+  const { box, text, icon: drawing } = SIZE[size];
+  return (
+    <Avatar
+      decorative
+      className={box}
+      icon={letterOf(name) ?? <Icon name={icon} className={drawing} />}
+      fallbackClassName={cn(faceClass(name), text)}
     />
   );
 }

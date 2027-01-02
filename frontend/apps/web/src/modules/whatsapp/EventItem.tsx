@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Avatar, Icon, IconButton, useConfirm, useToast } from '@orvya/ui';
+import { Icon, IconButton, useConfirm, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { keys, type ConversationEvent } from './api';
+import { NameAvatar } from './ContactAvatar';
 import { hour } from './format';
 import { FormattedText } from './FormattedText';
 import { eventText } from './timeline';
@@ -47,20 +48,22 @@ export function EventItem({ event, conversationId }: { event: ConversationEvent;
           Nota interna · <time dateTime={event.at}>{hour(event.at)}</time>
         </span>
         {event.canDelete && (
-          <IconButton
-            label="Apagar nota"
-            variant="ghost"
-            size="icon-xs"
-            className="no-fill wa-menu"
-            disabled={remove.isPending}
-            onClick={() => void ask()}
-          >
-            <Icon name="trash-alt" />
-          </IconButton>
+          <span className="wa-actions">
+            <IconButton
+              label="Apagar nota"
+              variant="ghost"
+              size="icon-xs"
+              className="no-fill wa-mini-button wa-menu"
+              disabled={remove.isPending}
+              onClick={() => void ask()}
+            >
+              <Icon name="trash-alt" />
+            </IconButton>
+          </span>
         )}
       </div>
       <span aria-hidden className="wa-author">
-        <Avatar decorative className="size-6" fallbackClassName="text-[10px]" name={author} />
+        <NameAvatar name={author} />
       </span>
     </div>
   );
