@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
+import { Icon } from '@orvya/ui';
 import { SideNavGroup, SideNavLayout, SideNavLink, SideNavList } from '@/components/SideNav';
 import { configKey, pinItem, placeItem } from '@/layouts/navLayout';
 import { useNavLayout } from '@/layouts/useNavLayout';
@@ -55,12 +56,13 @@ function SettingsNav({
   const [nav, saveNav] = useNavLayout();
   return (
     <SideNavList id="settings" label="Seções das configurações">
-      <SideNavLink to={SETTINGS_HOME} label="Início" current={home} />
+      <SideNavLink to={SETTINGS_HOME} label="Início" icon={<Icon name="home" />} current={home} />
       {groups.map((group) => (
         <SideNavGroup
           key={group.key}
           id={`settings-${group.key}`}
           label={group.label}
+          icon={<Icon name={group.icon} />}
           current={group.items.some((item) => item.key === current)}
         >
           {group.items.map((item) => {
@@ -71,7 +73,6 @@ function SettingsNav({
                 <SideNavLink
                   to={item.to}
                   label={item.label}
-                  icon={item.icon}
                   current={item.key === current}
                   pin={{
                     pinned,

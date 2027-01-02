@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Counter, Dropdown, Icon, IconButton } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { sidebarNavigationItemClass } from '@orvya/ui/shadcn/sidebar';
+import { SideNavGroup, SideNavList } from '@/components/SideNav';
 import { usePerms } from '@/lib/auth';
-import { useStoredFlag } from '@/lib/storedFlag';
 import { TagDot } from '@/modules/tags/TagChips';
 import type { Summary } from './api';
 import { NameAvatar } from './ContactAvatar';
@@ -75,7 +75,7 @@ export function InboxNav({
           </IconButton>
         )}
       </header>
-      <nav aria-label="Caixas" className="side-nav-list">
+      <SideNavList id="inbox" label="Caixas">
         <button type="button" className={`${BOX} mb-2`} onClick={onSearch}>
           <Icon name="search" aria-hidden />
           <span className="min-w-0 flex-1 truncate">Pesquisar</span>
@@ -98,54 +98,80 @@ export function InboxNav({
             onClick={() => onGo(view({ box: b.value }))}
           />
         ))}
-        <Section id="teams" title="Equipes" hidden={!summary.teams?.length}>
+        <Section
+          id="teams"
+          title="Equipes"
+          icon="users"
+          current={!!state.teamId}
+          hidden={!summary.teams?.length}
+        >
           {summary.teams?.map((t) => (
-            <BoxItem
-              key={t.id}
-              label={t.name}
-              icon={<Icon name="users" aria-hidden />}
-              count={t.open}
-              current={state.teamId === t.id}
-              onClick={() => onGo(view({ teamId: t.id }))}
-            />
+            <li key={t.id}>
+              <BoxItem
+                label={t.name}
+                count={t.open}
+                current={state.teamId === t.id}
+                onClick={() => onGo(view({ teamId: t.id }))}
+              />
+            </li>
           ))}
         </Section>
-        <Section id="people" title="Pessoas" hidden={(summary.people?.length ?? 0) < 2}>
+        <Section
+          id="people"
+          title="Pessoas"
+          icon="user"
+          current={!!state.assignedToId}
+          hidden={(summary.people?.length ?? 0) < 2}
+        >
           {summary.people?.map((p) => (
-            <BoxItem
-              key={p.id}
-              label={p.name}
-              icon={<NameAvatar name={p.name} size="mini" />}
-              count={p.open}
-              current={state.assignedToId === p.id}
-              onClick={() => onGo(view({ assignedToId: p.id }))}
-            />
+            <li key={p.id}>
+              <BoxItem
+                label={p.name}
+                icon={<NameAvatar name={p.name} size="mini" />}
+                count={p.open}
+                current={state.assignedToId === p.id}
+                onClick={() => onGo(view({ assignedToId: p.id }))}
+              />
+            </li>
           ))}
         </Section>
         {/* As etiquetas são as do escritório, e aqui aparecem as que têm alguma conversa. */}
-        <Section id="tags" title="Etiquetas" hidden={!summary.lists?.length}>
+        <Section
+          id="tags"
+          title="Etiquetas"
+          icon="tag"
+          current={!!state.tagId}
+          hidden={!summary.lists?.length}
+        >
           {summary.lists?.map((t) => (
-            <BoxItem
-              key={t.id}
-              label={t.name}
-              icon={<TagDot color={t.color} />}
-              current={state.tagId === t.id}
-              onClick={() => onGo(view({ tagId: t.id }))}
-            />
+            <li key={t.id}>
+              <BoxItem
+                label={t.name}
+                icon={<TagDot color={t.color} />}
+                current={state.tagId === t.id}
+                onClick={() => onGo(view({ tagId: t.id }))}
+              />
+            </li>
           ))}
         </Section>
-        <Section id="numbers" title="Números" hidden={!numbers.length}>
+        <Section
+          id="numbers"
+          title="Números"
+          icon="mobile"
+          current={!!state.connectionId}
+          hidden={!numbers.length}
+        >
           {numbers.map((n) => (
-            <BoxItem
-              key={n.id}
-              label={n.name}
-              icon={<Icon name="mobile" aria-hidden />}
-              current={state.connectionId === n.id}
-              onClick={() => onGo(view({ connectionId: n.id }))}
-            />
+            <li key={n.id}>
+              <BoxItem
+                label={n.name}
+                current={state.connectionId === n.id}
+                onClick={() => onGo(view({ connectionId: n.id }))}
+              />
+            </li>
           ))}
         </Section>
-      </nav>
+      </SideNavList>
       <footer className="side-nav-foot">
         <Dropdown
           trigger={(p) => (
@@ -193,7 +219,7 @@ function BoxItem({
   onClick,
 }: {
   label: string;
-  icon: ReactNode;
+  icon?: ReactNode;
   count?: number;
   current: boolean;
   onClick: () => void;
@@ -207,36 +233,27 @@ function BoxItem({
   );
 }
 
-/** Recolhida ou aberta, lembrada neste navegador. */
+/** Um grupo de caixas, que abre no próprio lugar. */
 function Section({
   id,
   title,
+  icon,
+  current,
   hidden,
   children,
 }: {
   id: string;
   title: string;
+  icon: IconName;
+  /** A caixa aberta é deste grupo. */
+  current: boolean;
   hidden: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useStoredFlag(`orvya.whatsapp.section.${id}`, id === 'teams' || id === 'tags');
-  const listId = `wa-section-${id}`;
   if (hidden) return null;
   return (
-    <section aria-label={title} className="shrink-0 pt-3 pb-1">
-      <button
-        type="button"
-        className="sidebar-nav-label w-full cursor-pointer justify-between"
-        aria-expanded={open}
-        aria-controls={listId}
-        onClick={() => setOpen(!open)}
-      >
-        {title}
-        <Icon name={open ? 'angle-down' : 'angle-right'} className="size-4" aria-hidden />
-      </button>
-      <div id={listId} hidden={!open} className={open ? 'mt-2 ml-1 flex flex-col gap-1' : undefined}>
-        {children}
-      </div>
-    </section>
+    <SideNavGroup id={`inbox-${id}`} label={title} icon={<Icon name={icon} />} current={current}>
+      {children}
+    </SideNavGroup>
   );
 }

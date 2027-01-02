@@ -45,7 +45,7 @@ function open(path: string, page: ReactNode = <p>Conteúdo</p>) {
 }
 const menu = () => within(screen.getByRole('navigation', { name: 'Seções das configurações' }));
 
-it('o menu abre o grupo da página, marca o item e os outros grupos abrem no próprio lugar', () => {
+it('o menu abre o grupo da página, marca o item, e abrir outro grupo recolhe o que estava aberto', () => {
   open('/app/config/office');
   expect(menu().getByRole('link', { name: 'Início' }).getAttribute('href')).toBe('/app/config');
   expect(menu().getByRole('link', { name: 'Geral' }).getAttribute('aria-current')).toBe('page');
@@ -58,8 +58,9 @@ it('o menu abre o grupo da página, marca o item e os outros grupos abrem no pr�
   expect(menu().getByRole('link', { name: 'Centros de custo' }).getAttribute('href')).toBe(
     '/app/config/finance/cost-centers',
   );
-  // O grupo da página continua aberto.
-  expect(menu().getByRole('link', { name: 'Geral' })).toBeTruthy();
+  expect(menu().queryByRole('link', { name: 'Geral' })).toBeNull();
+  fireEvent.click(group);
+  expect(group.getAttribute('aria-expanded')).toBe('false');
 });
 
 it('o botão do cabeçalho recolhe o menu e o mostra de novo', () => {

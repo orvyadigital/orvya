@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Icon, IconButton, PageTitle } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
@@ -13,9 +13,9 @@ import { useMediaQuery } from '@/modules/matters/useMediaQuery';
 const WIDE = '(min-width: 1024px)';
 
 /**
- * Cada página monta a moldura de novo: os grupos que a pessoa abriu e a rolagem da lista ficam aqui, até recarregar o app.
+ * Cada página monta a moldura de novo: o grupo aberto de cada menu e a rolagem da lista ficam aqui, até recarregar o app.
  */
-const openGroups = new Map<string, boolean>();
+const openGroups = new Map<string, string | null>();
 const scrolls = new Map<string, number>();
 
 /**
@@ -143,8 +143,18 @@ export function SideNavLayout({
   );
 }
 
-/** A lista do menu, que rola e volta a onde estava ao trocar de página. */
+const OpenGroup = createContext<{ open: string | null; setOpen: (group: string | null) => void }>({
+  open: null,
+  setOpen: () => {},
+});
+
+/** A lista do menu, que rola e volta a onde estava ao trocar de página. Só um grupo fica aberto por vez. */
 export function SideNavList({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(() => openGroups.get(id) ?? null);
+  const change = (group: string | null) => {
+    openGroups.set(id, group);
+    setOpen(group);
+  };
   return (
     <nav
       aria-label={label}
@@ -154,63 +164,59 @@ export function SideNavList({ id, label, children }: { id: string; label: string
       onScroll={(event) => scrolls.set(id, event.currentTarget.scrollTop)}
       className="side-nav-list"
     >
-      {children}
+      <OpenGroup.Provider value={{ open, setOpen: change }}>{children}</OpenGroup.Provider>
     </nav>
   );
 }
 
-/** Grupo que abre os itens no próprio lugar; o da página aberta começa aberto. */
+/**
+ * Grupo que abre os itens no próprio lugar, no desenho do Atende (02/01/2027, pedido do dono): o ícone, o nome e a seta, que gira;
+ * embaixo, os itens, presos a uma linha sob o ícone. Começa recolhido, e só o da página aberta abre sozinho. Abrir um recolhe o
+ * que estava aberto.
+ */
 export function SideNavGroup({
   id,
   label,
   icon,
   action,
   current,
-  defaultOpen = false,
   children,
 }: {
   id: string;
   label: string;
-  /** Com ícone, os itens (`nested`) ficam recuados, presos a uma linha. */
-  icon?: ReactNode;
+  icon: ReactNode;
   /** Botão antes da seta (ex.: o "+" que cadastra). */
   action?: ReactNode;
   /** A página aberta é deste grupo. */
   current: boolean;
-  /** Aberto até a pessoa fechar. */
-  defaultOpen?: boolean;
+  /** Cada item num `<li>`. */
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(() => current || (openGroups.get(id) ?? defaultOpen));
-  useEffect(() => {
-    if (current) setOpen(true);
-  }, [current]);
+  const group = useContext(OpenGroup);
+  const open = group.open === id;
+  useLayoutEffect(() => {
+    if (current) group.setOpen(id);
+    // Só quando a página entra no grupo: depois disso, a pessoa pode recolhê-lo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, id]);
   const listId = `side-nav-${id}`;
   return (
-    <section aria-label={label} className="shrink-0 pt-2">
-      <div className="relative">
+    <section aria-label={label} className="shrink-0">
+      <div className="side-nav-group">
         <button
           type="button"
-          className={cn('sidebar-nav-label w-full cursor-pointer gap-2', icon && 'side-nav-parent')}
+          className="sidebar-nav-label w-full cursor-pointer"
           aria-expanded={open}
           aria-controls={listId}
-          onClick={() => {
-            openGroups.set(id, !open);
-            setOpen(!open);
-          }}
+          onClick={() => group.setOpen(open ? null : id)}
         >
           {icon}
-          <span className={cn('min-w-0 flex-1 truncate text-left', !!action && 'pr-8')}>{label}</span>
-          <Icon name={open ? 'angle-down' : 'angle-right'} className="size-4 shrink-0" aria-hidden />
+          <span className={cn('min-w-0 flex-1 truncate text-left', !!action && 'pr-7')}>{label}</span>
+          <Icon name="angle-down" className="side-nav-chevron" aria-hidden />
         </button>
         {action && <div className="side-nav-action">{action}</div>}
       </div>
-      <ul
-        id={listId}
-        aria-label={label}
-        hidden={!open}
-        className={cn('m-0 list-none p-0', icon && 'side-nav-nested')}
-      >
+      <ul id={listId} aria-label={label} hidden={!open} className="side-nav-nested">
         {children}
       </ul>
     </section>
@@ -222,13 +228,12 @@ export interface SideNavPin {
   toggle: () => void;
 }
 
-/** Item do menu (app-rhea.css). Sem `icon`, é um item solto, no peso dos títulos dos grupos. Com `pin`, pode ser fixado no menu principal. */
+/** Item do menu (app-rhea.css). Dentro de um grupo, sem ícone. Com `pin`, pode ser fixado no menu principal. */
 export function SideNavLink({
   to,
   label,
   icon,
   count,
-  nested,
   current,
   pin,
 }: {
@@ -237,8 +242,6 @@ export function SideNavLink({
   icon?: ReactNode;
   /** Quantidade, à direita; mostra também o zero. */
   count?: number;
-  /** Item de um grupo com ícone: no peso normal, mesmo sem ícone próprio. */
-  nested?: boolean;
   current: boolean;
   pin?: SideNavPin;
 }) {
@@ -251,7 +254,6 @@ export function SideNavLink({
         className={cn(
           sidebarNavigationItemClass,
           'no-underline',
-          !icon && !nested && 'side-nav-top',
           pin && 'group-focus-within/side:pr-8! group-hover/side:pr-8! pointer-coarse:pr-8!',
         )}
       >

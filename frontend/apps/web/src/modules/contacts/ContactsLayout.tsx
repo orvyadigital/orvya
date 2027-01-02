@@ -82,6 +82,7 @@ function ContactsMenu() {
       <SideNavLink
         to={segmentHref()}
         label="Todos os contatos"
+        icon={<Icon name="contact-book" />}
         count={counts?.total}
         current={inMenu && !kind}
       />
@@ -92,9 +93,9 @@ function ContactsMenu() {
           label={group.label}
           icon={<Icon name={group.icon} />}
           current={inMenu && kind === group.kind}
-          defaultOpen
           action={
             <CircleIconButton
+              plain
               size="icon-xs"
               label={group.add}
               onClick={() => navigate(`/app/contacts/new?kind=${group.kind}`)}
@@ -106,7 +107,6 @@ function ContactsMenu() {
           {ROLES.map((role) => (
             <li key={role.label}>
               <SideNavLink
-                nested
                 to={segmentHref({
                   kind: group.kind,
                   ...(role.isClient ? { isClient: role.isClient } : {}),
@@ -125,12 +125,10 @@ function ContactsMenu() {
           label="Segmentos salvos"
           icon={<Icon name="star" />}
           current={openSaved}
-          defaultOpen
         >
           {saved.map((segment) => (
             <li key={segment.id}>
               <SideNavLink
-                nested
                 to={savedSegmentHref(segment)}
                 label={segment.name}
                 current={segment.id === view}

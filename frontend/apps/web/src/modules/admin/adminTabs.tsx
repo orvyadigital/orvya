@@ -52,6 +52,8 @@ export type SettingsTone = 'primary' | 'success' | 'warning' | 'neutral';
 export interface SettingsGroup {
   key: string;
   label: string;
+  /** No menu, ao lado do nome; os ícones dos itens ficam no Início e no menu principal. */
+  icon: IconName;
   /** Cor do quadrado do ícone nos cartões do Início. */
   tone: SettingsTone;
   items: SettingsItem[];
@@ -96,6 +98,7 @@ export function useSettingsGroups(): SettingsGroup[] {
     {
       key: 'office',
       label: 'Escritório',
+      icon: 'building',
       tone: 'primary',
       items: [
         {
@@ -173,6 +176,7 @@ export function useSettingsGroups(): SettingsGroup[] {
     {
       key: 'billing',
       label: 'Assinatura',
+      icon: 'credit-card',
       tone: 'success',
       items: [
         {
@@ -198,6 +202,7 @@ export function useSettingsGroups(): SettingsGroup[] {
     {
       key: 'inbox',
       label: 'Caixa de entrada',
+      icon: 'inbox',
       tone: 'warning',
       items: [
         ...integration('whatsapp'),
@@ -215,6 +220,7 @@ export function useSettingsGroups(): SettingsGroup[] {
     {
       key: 'work',
       label: 'Processos e agenda',
+      icon: 'folder',
       tone: 'primary',
       items: [
         {
@@ -255,6 +261,7 @@ export function useSettingsGroups(): SettingsGroup[] {
     {
       key: 'documents',
       label: 'Documentos',
+      icon: 'file-alt',
       tone: 'success',
       items: [
         {
@@ -280,6 +287,7 @@ export function useSettingsGroups(): SettingsGroup[] {
     {
       key: 'finance',
       label: 'Financeiro',
+      icon: 'dollar-sign',
       tone: 'warning',
       items: [
         {
@@ -324,6 +332,7 @@ export function useSettingsGroups(): SettingsGroup[] {
     {
       key: 'ai',
       label: `${ia} e automação`,
+      icon: 'sparkles',
       tone: 'primary',
       items: [
         {
@@ -372,6 +381,7 @@ export function useSettingsGroups(): SettingsGroup[] {
     {
       key: 'integrations',
       label: 'Integrações',
+      icon: 'plug',
       tone: 'success',
       items: [
         {
@@ -391,6 +401,7 @@ export function useSettingsGroups(): SettingsGroup[] {
     {
       key: 'data',
       label: 'Dados',
+      icon: 'database',
       tone: 'neutral',
       items: [
         {
@@ -414,6 +425,7 @@ export function useSettingsGroups(): SettingsGroup[] {
     {
       key: 'me',
       label: 'Pessoal',
+      icon: 'user',
       tone: 'neutral',
       items: [
         {
