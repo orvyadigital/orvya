@@ -11,6 +11,7 @@ const SECRET_PATHS = [
   '/api/v1/ical/',
   '/api/v1/webhooks/efi/tenant/',
   '/api/v1/auth/invite/',
+  '/api/v1/me/devices/',
 ];
 
 const format = (config: string) => /^log_format orvya_safe (.+);$/m.exec(config)?.[1] ?? '';
@@ -47,17 +48,22 @@ describe.each(CONFIGS)('logs do nginx em %s', (name) => {
     if (path.startsWith('/api/')) expect(location?.body).toContain('set $php app:9000;');
   });
 
-  // A volta do "Conectar com ODSign" leva o código de autorização e o state na query: fora do error_log, e o access_log
-  // grava só o caminho.
-  it('não grava a volta do ODSign (code e state) no error_log', () => {
-    const location = silent.find(({ re }) => re.test('/api/v1/odsign/oauth/callback'));
-    expect(location).toBeDefined();
+  // A volta do "Conectar com ODSign" e a dos logins levam o código de autorização e o state na query, e o descadastro, o
+  // token: fora do error_log, e o access_log grava só o caminho.
+  it.each([
+    '/api/v1/odsign/oauth/callback',
+    '/api/v1/auth/google/callback',
+    '/api/v1/auth/microsoft/callback',
+    '/api/v1/email/unsubscribe',
+  ])('não grava a query de %s no error_log', (path) => {
+    const location = silent.find(({ re }) => re.test(path));
+    expect(location, path).toBeDefined();
     expect(location?.body).toContain('set $php app:9000;');
     expect(format(config)).not.toMatch(/\$(args|query_string|request_uri)\b/);
   });
 
   it('mantém no error_log as rotas sem token', () => {
-    for (const uri of ['/api/v1/matters', '/api/v1/odsign/envelopes', '/login', '/'])
+    for (const uri of ['/api/v1/matters', '/api/v1/odsign/envelopes', '/api/v1/me/devices', '/login', '/'])
       expect(
         silent.some(({ re }) => re.test(uri)),
         uri,
