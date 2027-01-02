@@ -157,6 +157,7 @@ final class Schemas
             'search' => Z::string()->optional(),
             'letter' => Z::string()->optional()->transform(static fn ($v) => $v !== null && preg_match('/^[a-zA-Z]$/D', $v) ? strtoupper($v) : Z::undefined()),
             'isClient' => $boolish,
+            'kind' => Z::enum(['PERSON', 'COMPANY'])->optional(),
             'notifications' => Z::enum(['ALL', 'WITH', 'WITHOUT'])->optional(),
             'notificationType' => Z::string()->optional(),
             'ids' => $strArray,

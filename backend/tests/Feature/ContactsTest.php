@@ -44,6 +44,31 @@ class ContactsTest extends TestCase
         $this->assertArrayNotHasKey('createdById', $list->json('items.0'));
     }
 
+    public function test_segmentos_contam_e_filtram_pessoas_e_empresas(): void
+    {
+        ['client' => $c] = $this->createTenantWithOwner();
+        ['client' => $other] = $this->createTenantWithOwner();
+        $add = static fn ($client, string $name, string $kind, bool $isClient) => $client->post('/contacts', ['name' => $name, 'kind' => $kind, 'isClient' => $isClient])->assertStatus(201)->json('id');
+        $add($c, 'Ana', 'PERSON', true);
+        $add($c, 'Bruno', 'PERSON', false);
+        $deleted = $add($c, 'Carla', 'PERSON', false);
+        $add($c, 'Delta Ltda', 'COMPANY', true);
+        $add($other, 'De outro escritório', 'COMPANY', true);
+        $c->delete("/contacts/$deleted");
+
+        $this->assertSame([
+            'total' => 3,
+            'people' => ['total' => 2, 'clients' => 1, 'contacts' => 1],
+            'companies' => ['total' => 1, 'clients' => 1, 'contacts' => 0],
+        ], $c->get('/contacts/segments')->assertOk()->json());
+
+        $names = static fn (string $query) => array_column($c->get("/contacts?$query")->assertOk()->json('items'), 'name');
+        $this->assertSame(['Ana', 'Bruno'], $names('kind=PERSON'));
+        $this->assertSame(['Ana'], $names('kind=PERSON&isClient=true'));
+        $this->assertSame(['Delta Ltda'], $names('kind=COMPANY'));
+        $c->get('/contacts?kind=OUTRO')->assertStatus(422);
+    }
+
     public function test_inscricao_estadual_da_pessoa_juridica_e_gravada(): void
     {
         ['client' => $c] = $this->createTenantWithOwner();

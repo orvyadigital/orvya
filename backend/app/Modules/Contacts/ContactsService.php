@@ -109,6 +109,10 @@ class ContactsService
             $conds[] = '"isClient" = ?';
             $bindings[] = $q['isClient'] ? 'true' : 'false';
         }
+        if (! empty($q['kind'])) {
+            $conds[] = 'kind::text = ?';
+            $bindings[] = $q['kind'];
+        }
         $notification = 'SELECT 1 FROM "ContactNotification" n WHERE n."tenantId" = ? AND n."contactId" = "Contact".id AND n."isActive" = true';
         if (($q['notifications'] ?? null) === 'WITHOUT') {
             $conds[] = "NOT EXISTS ($notification)";
@@ -181,6 +185,30 @@ class ContactsService
         })->all();
 
         return Pagination::toPage($items, $offset, $q['limit'], $total) + ['totalAll' => $all, 'sorts' => self::SORTS];
+    }
+
+    /**
+     * Quantos contatos há em cada segmento do menu: pessoas e empresas, e quantos de cada são clientes.
+     *
+     * @return array{total: int, people: array{total: int, clients: int, contacts: int}, companies: array{total: int, clients: int, contacts: int}}
+     */
+    public function segments(): array
+    {
+        $empty = ['total' => 0, 'clients' => 0, 'contacts' => 0];
+        $out = ['total' => 0, 'people' => $empty, 'companies' => $empty];
+        $rows = Db::tx(static fn () => Db::app()->select(
+            'SELECT kind::text AS kind, "isClient" AS client, count(*) AS total FROM "Contact" WHERE "tenantId" = ? AND "deletedAt" IS NULL GROUP BY kind, "isClient"',
+            [Ctx::tenantId()],
+        ));
+        foreach ($rows as $row) {
+            $group = $row->kind === 'COMPANY' ? 'companies' : 'people';
+            $total = (int) $row->total;
+            $out['total'] += $total;
+            $out[$group]['total'] += $total;
+            $out[$group][$row->client ? 'clients' : 'contacts'] += $total;
+        }
+
+        return $out;
     }
 
     private function findOr404(string $id): Contact

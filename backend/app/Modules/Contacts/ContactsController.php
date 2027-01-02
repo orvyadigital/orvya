@@ -20,6 +20,12 @@ class ContactsController extends Controller
         return $this->svc->list($this->query(Schemas::query()));
     }
 
+    /** Quantidades do menu de Contatos. */
+    public function segments()
+    {
+        return $this->svc->segments();
+    }
+
     public function export()
     {
         return Http::sendFile($this->svc->exportXlsx($this->query(Schemas::query())), 'contatos-'.Http::stamp().'.xlsx', Http::XLSX);
