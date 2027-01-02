@@ -9,7 +9,9 @@ use App\Core\Shared\Validators;
 use App\Models\Activity;
 use App\Models\Membership;
 use App\Models\OutboundMessage;
+use App\Models\Publication;
 use App\Models\PublicationSearch;
+use App\Modules\Alerts\AlertMail;
 use App\Modules\Alerts\AlertsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -167,6 +169,28 @@ class AlertMailTest extends TestCase
         $this->assertLessThan(100_000, strlen($html));
         $this->assertStringContainsString('Texto resumido por ser longo demais para o e-mail. Leia a íntegra no Orvya.', $html);
         $this->assertStringContainsString('Publicações recebidas (3)', $html);
+    }
+
+    public function test_muitas_publicacoes_trazem_o_total_e_o_texto_so_das_que_cabem(): void
+    {
+        ['user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $this->userPreferences($user->id);
+        $ids = [];
+        foreach (range(1, 22) as $i) {
+            $ids[] = Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'DJEN', 'journal' => 'TJSP', 'content' => "Intimação $i.", 'publishedAt' => Carbon::parse('2026-12-10T15:00:00Z')])->id;
+        }
+        $input = [
+            'tenantId' => $tenant->id, 'category' => 'PUBLICATION', 'prefKey' => 'publications', 'email' => true,
+            'title' => '22 novas publicações recebidas', 'link' => '/app/publications', 'publicationIds' => $ids,
+        ];
+        // O texto das demais nem é lido do banco: a captura pode trazer milhares de uma vez.
+        $this->assertCount(20, app(AlertMail::class)->prepare($input, $tenant->id, 'admin')['publications']);
+
+        app(AlertsService::class)->notify($user->id, $input);
+
+        $html = (string) $this->mails($user->email, 'alert.publication')->sole()->payload['html'];
+        $this->assertStringContainsString('Publicações recebidas (22)', $html);
+        $this->assertStringContainsString('Mais 2 publicações não couberam neste e-mail. Veja em Publicações, no Orvya.', $html);
     }
 
     public function test_tarefas_atrasadas_listam_as_atividades_vencidas(): void

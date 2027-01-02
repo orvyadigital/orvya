@@ -90,17 +90,13 @@ describe('forEachCommunicationPage acima do teto de 10.000', () => {
       Array.from({ length: 100 }, (_, i) => ({ id: d * 100 + i + 1, day, court: 'TJPR' })),
     );
     const seen: number[] = [];
-    const completed: string[] = [];
     await forEachCommunicationPage(
       { numeroOab: '94049', ufOab: 'PR', siglaTribunal: 'TJPR', dataDisponibilizacaoFim: '2026-11-01' },
-      { priority: 'HIGH', waitPause: true, onDayComplete: (day) => void completed.push(day) },
+      { priority: 'HIGH', waitPause: true },
       async (items) => void seen.push(...items.map((item) => item.id)),
     );
     expect(seen).toHaveLength(22_000);
     expect(new Set(seen).size).toBe(22_000);
-    // Ordem cronológica das partes, e o último dia confirmado é o fim do período.
-    expect([...completed].sort()).toEqual(completed);
-    expect(completed.at(-1)).toBe('2026-11-01');
     // Bem menos consultas que dia a dia (o período começa em 0001).
     expect(queries.length).toBeLessThan(300);
   });
@@ -128,5 +124,72 @@ describe('forEachCommunicationPage acima do teto de 10.000', () => {
         async () => undefined,
       ),
     ).rejects.toThrow(/incompleta/);
+  });
+});
+
+describe('leitura em partes, que pode parar e continuar', () => {
+  const bank = { nomeParte: 'Banco', dataDisponibilizacaoFim: '2026-12-15' };
+
+  it('confirma cada parte em ordem, e a interrompida continua do dia seguinte', async () => {
+    // 3.000 comunicações em 15 dias: cabem no teto, em 30 páginas.
+    dataset = days('2026-12-01', 15).flatMap((day, d) =>
+      Array.from({ length: 200 }, (_, i) => ({ id: d * 200 + i + 1, day, court: 'TJPR' })),
+    );
+    const seen: number[] = [];
+    const confirmed: string[] = [];
+    let pages = 0;
+    const read = (from: string) =>
+      forEachCommunicationPage(
+        { ...bank, dataDisponibilizacaoInicio: from },
+        {
+          priority: 'LOW',
+          beforeRequest: async () => {
+            if (++pages === 12) throw new Error('Fim da vez');
+          },
+          onPart: async (court, day) => void confirmed.push(`${court} ${day}`),
+        },
+        async (items) => void seen.push(...items.map((item) => item.id)),
+      );
+    await expect(read('2026-12-01')).rejects.toThrow('Fim da vez');
+    // Quatro dias confirmados e uma página do quinto, que será lida de novo.
+    expect(confirmed).toEqual(['* 2026-12-04']);
+    expect(seen).toHaveLength(900);
+    await read('2026-12-05');
+    expect([...confirmed].sort()).toEqual(confirmed);
+    expect(confirmed.at(-1)).toBe('* 2026-12-15');
+    expect(new Set(seen).size).toBe(3_000);
+  });
+
+  it('o dia acima do teto num tribunal chega marcado, e os dias seguintes são lidos', async () => {
+    dataset = [
+      ...Array.from({ length: 10_500 }, (_, i) => ({ id: i + 1, day: '2026-12-14', court: 'TJPR' })),
+      ...Array.from({ length: 50 }, (_, i) => ({ id: 20_000 + i, day: '2026-12-14', court: 'TJSP' })),
+      { id: 30_000, day: '2026-12-15', court: 'TJPR' },
+    ];
+    const read = async (through: Record<string, string>) => {
+      const parts: [string, string, boolean][] = [];
+      const seen = new Set<number>();
+      await forEachCommunicationPage(
+        { ...bank, dataDisponibilizacaoInicio: '2026-12-14' },
+        {
+          priority: 'LOW',
+          courts: ['TJPR', 'TJSP'],
+          onWarning: () => undefined,
+          onPart: async (...part) => void parts.push(part),
+          through,
+        },
+        async (items) => items.forEach((item) => seen.add(item.id)),
+      );
+      return { parts, seen: seen.size };
+    };
+    expect(await read({})).toEqual({
+      parts: [['TJPR', '2026-12-14', true], ['TJSP', '2026-12-14', false], ['*', '2026-12-14', false], ['*', '2026-12-15', false]],
+      seen: 10_051,
+    });
+    // Parada no meio do dia dividido: o tribunal já lido não é pedido de novo.
+    expect(await read({ TJPR: '2026-12-14' })).toEqual({
+      parts: [['TJSP', '2026-12-14', false], ['*', '2026-12-14', false], ['*', '2026-12-15', false]],
+      seen: 51,
+    });
   });
 });

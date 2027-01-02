@@ -28,11 +28,14 @@ use Throwable;
  */
 class PublicationCaptureAlerts
 {
-    public function __construct(private AlertsService $alerts) {}
+    /** Publicações por transação: a primeira leitura de um nome muito citado põe dezenas de milhares na fila de uma vez. */
+    private const BLOCK = 5_000;
+
+    public function __construct(private AlertsService $alerts, private int $block = self::BLOCK) {}
 
     /**
-     * Entrega o que está na fila, um escritório por transação: os avisos e a saída da fila entram no mesmo commit. O
-     * escritório cuja entrega falhar continua na fila para a próxima rodada, sem prender os demais.
+     * Entrega o que está na fila, um escritório (e, na fila grande, um bloco) por transação: os avisos e a saída da fila
+     * entram no mesmo commit. O escritório cuja entrega falhar continua na fila para a próxima rodada, sem prender os demais.
      */
     public function deliver(): void
     {
@@ -51,9 +54,17 @@ class PublicationCaptureAlerts
     {
         // Quem segue o processo é avisado pelo vínculo: ele precisa existir mesmo que a rodada tenha caído antes de fazê-lo.
         PublicationLink::linkPublicationsToMatters($tenantId);
+        do {
+            $delivered = $this->deliverBlock($tenantId);
+        } while ($delivered === $this->block);
+    }
+
+    /** @return int quantas saíram da fila */
+    private function deliverBlock(string $tenantId): int
+    {
         $afterCommit = [];
-        Db::adminTx(function () use ($tenantId, &$afterCommit) {
-            $rows = Publication::admin()->where('tenantId', $tenantId)->where('alertPending', true)->orderBy('id')->lockForUpdate()
+        $delivered = Db::adminTx(function () use ($tenantId, &$afterCommit): int {
+            $rows = Publication::admin()->where('tenantId', $tenantId)->where('alertPending', true)->orderBy('id')->limit($this->block)->lockForUpdate()
                 ->get(['id', 'status', 'searchId', 'matterId', 'cnjNumber', 'treatedById', 'canceledAt', 'cancelReason', 'alertUserIds', 'alertedUserIds']);
             $told = $this->announce($tenantId, $rows->where('status', 'RECEIVED')->whereNull('canceledAt'), $afterCommit);
             foreach ($rows->where('status', '!=', 'EXCLUDED')->whereNotNull('canceledAt') as $row) {
@@ -63,6 +74,8 @@ class PublicationCaptureAlerts
                 $row->update(['alertPending' => false, 'alertedUserIds' => array_values(array_unique([...($row->alertedUserIds ?? []), ...($told[$row->id] ?? [])]))]);
             }
             $this->announceUnreadable($tenantId, $afterCommit);
+
+            return $rows->count();
         });
         foreach ($afterCommit as $after) {
             try {
@@ -71,6 +84,8 @@ class PublicationCaptureAlerts
                 Log::warning("Aviso da captura de publicações do escritório $tenantId depois da gravação: ".$error->getMessage());
             }
         }
+
+        return $delivered;
     }
 
     /**

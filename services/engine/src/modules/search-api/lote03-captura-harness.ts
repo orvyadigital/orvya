@@ -32,6 +32,22 @@ export const captureSearch = (id: string, extra: Record<string, unknown> = {}) =
   lastSyncAt: new Date('2026-11-10T00:00:00Z') as Date | null, createdAt: new Date('2026-10-01T00:00:00Z'), ...extra,
 });
 
+/** O andamento das leituras em `GlobalSetting`, guardado entre as rodadas como no banco (cópia do que foi gravado). */
+export function captureReadings() {
+  const rows = new Map<string, unknown>();
+  const globalSetting = {
+    findMany: vi.fn(async () => [...rows].map(([key, value]) => ({ key, value }))),
+    findUnique: vi.fn(async ({ where }: { where: { key: string } }) => (rows.has(where.key) ? { key: where.key, value: rows.get(where.key) } : null)),
+    upsert: vi.fn(async ({ where, update }: { where: { key: string }; update: { value: unknown } }) => {
+      rows.set(where.key, structuredClone(update.value));
+    }),
+    deleteMany: vi.fn(async ({ where }: { where: { key: string | { in: string[] } } }) => {
+      for (const key of typeof where.key === 'string' ? [where.key] : where.key.in) rows.delete(key);
+    }),
+  };
+  return { rows, globalSetting };
+}
+
 /** Captura com o DJEN e o banco simulados: a tabela de publicações vive entre as rodadas do mesmo teste. */
 export function captureHarness(
   searches: ReturnType<typeof captureSearch>[],
@@ -39,6 +55,7 @@ export function captureHarness(
   stored: StoredPublication[] = [],
 ) {
   const table = new Map(stored.map((row) => [row.id, row]));
+  const { rows: readings, globalSetting } = captureReadings();
   const matches = (row: StoredPublication, where: Where) =>
     (typeof where.id === 'string' ? row.id === where.id : where.id.in.includes(row.id)) &&
     (where.status === undefined || (typeof where.status === 'string' ? row.status === where.status : row.status !== where.status.not)) &&
@@ -47,8 +64,9 @@ export function captureHarness(
     (!where.NOT || (row.alertUserIds !== null && !row.alertUserIds.includes(where.NOT.alertUserIds.has)));
   const tx = {
     $queryRaw: vi.fn(async () => []),
+    globalSetting,
     publicationSearch: {
-      findFirst: vi.fn(async ({ where }: { where: { id: string } }) => searches.find((s) => s.id === where.id) ?? null),
+      findFirst: vi.fn(async ({ where }: { where: { id: string } }) => searches.find((s) => s.id === where.id && s.isActive) ?? null),
       updateMany: vi.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
         const search = searches.find((s) => s.id === where.id)!;
         const { unreadablePending, ...plain } = data as { unreadablePending?: { increment: number } };
@@ -76,7 +94,7 @@ export function captureHarness(
   };
   const findMany = vi.fn(async () => [...searches]);
   const prisma = {
-    admin: { publicationSearch: { findMany }, tenant: { findUnique: vi.fn(async () => ({ status: 'ACTIVE', deletedAt: null })) } },
+    admin: { globalSetting, publicationSearch: { findMany }, tenant: { findUnique: vi.fn(async () => ({ status: 'ACTIVE', deletedAt: null })) } },
     tx: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
   };
   const service = new PublicationCaptureService(
@@ -86,5 +104,5 @@ export function captureHarness(
     { sha256: (value: string) => value } as unknown as CryptoService,
     { cron: () => {} } as unknown as JobsService,
   );
-  return { service, table, findMany };
+  return { service, table, findMany, readings };
 }

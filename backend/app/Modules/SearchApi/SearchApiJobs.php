@@ -132,22 +132,23 @@ class SearchApiJobs
 
     /**
      * Captura do DJEN com a situação visível ao escritório: as pesquisas que falharam ficam com `lastError` (a falha não
-     * avança `lastSyncAt`, então o período é lido de novo na rodada seguinte) e as lidas voltam ao normal. Sem resposta do
-     * serviço, as pesquisas que a rodada leria e não chegou a ler ficam marcadas, e o erro segue para a fila registrar a
-     * falha do cron. Os avisos saem do banco, responda o serviço ou não: antes da rodada, os que uma parada deste processo
-     * tenha deixado na fila; depois dela, os das publicações novas.
+     * avança `lastSyncAt`, e a rodada seguinte continua do dia em que a leitura parou) e as lidas voltam ao normal. Sem
+     * resposta do serviço, as pesquisas que a rodada leria e não chegou a ler ficam marcadas, e o erro segue para a fila
+     * registrar a falha do cron. Os avisos saem do banco, responda o serviço ou não: antes da rodada, os que uma parada
+     * deste processo tenha deixado na fila; depois dela, os das publicações novas.
      */
     public function capturePublications(): mixed
     {
         $this->captureAlerts->deliver();
         $startedAt = Carbon::now();
+        $before = $this->lastReads();
         try {
             $result = $this->run('searchApi.publications');
         } catch (Throwable $error) {
-            $eligible = $this->captureEligible($startedAt);
-            $read = PublicationSearch::admin()->whereIn('id', $eligible)->where('lastSyncAt', '>=', $startedAt)->pluck('id')->all();
+            // Lidas nesta rodada: a marca avançou, mesmo que para antes dela (a leitura começou numa rodada anterior).
+            $read = array_keys(array_diff_assoc($this->lastReads(), $before));
             $this->clearCaptureFailure($read);
-            $this->markCaptureFailure(array_values(array_diff($eligible, $read)));
+            $this->markCaptureFailure(array_values(array_diff($this->captureEligible($startedAt), $read)));
 
             throw $error;
         } finally {
@@ -158,6 +159,12 @@ class SearchApiJobs
         $this->markCaptureFailure($ids('failed'));
 
         return $result;
+    }
+
+    /** @return array<string, string|null> a marca da última leitura concluída de cada pesquisa */
+    private function lastReads(): array
+    {
+        return PublicationSearch::admin()->where('isActive', true)->toBase()->pluck('lastSyncAt', 'id')->all();
     }
 
     /**

@@ -23,11 +23,19 @@ export interface CanceledPublication {
   reason: string | null;
 }
 
-/** O que a leitura encontra além das publicações. */
+/** O que a leitura encontra além das publicações e, para quem as grava aos poucos, como parar no meio e continuar depois. */
 export interface CaptureHooks {
   onCanceled?: (items: CanceledPublication[]) => void;
   /** Comunicações que o provedor não conseguiu ler, por chave estável (a mesma em toda releitura). */
   onUnreadable?: (keys: string[]) => void;
+  /** As publicações de cada página assim que ela chega; com ele, o retorno vem vazio. */
+  onPage?: (rows: RawPublication[]) => Promise<void>;
+  /** Antes de cada página: o erro lançado aqui encerra a leitura. */
+  beforePage?: () => Promise<void>;
+  /** Parte lida por inteiro: o tribunal (`*` para todos juntos), até que dia e se ela bateu no teto da fonte. */
+  onPart?: (court: string, day: string, capped: boolean) => Promise<void>;
+  /** Até que dia cada tribunal já foi lido: a leitura continua do dia seguinte. */
+  through?: Readonly<Record<string, string>>;
 }
 
 export interface PublicationSearchRef {

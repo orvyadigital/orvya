@@ -9,6 +9,7 @@ import type { SearchApiService } from './search-api.service';
 import { PublicationCaptureService, captureSince } from './publication-capture.service';
 import { forEachCommunicationPage } from './engine/server/cnj/djen';
 import { linkPublicationsToMatters } from '../publications/publications.service';
+import { captureReadings } from './lote03-captura-harness';
 
 vi.mock('./engine/server/operationLease', () => ({
   withOperationLease: async (_name: string, _options: unknown, task: (lease: unknown) => Promise<unknown>) => task({}),
@@ -29,8 +30,10 @@ const search = (id: string) => ({
 function capture(fetchNew: DjenPublicationProvider['fetchNew']) {
   const searches = [search('ok'), search('falha'), search('ocupada')];
   const updated: string[] = [];
+  const { globalSetting } = captureReadings();
   const tx = {
     $queryRaw: vi.fn(async () => []),
+    globalSetting,
     publicationSearch: {
       findFirst: vi.fn(async ({ where }: { where: { id: string } }) => searches.find((s) => s.id === where.id) ?? null),
       updateMany: vi.fn(async ({ where }: { where: { id: string } }) => { updated.push(where.id); return { count: 1 }; }),
@@ -38,7 +41,7 @@ function capture(fetchNew: DjenPublicationProvider['fetchNew']) {
     publication: { createMany: vi.fn(async ({ data }: { data: unknown[] }) => ({ count: data.length })), updateMany: vi.fn(async () => ({ count: 0 })) },
   };
   const prisma = {
-    admin: { publicationSearch: { findMany: vi.fn(async () => searches) }, tenant: { findUnique: vi.fn(async () => ({ status: 'ACTIVE', deletedAt: null })) } },
+    admin: { globalSetting, publicationSearch: { findMany: vi.fn(async () => searches) }, tenant: { findUnique: vi.fn(async () => ({ status: 'ACTIVE', deletedAt: null })) } },
     tx: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
   };
   const service = new PublicationCaptureService(

@@ -133,17 +133,22 @@ Erros relevantes do original: 422 `SEARCH_NOT_CONFIGURED`, `SEARCH_INVALID`, `SE
 | `oabPreview` | `{ oabNumber, uf, since, until, maxPages }` (datas `AAAA-MM-DD`) | `{ result: { publications, matters, complete, pagesRead } }`: só contagens, para a busca pública pela OAB, na prioridade baixa do limitador do DJEN |
 
 A captura do DJEN roda pelo cron `searchApi.publications` (`POST /v1/court/jobs/searchApi.publications`, abaixo) e devolve
-`{ result: { searches, added, synced, failed } }`. O aviso das publicações novas não vem na resposta: a captura grava, no
-mesmo commit, `Publication.alertPending` e quem deve saber dela (`alertUserIds`), e o Laravel entrega a partir do banco,
-mesmo que a rodada caia (`PublicationCaptureAlerts`). A comunicação que o DJEN devolve sem identificador ou data segue o
-mesmo caminho: `PublicationSearch.unreadableKeys` guarda as já contadas e `unreadablePending`, quantas falta avisar.
+`{ result: { searches, added, synced, failed } }`. Cada página é gravada assim que chega, e cada pesquisa tem uma vez de 5
+minutos: a que não terminou dá lugar às outras e, até 20 minutos do início da rodada, ganha outra vez. A que falhou ou não
+terminou é a última da rodada seguinte e continua do dia em que parou; o andamento fica em `GlobalSetting`
+(`searchApi.capture.<id da pesquisa>`) até a leitura terminar, quando `lastSyncAt` avança para o início dela.
+O aviso das publicações novas não vem na resposta: a captura grava, no mesmo commit, `Publication.alertPending` e quem
+deve saber dela (`alertUserIds`), e o Laravel entrega a partir do banco, mesmo que a rodada caia
+(`PublicationCaptureAlerts`). A comunicação que o DJEN devolve sem identificador ou data segue o mesmo caminho:
+`PublicationSearch.unreadableKeys` guarda as já contadas e `unreadablePending`, quantas falta avisar.
 A comunicação que o DJEN cancela depois de capturada (vista na releitura dos últimos 7 dias) não é excluída: ganha
 `canceledAt` e `cancelReason` e volta à fila de avisos.
-`synced` e `failed` são os ids das pesquisas lidas e das que falharam (pesquisa ocupada por outra captura, `BUSY`, não
-entra em nenhuma): o Laravel grava `PublicationSearch.lastError`/`lastErrorAt` nas que falharam e limpa nas lidas
-(`SearchApiJobs::capturePublications`). A falha não avança `lastSyncAt`, então o período é lido de novo na rodada
-seguinte. Depois que as publicações e o `lastSyncAt` são gravados, uma falha no vínculo automático, no aviso da ilegível ou na
-auditoria só vai ao log: a pesquisa conta como lida (`synced`), não como falha do DJEN. Na abrangência por estado (`ONE_STATE`, `MANY_STATES`), a consulta inclui os tribunais superiores
+`synced` e `failed` são os ids das pesquisas lidas até o fim e das que falharam, incluídas a que passa de um dia sem terminar
+e a que teve um dia acima do teto de 10.000 do DJEN (pesquisa ocupada por outra captura, `BUSY`, ou que só continua na próxima
+rodada não entra em nenhuma): o Laravel grava `PublicationSearch.lastError`/`lastErrorAt` nas que falharam e limpa nas lidas
+(`SearchApiJobs::capturePublications`). Depois que as publicações e o `lastSyncAt` são gravados, uma falha no vínculo
+automático, no aviso da ilegível ou na auditoria só vai ao log: a pesquisa conta como lida (`synced`), não como falha do
+DJEN. Na abrangência por estado (`ONE_STATE`, `MANY_STATES`), a consulta inclui os tribunais superiores
 (`Court.kind = 'SUPERIOR'`, sem o STF, que não é consultado no DJEN) e os TRTs e TRFs que atendem o estado, mesmo com a sede em outro.
 
 ### `POST /v1/court/admin/<método>` (`SearchApiService`, painel API Buscas)

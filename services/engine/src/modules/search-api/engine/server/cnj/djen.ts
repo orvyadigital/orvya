@@ -29,6 +29,10 @@ export const SMALL_PAGE_SIZE = 5;
 export const MAX_RESULTS = 10_000;
 /** Recomeços da leitura quando o total muda no meio (comunicações novas do dia chegando). */
 const MAX_RESTARTS = 3;
+/** Daqui para cima, a leitura que confirma cada parte (`onPart`) divide o período: parar no meio custa poucas páginas. */
+const PART_RESULTS = 1_000;
+/** Nome, em `onPart` e `through`, da leitura que traz os tribunais todos juntos. */
+export const ALL_COURTS = '*';
 
 export type DjenErrorCode = 'FORBIDDEN' | 'PAUSED' | 'INVALID' | 'UNAVAILABLE' | 'CIRCUIT_OPEN' | 'BUSY';
 
@@ -440,8 +444,13 @@ type PageOptions = {
   onUnreadable?: (keys: string[]) => void;
   /** Entrega também as comunicações sem número de processo (captura de publicações); a busca de processos não as usa. */
   includeUnnumbered?: boolean;
-  /** Dia lido por inteiro (só na leitura dia a dia): a sincronização pode avançar até ele. */
-  onDayComplete?: (day: string) => Promise<void> | void;
+  /**
+   * Parte lida por inteiro, em ordem: o tribunal (`ALL_COURTS` para todos juntos), o último dia dela e se ela bateu no
+   * teto. Quem lê pode parar ali e continuar depois.
+   */
+  onPart?: (court: string, day: string, capped: boolean) => Promise<void>;
+  /** Último dia já lido de cada tribunal: o dia dividido por tribunal continua dos que faltam. */
+  through?: Readonly<Record<string, string>>;
   /**
    * Tribunais em que um dia acima de 10.000 é dividido (`siglaTribunal`); sem eles, todos os do
    * DJEN. Vazio = não divide (lê os 10.000 com aviso).
@@ -481,11 +490,13 @@ export function splitPeriod(
  *
  * - Página de 100 vazia com `count` > 0: recomeça com 5 por página e registra o aviso.
  * - Teto da API (10.000): período de vários dias (ou sem data inicial) → dividido ao meio até cada
- *   parte caber no teto (`onDayComplete` com o último dia de cada parte lida, em ordem); um dia →
- *   dividido por tribunal (`siglaTribunal`, `courts`); dia e tribunal ainda no teto → entrega os
- *   10.000 com aviso e falha explicitamente, preservando o checkpoint anterior. Antes, só um
- *   período com as duas datas era dividido, e dia a dia: a busca por OAB, sem data inicial,
- *   parava no teto (lia os 10.000 e falhava), e um período longo custava uma consulta por dia.
+ *   parte caber no teto; um dia → dividido por tribunal (`siglaTribunal`, `courts`); dia e tribunal
+ *   ainda no teto → entrega os 10.000 com aviso e falha explicitamente, preservando o checkpoint
+ *   anterior. Antes, só um período com as duas datas era dividido, e dia a dia: a busca por OAB, sem
+ *   data inicial, parava no teto (lia os 10.000 e falhava), e um período longo custava uma consulta
+ *   por dia.
+ * - Com `onPart`, cada parte lida é confirmada: o período com 1.000 comunicações ou mais já é
+ *   dividido, e o dia e tribunal no teto chega marcado, sem impedir a leitura dos dias seguintes.
  * - Total que muda no meio (comunicações do dia chegando): recomeça da página 1 sem entregar de
  *   novo o que já foi entregue, até `MAX_RESTARTS` vezes. Página cheia só com comunicações já
  *   vistas, com o total estável, é falha (a API não está paginando).
@@ -520,6 +531,7 @@ async function readQuery(
   let expectedCount: number | null = null;
   let restarts = 0;
   const skipped: string[] = [];
+  const lastDay = query.dataDisponibilizacaoFim ?? todayKey(APP_TIMEZONE);
   let capped = false;
   /** Posições já lidas (página × tamanho): depois de recomeçar, as releituras não contam como erro. */
   let covered = 0;
@@ -542,33 +554,32 @@ async function readQuery(
       await warn(SMALL_PAGE_WARNING);
       continue;
     }
-    if (page === 1 && result.count >= MAX_RESULTS) {
+    const full = result.count >= MAX_RESULTS;
+    // Abaixo do teto, só antes de entregar algo do período: as partes trariam de novo o que já saiu.
+    if (page === 1 && (full || (options.onPart && covered === 0 && result.count >= PART_RESULTS))) {
       const halves = splitPeriod(query.dataDisponibilizacaoInicio, query.dataDisponibilizacaoFim);
       if (halves) {
-        for (const half of halves) {
+        for (const half of halves)
           await readQuery(
             {
               ...query,
               dataDisponibilizacaoInicio: half.from,
               dataDisponibilizacaoFim: half.to,
             },
-            { ...options, onDayComplete: undefined },
+            options,
             onPage,
             delivered,
           );
-          await options.onDayComplete?.(half.to);
-        }
         return;
       }
+    }
+    if (page === 1 && full) {
       const courts = options.courts ?? DJEN_QUERY_COURTS;
       if (!query.siglaTribunal && courts.length > 0) {
         for (const court of courts)
-          await readQuery(
-            { ...query, siglaTribunal: court },
-            { ...options, onDayComplete: undefined },
-            onPage,
-            delivered,
-          );
+          if ((options.through?.[court] ?? '') < lastDay)
+            await readQuery({ ...query, siglaTribunal: court }, options, onPage, delivered);
+        await options.onPart?.(ALL_COURTS, lastDay, false);
         return;
       }
       await warn(cappedWarning(query));
@@ -600,11 +611,12 @@ async function readQuery(
     await warn(skippedWarning(skipped.length));
     options.onUnreadable?.(skipped);
   }
-  if (capped)
+  if (capped && !options.onPart)
     throw new DjenError(
       'UNAVAILABLE',
       'A consulta ao DJEN ficou incompleta; o período não foi confirmado como sincronizado.',
     );
+  await options.onPart?.(query.siglaTribunal ?? ALL_COURTS, lastDay, capped);
 }
 
 // ---------- Teste do painel ----------

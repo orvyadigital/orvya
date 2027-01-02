@@ -97,8 +97,11 @@ final class AlertMail
             return $content + $this->activity((string) $input['activityId'], $tenantId, $db);
         }
         if (! empty($input['publicationIds'])) {
-            return $content + ['publications' => Publication::on($db)->where('tenantId', $tenantId)->whereIn('id', array_values($input['publicationIds']))
-                ->orderByDesc('publishedAt')->orderBy('id')->get(['id', 'publishedAt', 'journal', 'content', 'cnjNumber', 'matterId'])->all()];
+            $query = Publication::on($db)->where('tenantId', $tenantId)->whereIn('id', array_values($input['publicationIds']));
+
+            // O texto só das que cabem no e-mail: uma captura pode trazer milhares.
+            return $content + ['publicationCount' => (clone $query)->count(), 'publications' => $query->orderByDesc('publishedAt')->orderBy('id')->limit(self::MAX_ITEMS)
+                ->get(['id', 'publishedAt', 'journal', 'content', 'cnjNumber', 'matterId'])->all()];
         }
 
         return $content;
@@ -125,7 +128,7 @@ final class AlertMail
         } elseif (! empty($content['activity'])) {
             $section = $this->activitySection($content['activity'], $budget) + $section;
         } elseif (array_key_exists('publications', $content)) {
-            $section = $this->publicationSection($content['publications'], $member, $tenantId, $db, $budget) + $section;
+            $section = $this->publicationSection($content['publications'], $content['publicationCount'], $member, $tenantId, $db, $budget) + $section;
         } elseif (Js::truthy($input['overdueBefore'] ?? null)) {
             $section = $this->overdueSection((string) $input['overdueBefore'], $member, $tenantId, $db, $budget) + $section;
         }
@@ -492,8 +495,8 @@ final class AlertMail
         return ['html' => $html, 'context' => $context, 'cta' => ['label' => self::OPEN_LABEL[$a->type] ?? 'Abrir atividade']];
     }
 
-    /** @param list<Publication> $publications @return array<string, mixed> */
-    private function publicationSection(array $publications, object $member, string $tenantId, string $db, int &$budget): array
+    /** @param list<Publication> $publications as que cabem no e-mail, das `$count` do aviso @return array<string, mixed> */
+    private function publicationSection(array $publications, int $count, object $member, string $tenantId, string $db, int &$budget): array
     {
         $ctx = self::memberCtx($member, $tenantId, $db);
         // Colaborador não abre Publicações no aplicativo: recebe só o aviso.
@@ -507,16 +510,13 @@ final class AlertMail
             ->where(static fn ($w) => $w->whereIn('id', $matterIds)->orWhereIn('cnjNumber', $cnjs))->orderBy('id')->get(['id', 'title', 'cnjNumber', 'recordNumber']);
         $byId = $matters->keyBy('id');
         $byCnj = $matters->filter(static fn (Matter $m) => Js::truthy($m->cnjNumber))->keyBy('cnjNumber');
-        $count = count($publications);
         $html = MailTemplates::mailHeading($count > 1 ? "Publicações recebidas ($count)" : 'Publicação recebida');
         $budget -= strlen($html);
         $entries = [];
-        $omitted = 0;
         $single = null;
         $labels = [];
-        foreach ($publications as $i => $p) {
-            if ($i >= self::MAX_ITEMS || $budget < self::MIN_ENTRY_BYTES) {
-                $omitted = $count - $i;
+        foreach ($publications as $p) {
+            if ($budget < self::MIN_ENTRY_BYTES) {
                 break;
             }
             $cnj = Js::truthy($p->cnjNumber) ? Validators::formatCnj($p->cnjNumber) : null;
@@ -538,6 +538,7 @@ final class AlertMail
             $budget -= strlen(MailTemplates::mailEntries([$entry]));
             $entries[] = $entry;
         }
+        $omitted = $count - count($entries);
         $html .= MailTemplates::mailEntries($entries).($omitted ? self::more($omitted, 'publicação', 'publicações', 'em Publicações, no Orvya') : '');
 
         return [

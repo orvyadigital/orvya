@@ -6,9 +6,9 @@ import type {
   PublicationSearchRef,
   RawPublication,
 } from '../publications/publication.provider';
-import { forEachCommunicationPage } from './engine/server/cnj/djen';
+import { ALL_COURTS, forEachCommunicationPage } from './engine/server/cnj/djen';
 import { ufsOf } from './engine/server/admin/publicCoverage';
-import { APP_TIMEZONE, isDateKey } from './engine/lib/dates';
+import { addDaysToKey, APP_TIMEZONE, isDateKey } from './engine/lib/dates';
 import { SearchApiService } from './search-api.service';
 import { PrismaService } from '../../core/prisma.service';
 import { DJEN_QUERY_COURTS } from './engine/lib/publications';
@@ -47,7 +47,12 @@ export class DjenPublicationProvider implements PublicationProvider {
     // Datas do DJEN são dias: gravadas às 12h de Brasília, para não mudarem de dia em nenhum fuso.
     const noon = (day: string) => new Date(day + 'T12:00:00-03:00');
 
-    for (const court of courts)
+    for (const court of courts) {
+      const today = formatInTimeZone(new Date(), APP_TIMEZONE, 'yyyy-MM-dd');
+      const read = hooks.through?.[court ?? ALL_COURTS];
+      const from = read ? addDaysToKey(read, 1) : since && formatInTimeZone(since, APP_TIMEZONE, 'yyyy-MM-dd');
+      // Este tribunal já tinha sido lido até hoje quando a leitura parou.
+      if (from && from > today) continue;
       await forEachCommunicationPage(
         {
           ...(search.oabNumber && search.oabUf
@@ -56,15 +61,20 @@ export class DjenPublicationProvider implements PublicationProvider {
               ? { nomeParte: search.name }
               : { nomeAdvogado: search.name }),
           ...(court ? { siglaTribunal: court } : {}),
-          ...(since
-            ? { dataDisponibilizacaoInicio: formatInTimeZone(since, APP_TIMEZONE, 'yyyy-MM-dd') }
-            : {}),
-          dataDisponibilizacaoFim: formatInTimeZone(new Date(), APP_TIMEZONE, 'yyyy-MM-dd'),
+          ...(from ? { dataDisponibilizacaoInicio: from } : {}),
+          dataDisponibilizacaoFim: today,
         },
-        // Rotina do worker: espera as pausas do limitador. Os avisos vão para o card do DJEN; a
-        // leitura que passa do teto falha no fim e o período é lido de novo na próxima rodada (sem
-        // avançar `lastSyncAt`). Antes, qualquer aviso (inclusive o do teto) encerrava a captura.
-        { priority: 'LOW', waitPause: true, includeUnnumbered: true, onUnreadable: hooks.onUnreadable },
+        // Rotina do worker: espera as pausas do limitador. Os avisos vão para o card do DJEN. Antes,
+        // qualquer aviso (inclusive o do teto) encerrava a captura.
+        {
+          priority: 'LOW',
+          waitPause: true,
+          includeUnnumbered: true,
+          beforeRequest: hooks.beforePage,
+          onUnreadable: hooks.onUnreadable,
+          onPart: hooks.onPart,
+          through: hooks.through,
+        },
         async (items) => {
           hooks.onCanceled?.(
             items
@@ -88,8 +98,11 @@ export class DjenPublicationProvider implements PublicationProvider {
                 sourceUrl: p.link && /^https?:\/\//i.test(p.link) ? p.link : null,
                 externalId: String(p.id),
               });
+          // Nada se acumula: as publicações de um nome muito citado não cabem na memória.
+          if (hooks.onPage) await hooks.onPage(result.splice(0));
         },
       );
+    }
     return result;
   }
 }

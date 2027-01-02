@@ -15,6 +15,7 @@ use App\Models\RecordFollower;
 use App\Models\ServiceHeartbeat;
 use App\Models\UserPreference;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Publications\PublicationCaptureAlerts;
 use App\Modules\SearchApi\SearchApiJobs;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Carbon;
@@ -82,7 +83,8 @@ class Lote03CapturaTest extends TestCase
         $pub = null;
         $error = $this->round(502, function () use (&$pub, $tenant, $user, $read) {
             $pub = $this->captured($tenant->id, [$user->id], ['searchId' => $read->id]);
-            PublicationSearch::admin()->where('id', $read->id)->update(['lastSyncAt' => Carbon::now()]);
+            // A leitura terminou agora, mas começou na rodada anterior: a marca é o começo dela.
+            PublicationSearch::admin()->where('id', $read->id)->update(['lastSyncAt' => Carbon::now()->subHours(2)]);
         });
         $this->assertNotNull($error, 'a falha do serviço não é engolida');
         $this->assertSame(['1 nova publicação recebida'], $this->titles($user->id));
@@ -117,6 +119,17 @@ class Lote03CapturaTest extends TestCase
         $mails = OutboundMessage::admin()->where('tenantId', $tenant->id)->where('template', 'alert.publication')->get()->keyBy('to');
         $this->assertEqualsCanonicalizing([$email, $invited], $mails->keys()->all());
         $this->assertStringContainsString($first->content, $mails[$email]->payload['html']);
+    }
+
+    public function test_fila_grande_sai_em_blocos_ate_acabar(): void
+    {
+        ['user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        foreach (range(1, 5) as $_) {
+            $this->captured($tenant->id, [$user->id]);
+        }
+        (new PublicationCaptureAlerts(app(AlertsService::class), 2))->deliver();
+        $this->assertEqualsCanonicalizing(['2 novas publicações recebidas', '2 novas publicações recebidas', '1 nova publicação recebida'], $this->titles($user->id));
+        $this->assertSame(0, Publication::admin()->where('tenantId', $tenant->id)->where('alertPending', true)->count());
     }
 
     public function test_quem_segue_o_processo_e_avisado_da_publicacao_que_chega_nele(): void
