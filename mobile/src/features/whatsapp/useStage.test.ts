@@ -1,5 +1,10 @@
+import { act, renderHook } from '@testing-library/react-native';
+import type { PickedDocument } from '@/features/documentos/DocumentPicker';
+import { setDraft } from './drafts';
 import type { Mention } from './mentions';
-import { stageContents, type StageItem } from './useStage';
+import { stageContents, useStage, type StageItem } from './useStage';
+
+jest.mock('@/components/Toast', () => ({ useToast: () => ({ warning: jest.fn(), error: jest.fn() }) }));
 
 const fileItem = (name: string, mime: string): StageItem => {
   const file = { uri: `file:///${name}`, name, mime, size: 1000 };
@@ -57,5 +62,46 @@ describe('o que sai da conferência', () => {
     expect(contents([photo], ['Ana, veja a fachada.'], [ana])).toEqual([
       { kind: 'file', body: 'Ana, veja a fachada.', file: photo.file },
     ]);
+  });
+});
+
+describe('o texto que estava na caixa', () => {
+  const pdf = (id: string): PickedDocument => ({
+    id,
+    kind: 'FILE',
+    description: id,
+    fileName: `${id}.pdf`,
+    mimeType: 'application/pdf',
+    sizeBytes: 1000,
+  });
+  /** A conferência com dois documentos, depois de escrever na caixa. */
+  const choose = async (written: string) => {
+    setDraft('w1', written);
+    const { result } = await renderHook(() => useStage('w1'));
+    await act(async () => result.current.addDocuments([pdf('d1'), pdf('d2')]));
+    return result;
+  };
+
+  it('passa para o arquivo seguinte quando o primeiro é tirado', async () => {
+    const stage = await choose('Seguem os documentos.');
+    expect(stage.current.captionOf('d1')).toBe('Seguem os documentos.');
+    await act(async () => stage.current.remove('d1'));
+    expect(stage.current.captionOf('d2')).toBe('Seguem os documentos.');
+    expect(stage.current.bearsText).toBe(true);
+  });
+
+  it('não entra por cima da legenda de outro arquivo: continua na caixa', async () => {
+    const stage = await choose('Seguem os documentos.');
+    await act(async () => stage.current.write('d2', 'O contrato.'));
+    await act(async () => stage.current.remove('d1'));
+    expect(stage.current.captionOf('d2')).toBe('O contrato.');
+    expect(stage.current.bearsText).toBe(false);
+  });
+
+  it('já a legenda escrita para um arquivo sai com ele', async () => {
+    const stage = await choose('');
+    await act(async () => stage.current.write('d1', 'O contrato.'));
+    await act(async () => stage.current.remove('d1'));
+    expect(stage.current.captionOf('d2')).toBe('');
   });
 });

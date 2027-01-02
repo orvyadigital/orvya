@@ -328,7 +328,7 @@ function Conversation({
     stageContents(stage.items, stage.captionOf, people).forEach((content, index) => {
       void send(client, id, content, index === 0 && replyTo ? quoteOf(replyTo) : null);
     });
-    setDraft(id, '');
+    if (stage.bearsText) setDraft(id, '');
     setStaged(staged + 1);
     setReplyTo(null);
     stage.close();

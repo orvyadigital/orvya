@@ -67,6 +67,8 @@ export function useStage(conversationId: string) {
   const toast = useToast();
   const [items, setItems] = useState<StageItem[]>([]);
   const [captions, setCaptions] = useState<Record<string, string>>({});
+  /** O arquivo que leva na legenda o texto da caixa. */
+  const [bearer, setBearer] = useState<string | null>(null);
   const [browsing, setBrowsing] = useState(false);
   /** O que há agora, para quem termina depois de uma espera (as fotos são reduzidas antes de entrar). */
   const latest = useRef(items);
@@ -83,7 +85,11 @@ export function useStage(conversationId: string) {
     if (!added.length) return;
     Keyboard.dismiss();
     // O que já estava escrito na caixa vira a legenda do primeiro, como no WhatsApp.
-    if (!now.length) setCaptions({ [added[0].id]: getDraft(conversationId) });
+    if (!now.length) {
+      const written = getDraft(conversationId);
+      setCaptions({ [added[0].id]: written });
+      setBearer(written.trim() ? added[0].id : null);
+    }
     latest.current = [...now, ...added];
     setItems(latest.current);
   };
@@ -117,6 +123,8 @@ export function useStage(conversationId: string) {
     items,
     full: items.length >= MAX_FILES,
     captionOf: (id: string) => captions[id] ?? '',
+    /** O texto da caixa vai numa legenda. Quando não, ele continua na caixa depois do envio. */
+    bearsText: bearer !== null,
     write: (id: string, caption: string) => setCaptions((now) => ({ ...now, [id]: caption })),
     gallery: () => void add(() => pickMedia({ limit: Math.max(1, MAX_FILES - latest.current.length) })),
     camera: () => void add(() => takePhoto({ purpose: 'enviar uma foto na conversa' })),
@@ -143,6 +151,11 @@ export function useStage(conversationId: string) {
     remove: (id: string) => {
       latest.current = latest.current.filter((item) => item.id !== id);
       setItems(latest.current);
+      if (id !== bearer) return;
+      // O texto da caixa não sai com o arquivo tirado: passa para outro que ainda não tenha legenda.
+      const heir = latest.current.find((item) => !captions[item.id]?.trim());
+      if (heir) setCaptions({ ...captions, [heir.id]: captions[id] ?? '' });
+      setBearer(heir?.id ?? null);
     },
     close,
   };
