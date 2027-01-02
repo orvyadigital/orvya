@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Core\Database\Db;
 use App\Core\Services\SettingsService;
+use App\Models\Alert;
 use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\FinancialAccount;
@@ -12,8 +13,10 @@ use App\Models\FinancialEntry;
 use App\Models\GlobalSetting;
 use App\Models\ReconciliationItem;
 use App\Models\ReconciliationRun;
+use App\Modules\Asaas\TenantAsaasService;
 use App\Modules\Efi\EfiClient;
 use App\Modules\Efi\EfiPixClient;
+use App\Modules\Efi\EfiService;
 use App\Modules\Subscription\ReconcileService;
 use App\Modules\Tenants\TenantProvisioningService;
 use Illuminate\Support\Carbon;
@@ -171,6 +174,45 @@ class EfiTelasTest extends TestCase
         $sa['client']->post("/superadmin/billing/reconciliation/items/{$open->id}/resolve", ['action' => 'APPLY_REMOTE', 'note' => 'Pago na Efí'])->assertOk()->assertJsonPath('status', 'APPLIED');
         $this->assertTrue(FinancialEntry::admin()->findOrFail($late->id)->settled);
         $sa['client']->post("/superadmin/billing/reconciliation/items/{$open->id}/resolve", ['action' => 'IGNORE'])->assertStatus(409)->assertJsonPath('error.code', 'ALREADY_RESOLVED');
+    }
+
+    public function test_cartao_aprovado_que_a_efi_nao_confirma_desfaz_a_baixa_e_avisa(): void
+    {
+        $t = $this->office();
+        $entry = $this->entry($t);
+        $card = $this->efi->addExternal(['total' => 150000, 'customer' => ['name' => 'Cliente', 'cpf' => '52998224725']])['charge_id'];
+        $t['client']->post("/financial/charges/$card/link-entry", ['accountId' => $t['account']->id, 'entryId' => $entry->id])->assertOk();
+        $state = static function () use ($entry): array {
+            $e = FinancialEntry::admin()->findOrFail($entry->id);
+
+            return [$e->settled, $e->chargeStatus];
+        };
+        // O aviso da Efí, e a conferência da madrugada quando ele se perde.
+        $notified = fn () => app(TenantAsaasService::class)->ingestRemoteState($t['account'], 'EFI', app(EfiService::class)->forAccount($t['account']->fresh())->getPayment((string) $card), ['eventId' => 'efi_'.self::uid()]);
+        $reconciled = function (): void {
+            ReconciliationRun::admin()->where('status', 'RUNNING')->update(['status' => 'FAILED', 'finishedAt' => Carbon::now()]);
+            app(SettingsService::class)->remove('billing.reconcile');
+            FinancialAccount::admin()->whereNotIn('id', $this->accounts)->where('chargeEnabled', true)->update(['chargeEnabled' => false]);
+            app(ReconcileService::class)->run('TENANTS');
+        };
+        foreach ([['unpaid', 'OVERDUE', $notified], ['canceled', 'CANCELED', $reconciled]] as $i => [$status, $local, $arrives]) {
+            $this->efi->transition($card, 'approved', ['value' => 150000]);
+            $notified();
+            $this->assertSame([true, 'CONFIRMED'], $state());
+            $this->efi->transition($card, $status);
+            $arrives();
+            $this->assertSame([false, $local], $state());
+            $notices = Alert::admin()->where('tenantId', $t['tenant']->id)->where('title', 'like', 'Pagamento não confirmado%')->orderBy('createdAt')->get();
+            $this->assertCount($i + 1, $notices);
+            $this->assertStringContainsString('O lançamento voltou a ficar em aberto', (string) $notices->last()->body);
+        }
+
+        // Creditado (pago), só o estorno desfaz.
+        $this->efi->transition($card, 'paid', ['value' => 150000]);
+        $notified();
+        $this->efi->transition($card, 'unpaid');
+        $notified();
+        $this->assertSame([true, 'RECEIVED'], $state());
     }
 
     public function test_vinculo_que_ficou_so_na_efi_pode_ser_refeito_e_a_cobranca_fica_em_um_lancamento(): void

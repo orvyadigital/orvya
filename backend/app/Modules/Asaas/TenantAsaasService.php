@@ -119,6 +119,15 @@ class TenantAsaasService
         return in_array($status, self::DEAD, true);
     }
 
+    /**
+     * Na Efí, o pagamento aprovado ou identificado (CONFIRMED) ainda não foi creditado: se ela diz depois que a cobrança não
+     * foi paga ou foi cancelada, ele não se confirmou. Nos demais provedores, é aviso atrasado.
+     */
+    public static function unconfirmed(string $provider, ?string $current, string $event): bool
+    {
+        return $current === 'CONFIRMED' && str_starts_with($provider, 'EFI') && in_array($event, ['PAYMENT_OVERDUE', 'PAYMENT_DELETED'], true);
+    }
+
     // ------------------------------------------------------------------ credenciamento
 
     private function account(string $id): FinancialAccount
@@ -1475,6 +1484,20 @@ class TenantAsaasService
                 'link' => self::recordLink($bill, $entry), 'prefKey' => 'billPaid',
             ] + ($manual ? ['body' => ($bill ? 'A fatura já estava marcada como paga' : 'O lançamento já estava marcado como recebido')
                 .($manual instanceof Carbon ? ' em '.$manual->copy()->utc()->format('d/m/Y') : '').' quando o pagamento do boleto chegou. Confira se o cliente pagou duas vezes.'] : []), $afterCommit);
+
+            return 'PROCESSED';
+        }
+
+        if (self::unconfirmed($evt->provider, $current, $event)) {
+            $outcome = $this->undoPayment($tenantId, (string) $paymentId, $bill, $entry, ['chargeStatus' => $event === 'PAYMENT_DELETED' ? 'CANCELED' : 'OVERDUE'] + $mark);
+            if ($event === 'PAYMENT_DELETED') {
+                $afterCommit[] = static fn () => app(ChargeSlipArchive::class)->cancel([$paymentId]);
+            }
+            $this->noticeFinance($tenantId, [
+                'title' => 'Pagamento não confirmado: '.$this->payerName($evt->accountId, $p, $bill, $entry).self::amount($p['value'] ?? null),
+                'body' => "O provedor de cobrança tinha aprovado o pagamento, mas ele não se confirmou e o valor não entrou. $outcome",
+                'link' => self::recordLink($bill, $entry), 'prefKey' => 'financial',
+            ], $afterCommit);
 
             return 'PROCESSED';
         }

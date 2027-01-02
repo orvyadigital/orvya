@@ -472,6 +472,7 @@ class ReconcileService
         $deleted = ! empty($p['deleted']);
         $types = static fn (Bill|FinancialEntry|null $row) => self::chargeDiffers($row?->chargeStatus, $p) || self::recoveredUnsettled($row, $p) ? ['STATUS_MISMATCH'] : [];
         $fixable = self::recoveredUnsettled($local, $p) || self::advances($deleted ? 'CANCELED' : (string) ($p['status'] ?? ''), $local->chargeStatus ?? 'PENDING')
+            || TenantAsaasService::unconfirmed(ChargeProviderRegistry::providerOf($a), $local->chargeStatus, $deleted ? 'PAYMENT_DELETED' : B::eventForStatus($p['status'] ?? null))
             || (($p['status'] ?? null) === 'DUNNING_REQUESTED' && ! $deleted && B::isOpen($local->chargeStatus ?? 'PENDING'));
         $add([
             'types' => $current ? $types($local) : [],
