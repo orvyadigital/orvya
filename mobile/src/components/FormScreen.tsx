@@ -1,4 +1,4 @@
-import { Stack, usePreventRemove } from 'expo-router';
+import { Stack, useFocusEffect, usePreventRemove } from 'expo-router';
 import {
   useCallback,
   useEffect,
@@ -214,12 +214,17 @@ export function Confirm({
 const unsaved = new Set<() => void>();
 
 /**
+ * A pergunta de sempre, sem liberar os formulários: para o que pode falhar e deixar a pessoa onde estava (a troca de
+ * escritório, que recomeça a pilha sozinha). `false` quando a pessoa prefere continuar editando.
+ */
+export const confirmUnsaved = async () => !unsaved.size || (await confirmDiscard());
+
+/**
  * Para quem troca de tela por fora dos formulários (um aviso do iPhone tocado): faz a pergunta de sempre e libera os que
  * estiverem abertos. `false` quando a pessoa prefere continuar editando.
  */
 export async function releaseUnsaved(): Promise<boolean> {
-  if (!unsaved.size) return true;
-  if (!(await confirmDiscard())) return false;
+  if (!(await confirmUnsaved())) return false;
   unsaved.forEach((release) => release());
   return true;
 }
@@ -230,6 +235,8 @@ export async function releaseUnsaved(): Promise<boolean> {
  */
 export function useUnsavedGuard(dirty: boolean, busy = false): () => void {
   const [leaving, setLeaving] = useState(false);
+  // Liberada, a tela pode só ter ficado embaixo da que o aviso abriu: na volta, o que foi escrito continua nela.
+  useFocusEffect(useCallback(() => setLeaving(false), []));
   const holding = (dirty || busy) && !leaving;
   const disable = usePreventRemove(holding, ({ repeat }) => {
     if (busy) return;

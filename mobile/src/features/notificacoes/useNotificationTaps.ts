@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router, usePathname, useRootNavigationState } from 'expo-router';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { AppState } from 'react-native';
-import { releaseUnsaved } from '@/components/FormScreen';
+import { confirmUnsaved, releaseUnsaved } from '@/components/FormScreen';
 import { closeSheets } from '@/components/Sheet';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
@@ -59,7 +59,7 @@ export function useNotificationTaps() {
 
   const follow = useEffectEvent(async (target: PushTarget, switched: boolean) => {
     const plan = planTap(target, me, pushOwner());
-    if (plan === 'ignore' || !(await releaseUnsaved())) return;
+    if (plan === 'ignore' || !(await (plan === 'switch' ? confirmUnsaved() : releaseUnsaved()))) return;
     closeSheets();
     if (plan === 'switch') {
       const id = toast.loading('Trocando de escritório…');

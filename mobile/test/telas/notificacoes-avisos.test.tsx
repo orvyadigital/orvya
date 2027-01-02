@@ -61,6 +61,11 @@ function UnsavedForm() {
   return <Text>Formulário</Text>;
 }
 const Blank = () => <View />;
+/** Responde à pergunta de sempre ao sair com alterações. */
+const answerDiscard = (discard: boolean) =>
+  jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => {
+    (buttons as AlertButton[]).find(({ style }) => (style !== 'cancel') === discard)?.onPress?.();
+  });
 
 function open(
   url = '/agenda',
@@ -75,6 +80,7 @@ function open(
       '(app)/notificacoes': NotificationsScreen,
       '(app)/atividades/[id]': Blank,
       '(app)/processos/[id]': Blank,
+      '(app)/contatos/[id]': UnsavedForm,
       '(app)/processos/(folha)/novo': UnsavedForm,
     },
     {
@@ -377,22 +383,45 @@ describe('aviso tocado', () => {
   });
 
   scenario('com um formulário não salvo, pergunta antes de sair dele', async () => {
-    const answer = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => {
-      (buttons as AlertButton[]).find(({ style }) => style === 'cancel')?.onPress?.();
-    });
+    const answer = answerDiscard(false);
     await open('/processos/novo');
     await screen.findByText('Formulário');
     await act(async () => phone.tap(pushPayload()));
     expect(answer).toHaveBeenCalledTimes(1);
     expect(screen).toHavePathname('/processos/novo');
-    answer.mockImplementation((_t, _m, buttons) => {
-      (buttons as AlertButton[]).find(({ style }) => style !== 'cancel')?.onPress?.();
-    });
+    answerDiscard(true);
     await act(async () => phone.tap(pushPayload()));
     await waitFor(() => expect(screen).toHavePathname('/atividades/t-contestacao'));
     // O formulário descartado não fica por baixo.
     await act(async () => router.back());
     expect(screen).toHavePathname('/agenda');
+  });
+
+  scenario('a tela que ficou embaixo do registro volta a perguntar antes de sair', async () => {
+    answerDiscard(true);
+    await open('/contatos/c-souza');
+    await screen.findByText('Formulário');
+    await act(async () => phone.tap(pushPayload()));
+    await waitFor(() => expect(screen).toHavePathname('/atividades/t-contestacao'));
+    await act(async () => router.back());
+    expect(screen).toHavePathname('/contatos/c-souza');
+    answerDiscard(false);
+    await act(async () => router.back());
+    expect(screen).toHavePathname('/contatos/c-souza');
+  });
+
+  scenario('se a troca de escritório falhar, o formulário continua perguntando antes de sair', async () => {
+    answerDiscard(true);
+    await open('/contatos/c-souza', {
+      me: TWO_OFFICES,
+      answers: { 'POST /auth/switch-tenant': new Refusal(503, 'ERRO', 'Tente de novo em instantes.') },
+    });
+    await screen.findByText('Formulário');
+    await act(async () => phone.tap(pushPayload({ tenantId: 't-lima' })));
+    expect(await screen.findByText('Tente de novo em instantes.')).toBeTruthy();
+    answerDiscard(false);
+    await act(async () => router.back());
+    expect(screen).toHavePathname('/contatos/c-souza');
   });
 });
 
