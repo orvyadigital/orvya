@@ -12,10 +12,10 @@ import { plural, splitDateTime } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
 import { useRefresh } from '@/lib/lists';
 import { activityColors, colors, fonts, hairline, radius, size, space, wash } from '@/theme';
-import { isTimed, timeLabel } from '../rules';
+import { timeLabel } from '../rules';
 import type { Activity } from '../types';
 import type { ActivityMenu } from '../useActivityActions';
-import { clockAt, layoutDay } from './rules';
+import { clockAt, clockOn, layoutDay, startsOn } from './rules';
 
 /** Um minuto por ponto: 60 por hora, como no web. */
 const HOUR = 60;
@@ -39,8 +39,8 @@ export interface TimelineDay {
 }
 
 /**
- * As 24 horas de um dia ou, no iPad, dos sete dias da semana, lado a lado. Em cima, preso, o que não tem horário. Abre no
- * horário atual ou na primeira atividade.
+ * As 24 horas de um dia ou, no iPad, dos sete dias da semana, lado a lado. Em cima, preso, o que não tem horário e o evento que
+ * vem de outro dia. Abre no horário atual ou na primeira atividade.
  */
 export function Timeline({
   days,
@@ -72,17 +72,20 @@ export function Timeline({
   const minute = useMinute();
   const refresh = useRefresh(onRefresh);
   const week = days.length > 1;
-  const columns = days.map(({ day, items }) => ({
-    day,
-    allDay: items.filter((item) => !isTimed(item)),
-    ...(week ? layoutDay(items, WEEK.most, WEEK.crowded) : layoutDay(items)),
-  }));
+  const columns = days.map(({ day, items }) => {
+    const timed = items.filter((item) => startsOn(item, day));
+    return {
+      day,
+      allDay: items.filter((item) => !timed.includes(item)),
+      ...(week ? layoutDay(timed, WEEK.most, WEEK.crowded) : layoutDay(timed)),
+    };
+  });
   const [hours, minutes] = splitDateTime(new Date(minute).toISOString()).time.split(':').map(Number);
   const now = hours * HOUR + minutes;
   const starts = columns.flatMap(({ slots }) => slots.map(({ start }) => start));
   const first = starts.length ? Math.min(...starts) : 9 * HOUR;
   const focus = days.some(({ day }) => day === today) ? now : first;
-  const common = { onOpen, menuOf };
+  const common = { week, onOpen, menuOf };
   return (
     <View style={styles.fill}>
       {columns.some(({ allDay }) => allDay.length > 0) && (
@@ -96,7 +99,7 @@ export function Timeline({
                 <Slot
                   key={item.id}
                   item={item}
-                  day={week ? day : undefined}
+                  day={day}
                   {...common}
                   style={week ? styles.stacked : styles.chip}
                 />
@@ -170,7 +173,7 @@ export function Timeline({
                   <Slot
                     key={activity.id}
                     item={activity}
-                    day={week ? day : undefined}
+                    day={day}
                     {...common}
                     height={end - start - 2}
                     style={[
@@ -218,14 +221,17 @@ export function Timeline({
 function Slot({
   item,
   day,
+  week,
   height,
   onOpen,
   menuOf,
   style,
 }: {
   item: Activity;
-  /** Dia da coluna, para a leitura em voz alta: na semana inteira, só a posição na tela o diria. */
-  day?: string;
+  /** Dia da coluna. */
+  day: string;
+  /** Semana inteira: só a posição na tela diria o dia, e a leitura em voz alta o traz. */
+  week: boolean;
   /** Altura na grade das horas; sem ela, é uma linha do "Dia todo". */
   height?: number;
   onOpen: (activity: Activity) => void;
@@ -234,6 +240,7 @@ function Slot({
 }) {
   const closed = item.status !== 'OPEN';
   const time = timeLabel(item);
+  const clock = clockOn(item, day);
   const roomy = (height ?? 0) >= 44;
   const menu = menuOf(item);
   const block = (
@@ -241,7 +248,7 @@ function Slot({
       accessibilityRole="button"
       accessibilityLabel={[
         `${ACTIVITY_TYPE_LABEL[item.type]}: ${item.title}`,
-        day && weekdayLabel(day),
+        week && weekdayLabel(day),
         time,
         item.matter?.title,
         closed && ACTIVITY_STATUS_LABEL[item.status].toLowerCase(),
@@ -269,7 +276,7 @@ function Slot({
         maxFontSizeMultiplier={1.2}
         style={closed && styles.struck}
       >
-        {time && !roomy ? `${time.slice(0, 5)} ` : ''}
+        {clock && !roomy ? `${clock} ` : ''}
         <Text
           variant="small"
           tone={closed ? 'muted' : 'default'}

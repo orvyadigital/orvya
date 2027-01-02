@@ -1,4 +1,4 @@
-import { activity, freezeToday, LOOKUPS } from '../dados/atividades';
+import { activity, event, freezeToday, LOOKUPS } from '../dados/atividades';
 import { chooseFromMenus } from '../menu';
 import { fireEvent, openScreen, screen, server, waitFor } from '../telas';
 import { BoardScreen } from '@/features/quadro/BoardScreen';
@@ -114,6 +114,13 @@ test('quem não administra os status não vê as opções deles', async () => {
   await open({ 'GET /crm/board': board({ canManage: false }) });
   expect(await screen.findByLabelText('A concluir, 1 atividade')).toBeTruthy();
   expect(screen.queryByLabelText('Opções do status A concluir')).toBeNull();
+});
+
+test('o evento que termina em outro dia mostra as duas datas no cartão', async () => {
+  const congress = event({ startAt: '2026-12-22T17:00:00.000Z', endAt: '2026-12-24T21:00:00.000Z' });
+  const [first, ...rest] = board().columns;
+  await open({ 'GET /crm/board': board({ columns: [{ ...first, items: [congress] }, ...rest] }) });
+  expect(await screen.findByText('22/12/2026 14:00 – 24/12/2026 18:00')).toBeTruthy();
 });
 
 test('sem processo nem atendimento, o cartão diz o contato', async () => {

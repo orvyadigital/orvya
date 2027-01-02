@@ -105,10 +105,11 @@ export function ActivityRow({
   const record = activity.type === 'RECORD';
   const closed = shown.status !== 'OPEN';
   const late = activity.overdue && !closed;
-  const { day } = scheduleOf(activity);
+  const { day, endDay } = scheduleOf(activity);
   const time = timeLabel(activity) || (activity.allDay ? 'Dia inteiro' : '');
   const type = ACTIVITY_TYPE_LABEL[activity.type];
-  const when = [hideDay ? type : dayLabel(day, today), time].filter(Boolean).join(' · ');
+  // O horário do que termina em outro dia já começa pela data.
+  const when = [hideDay ? type : !endDay && dayLabel(day, today), time].filter(Boolean).join(' · ');
   const responsible = responsibleName(activity, nameOf);
   const author = nameOf(activity.createdById);
   const matter = hideRecord ? null : activity.matter;
@@ -225,6 +226,7 @@ export function ActivityRow({
                 <RowMeta
                   icon={hideDay ? TYPE_ICON[activity.type] : 'calendar-alt'}
                   tone={late ? 'danger' : 'muted'}
+                  lines={3}
                 >
                   {when}
                 </RowMeta>

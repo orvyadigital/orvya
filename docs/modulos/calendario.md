@@ -28,7 +28,7 @@ atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
   nome à esquerda e linhas de opção embaixo; a data e a hora de início ficam na mesma linha. No evento, o término acompanha o
   início, com a mesma duração, e a hora dele só muda no formulário; "Incluir hora" e "Vários dias" gravam por
   `PUT /activities/{id}?scope=this`; só a tarefa tem "Apagar data". Com horário, nada é gravado antes do "Aplicar". Na
-  grade, o evento de vários dias aparece no primeiro dia.
+  grade, o evento de vários dias aparece no primeiro dia; no aplicativo, em cada dia que ocupa.
 - **Lixeira:** "Mais ações" do cabeçalho leva às atividades excluídas nos últimos 30 dias (`/app/trash?type=ACTIVITY`). Quem
   exclui pela janela também pode voltar atrás pelo "Desfazer" do aviso.
 - **Esmaecidos:** só evento e audiência que já terminaram. Tarefa e prazo vencidos continuam em destaque.

@@ -56,6 +56,11 @@ test('mostra a atividade com data, atraso e pessoas, e abre o detalhe ao tocar',
   expect(server.missing).toEqual([]);
 });
 
+test('o evento que termina em outro dia mostra as duas datas', async () => {
+  await open([event({ startAt: '2026-12-22T17:00:00.000Z', endAt: '2026-12-24T21:00:00.000Z' })]);
+  expect(await screen.findByText('22/12/2026 14:00 – 24/12/2026 18:00')).toBeTruthy();
+});
+
 test('separa em aberto, concluídas e canceladas, com as encerradas recolhidas', async () => {
   await open([
     activity(),

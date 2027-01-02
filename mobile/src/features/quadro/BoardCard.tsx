@@ -18,7 +18,9 @@ export function BoardCard({ activity, menu }: { activity: Activity; menu?: MenuC
   const { nameOf } = useMembers();
   const today = useToday();
   const { type, title, matter, consultation, contact, priority, overdue, status } = activity;
-  const when = [dayLabel(scheduleOf(activity).day, today), timeLabel(activity)].filter(Boolean).join(' · ');
+  const { day, endDay } = scheduleOf(activity);
+  // O horário do que termina em outro dia já começa pela data.
+  const when = [!endDay && dayLabel(day, today), timeLabel(activity)].filter(Boolean).join(' · ');
   const about = matter
     ? matter.title || (matter.cnjNumber ? formatCnj(matter.cnjNumber) : '')
     : (consultation?.subject ?? contact?.name);
@@ -49,7 +51,7 @@ export function BoardCard({ activity, menu }: { activity: Activity; menu?: MenuC
       </Text>
       {!!about && <RowText>{about}</RowText>}
       <RowMeta icon={TYPE_ICON[type]}>{ACTIVITY_TYPE_LABEL[type]}</RowMeta>
-      <RowMeta icon="calendar-alt" tone={overdue ? 'danger' : 'muted'}>
+      <RowMeta icon="calendar-alt" tone={overdue ? 'danger' : 'muted'} lines={3}>
         {when}
       </RowMeta>
       {priority > 0 && (

@@ -149,16 +149,18 @@ export function RowMeta({
   icon,
   children,
   tone = 'muted',
+  lines = 1,
 }: {
   icon?: IconName;
   children: string;
   tone?: 'muted' | 'danger' | 'default';
+  lines?: number;
 }) {
   const color = { muted: colors.muted, danger: colors.alert, default: colors.text }[tone];
   return (
     <View style={styles.meta}>
       {icon && <Icon name={icon} size="small" color={color} />}
-      <Text variant="small" style={{ color }} numberOfLines={1}>
+      <Text variant="small" style={[styles.metaText, { color }]} numberOfLines={lines}>
         {children}
       </Text>
     </View>
@@ -355,6 +357,7 @@ const styles = StyleSheet.create({
   lineToEdge: { right: -space.lg },
   done: { textDecorationLine: 'line-through' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 1 },
+  metaText: { flexShrink: 1 },
   group: { gap: space.sm },
   aside: { paddingHorizontal: space.lg },
   menu: {

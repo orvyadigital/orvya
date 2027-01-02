@@ -1,15 +1,18 @@
 import { setTimeZone } from '@/lib/format';
 import { activity, event } from '../../../../test/dados/atividades';
+import type { Activity } from '../types';
 import {
   byDay,
   CLEARED,
   clockAt,
+  clockOn,
   layoutDay,
   periodLabel,
   queryOf,
   rangeOf,
   requestOf,
   savedFilters,
+  startsOn,
   stepped,
   type AgendaState,
 } from './rules';
@@ -118,6 +121,41 @@ describe('endereço e preferências', () => {
       ...CLEARED,
       status: 'DONE',
     });
+  });
+});
+
+describe('evento de vários dias', () => {
+  /** De 22/12, às 14h, a 24/12, às 18h. */
+  const congress = event({ startAt: '2026-12-22T17:00:00.000Z', endAt: '2026-12-24T21:00:00.000Z' });
+  const daysOf = (item: Activity, from: string, to: string) => [...byDay([item], { from, to }).keys()];
+
+  it('entra em cada dia que ocupa dentro do período, mesmo começado antes', () => {
+    const days = ['2026-12-22', '2026-12-23', '2026-12-24'];
+    expect(daysOf(congress, '2026-12-20', '2026-12-26')).toEqual(days);
+    expect(daysOf(congress, '2026-12-23', '2026-12-23')).toEqual(['2026-12-23']);
+    expect(daysOf(congress, '2026-12-24', '2026-12-31')).toEqual(['2026-12-24']);
+    expect(daysOf(congress, '2026-12-25', '2026-12-31')).toEqual([]);
+    expect([...byDay([congress], null).keys()]).toEqual(['2026-12-22']);
+    const allDay = {
+      allDay: true,
+      startAt: '2026-12-22T03:00:00.000Z',
+      endAt: '2026-12-24T03:00:00.000Z',
+    };
+    setTimeZone('America/Manaus');
+    expect(daysOf(event(allDay), '2026-12-20', '2026-12-26')).toEqual(days);
+  });
+
+  it('o que termina à meia-noite não entra no dia seguinte', () => {
+    const night = event({ endAt: '2026-12-23T03:00:00.000Z' });
+    expect(daysOf(night, '2026-12-20', '2026-12-26')).toEqual(['2026-12-22']);
+  });
+
+  it('no primeiro dia, vai até a meia-noite na grade; nos outros, fica no alto', () => {
+    expect(layoutDay([congress]).slots[0]).toMatchObject({ start: 840, end: 1440 });
+    const days = ['2026-12-22', '2026-12-23', '2026-12-24'];
+    expect(days.map((day) => startsOn(congress, day))).toEqual([true, false, false]);
+    expect(days.map((day) => clockOn(congress, day))).toEqual(['14:00', '', 'até 18:00']);
+    expect(startsOn(activity(), '2026-12-22')).toBe(false);
   });
 });
 

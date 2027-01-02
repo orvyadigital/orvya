@@ -59,25 +59,45 @@ export function brasiliaParts(iso: string) {
   return { date: local.slice(0, 10), time: local.slice(11, 16) };
 }
 
-/** Dia em que a atividade aparece e, quando há hora marcada, o horário ("14:30 – 15:00"). */
-export function scheduleOf(activity: Schedule): { day: string | null; start: string; end: string } {
-  if (activity.type === 'RECORD' && activity.startAt) {
-    const { date: day, time } = brasiliaParts(activity.startAt);
-    return { day, start: activity.allDay ? '' : time, end: '' };
+/**
+ * Dia em que a atividade aparece e, quando há hora marcada, o horário ("14:30 – 15:00"). `endDay` só vem quando ela termina em
+ * outro dia.
+ */
+export function scheduleOf(activity: Schedule): {
+  day: string | null;
+  start: string;
+  end: string;
+  endDay?: string;
+} {
+  const { allDay, dueDate, startAt, endAt } = activity;
+  if (activity.type === 'RECORD' && startAt) {
+    const { date: day, time } = brasiliaParts(startAt);
+    return { day, start: allDay ? '' : time, end: '' };
   }
-  if (!isTimed(activity)) return { day: activity.dueDate, start: '', end: '' };
-  const start = splitDateTime(activity.startAt);
-  return { day: start.date, start: start.time, end: splitDateTime(activity.endAt).time };
+  const timed = isTimed(activity);
+  const start = timed ? splitDateTime(startAt) : { date: dueDate, time: '' };
+  // No dia inteiro, o término é a meia-noite de Brasília do último dia, que ainda faz parte do evento.
+  const end = allDay && endAt ? brasiliaParts(endAt) : splitDateTime(endAt);
+  return {
+    day: start.date,
+    start: start.time,
+    end: timed ? end.time : '',
+    ...(start.date && end.date > start.date && { endDay: end.date }),
+  };
 }
 
-export const timeLabel = (activity: Schedule) => {
-  const { start, end } = scheduleOf(activity);
-  return [start, end].filter(Boolean).join(' – ');
-};
+/** "22/12/2026 14:30 – 15:00" ou, quando termina em outro dia, "22/12/2026 14:30 – 24/12/2026 18:00"; vazio sem data. */
+export function whenLabel(activity: Schedule): string {
+  const { day, start, end, endDay } = scheduleOf(activity);
+  const side = (...parts: string[]) => parts.filter(Boolean).join(' ');
+  return [side(date(day), start), side(date(endDay), end)].filter(Boolean).join(' – ');
+}
 
-/** "22/12/2026 14:30 – 15:00"; vazio sem data. */
-export const whenLabel = (activity: Schedule) =>
-  [date(scheduleOf(activity).day), timeLabel(activity)].filter(Boolean).join(' ');
+/** "14:30 – 15:00". O que termina em outro dia traz as duas datas: só as horas pareceriam do mesmo dia. */
+export function timeLabel(activity: Schedule): string {
+  const { start, end, endDay } = scheduleOf(activity);
+  return endDay ? whenLabel(activity) : [start, end].filter(Boolean).join(' – ');
+}
 
 /** "Hoje, 22 Dez 2026", "Amanhã, 23 Dez 2026", "24/12/2026" ou "Sem data". */
 export function dayLabel(day: string | null, today: string): string {

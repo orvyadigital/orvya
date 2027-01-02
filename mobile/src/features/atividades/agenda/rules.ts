@@ -1,6 +1,7 @@
 import { ACTIVITY_TYPES, type ActivityTitleType } from '@orvya/shared';
 import {
   addMonths,
+  clamp,
   endOfMonth,
   endOfWeek,
   longDateLabel,
@@ -172,15 +173,36 @@ export function periodLabel(state: AgendaState, today: string): string {
   return monthLabel(monthOf(state.day));
 }
 
-/** Atividades de cada dia, na ordem do servidor, só dos dias do período. */
+/**
+ * Atividades de cada dia, na ordem do servidor, só dos dias do período. O evento de vários dias entra em cada um que ocupa, mesmo
+ * quando começou antes.
+ */
 export function byDay(items: Activity[], range: ReturnType<typeof rangeOf>): Map<string, Activity[]> {
   const days = new Map<string, Activity[]>();
   for (const item of items) {
-    const { day } = scheduleOf(item);
-    if (!day || (range && (day < range.from || day > range.to))) continue;
-    days.set(day, [...(days.get(day) ?? []), item]);
+    const { day, end, endDay } = scheduleOf(item);
+    if (!day) continue;
+    // O que termina à meia-noite não ocupa o dia que começa ali. Sem período, nas atrasadas, vale o primeiro dia.
+    const last = !range || !endDay ? day : end === '00:00' ? addDaysIso(endDay, -1) : endDay;
+    const stop = clamp(last, null, range?.to);
+    for (let date = clamp(day, range?.from); date <= stop; date = addDaysIso(date, 1))
+      days.set(date, [...(days.get(date) ?? []), item]);
   }
   return days;
+}
+
+/**
+ * Entra na grade das horas: tem horário e começa nesse dia. O evento que vem de outro dia fica preso no alto, em "Dia todo": na
+ * grade, o nome dele estaria na meia-noite, fora da vista.
+ */
+export const startsOn = (activity: Activity, day: string) =>
+  isTimed(activity) && scheduleOf(activity).day === day;
+
+/** Hora ao lado do nome, onde só cabe uma: a do começo ou, no último dia de um evento de vários dias, "até 18:00". */
+export function clockOn(activity: Activity, day: string): string {
+  const { day: first, start, end, endDay } = scheduleOf(activity);
+  if (day === first) return start;
+  return day === endDay && end ? `até ${end}` : '';
 }
 
 const HALF_HOUR = 30;
@@ -214,16 +236,12 @@ export function layoutDay(
   const timed = items
     .filter(isTimed)
     .map((activity) => {
-      const { start: from, end: to } = scheduleOf(activity);
+      const { start: from, end: to, endDay } = scheduleOf(activity);
       // O bloco nunca fica menor que meia hora: o que começa depois das 23:30 sobe um pouco, para caber até a meia-noite.
       const start = Math.min(minutesOf(from), END_OF_DAY - HALF_HOUR);
-      const end = to ? minutesOf(to) : start + 60;
-      // Termina depois da meia-noite: vai até o fim do dia.
-      return {
-        activity,
-        start,
-        end: end < start ? END_OF_DAY : Math.min(END_OF_DAY, Math.max(end, start + HALF_HOUR)),
-      };
+      // Termina em outro dia: vai até o fim deste.
+      const end = endDay ? END_OF_DAY : to ? minutesOf(to) : start + 60;
+      return { activity, start, end: Math.min(END_OF_DAY, Math.max(end, start + HALF_HOUR)) };
     })
     .sort((a, b) => a.start - b.start || b.end - a.end)
     .map((item) => {

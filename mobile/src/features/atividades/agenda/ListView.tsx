@@ -59,7 +59,8 @@ export function ListView({
   } else {
     const dates = [...days.keys()].sort();
     const past = state.range ? [] : dates.filter((date) => date < (current ? today : state.day));
-    const earlier = past.flatMap((date) => days.get(date)!);
+    // O evento de vários dias está em mais de um deles, e conta uma vez.
+    const earlier = [...new Set(past.flatMap((date) => days.get(date)!))];
     const before = home ? (overdue.data?.items ?? earlier) : earlier;
     // Sem nada depois deles, os dias anteriores já aparecem abertos.
     pastOpen = choice?.month === month ? choice.open : past.length === dates.length;

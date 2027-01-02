@@ -13,6 +13,7 @@ import {
   resultOf,
   scheduleOf,
   signature,
+  timeLabel,
   whenLabel,
 } from './rules';
 
@@ -54,6 +55,31 @@ describe('quando', () => {
     // 23h30 em Brasília já é 0h30 do dia seguinte em Noronha.
     const late = event({ startAt: '2026-12-23T02:30:00.000Z', endAt: null, dueDate: '2026-12-22' });
     expect(scheduleOf(late)).toEqual({ day: '2026-12-23', start: '00:30', end: '' });
+  });
+
+  it('mostra as duas datas do que termina em outro dia', () => {
+    const congress = event({ startAt: '2026-12-22T17:00:00.000Z', endAt: '2026-12-24T21:00:00.000Z' });
+    expect(whenLabel(congress)).toBe('22/12/2026 14:00 – 24/12/2026 18:00');
+    expect(timeLabel(congress)).toBe('22/12/2026 14:00 – 24/12/2026 18:00');
+    expect(timeLabel(event())).toBe('14:30 – 15:30');
+    // 0h30 do dia 23 em Brasília ainda é dia 22 em Manaus.
+    const late = event({ endAt: '2026-12-23T03:30:00.000Z' });
+    expect(whenLabel(late)).toBe('22/12/2026 14:30 – 23/12/2026 00:30');
+    setTimeZone('America/Manaus');
+    expect(whenLabel(late)).toBe('22/12/2026 13:30 – 23:30');
+  });
+
+  it('no dia inteiro, o último dia é o mesmo em qualquer fuso', () => {
+    const trip = event({
+      allDay: true,
+      startAt: '2026-12-22T03:00:00.000Z',
+      endAt: '2026-12-24T03:00:00.000Z',
+    });
+    for (const zone of ['America/Sao_Paulo', 'America/Manaus', 'America/Noronha']) {
+      setTimeZone(zone);
+      expect(whenLabel(trip)).toBe('22/12/2026 – 24/12/2026');
+    }
+    expect(whenLabel({ ...trip, endAt: trip.startAt })).toBe('22/12/2026');
   });
 
   it('lê o registro no horário de Brasília em qualquer fuso', () => {

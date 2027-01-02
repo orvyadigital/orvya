@@ -170,6 +170,43 @@ test('num dia só com compromisso à tarde, a grade abre nele', async () => {
   expect(scrolled).toHaveBeenCalledWith({ y: 17 * 60 - 200, animated: false });
 });
 
+describe('evento de vários dias', () => {
+  const PERIOD = '22/12/2026 14:00 – 24/12/2026 18:00';
+  const congress = event({
+    id: 'congresso',
+    title: 'Congresso',
+    startAt: '2026-12-22T17:00:00.000Z',
+    endAt: '2026-12-24T21:00:00.000Z',
+  });
+
+  test('aparece em cada dia, com o começo e o fim', async () => {
+    await openWeek({ 'GET /activities': inRange([congress]) });
+    expect(await button(`Evento: Congresso, ${PERIOD}`)).toBeTruthy();
+    await fireEvent.press(await button('quarta-feira, 23 de dezembro, 1 atividade'));
+    expect(await button(`Evento: Congresso, ${PERIOD}`)).toHaveTextContent('Congresso');
+    await fireEvent.press(await button('quinta-feira, 24 de dezembro, 1 atividade'));
+    expect(await button(`Evento: Congresso, ${PERIOD}`)).toHaveTextContent('até 18:00 Congresso');
+    await fireEvent.press(await tab('Lista'));
+    expect(await screen.findAllByText(`Evento · ${PERIOD}`)).toHaveLength(3);
+    expect(screen.getByLabelText('Amanhã, 23 Dez 2026, quarta-feira')).toBeTruthy();
+  });
+
+  test('conta uma vez nos dias anteriores', async () => {
+    const trip = event({
+      id: 'viagem',
+      title: 'Viagem',
+      startAt: '2027-01-05T12:00:00.000Z',
+      endAt: '2027-01-07T21:00:00.000Z',
+      dueDate: '2027-01-05',
+    });
+    await open({ 'GET /activities': inRange([...ITEMS, trip]) });
+    await fireEvent.press(await button(/^Dezembro de 2026/));
+    await fireEvent.press(await button('Próximo mês'));
+    await fireEvent.press(await screen.findByTestId('day-2027-01-15'));
+    expect(await button('Dias anteriores (1)')).toBeTruthy();
+  });
+});
+
 describe('no iPad', () => {
   beforeEach(() => onTablet());
 
