@@ -1074,7 +1074,19 @@ class ActivitiesService
             return [null, $s->responsibleTeamId, false];
         }
 
-        return [$able($s->template['createdById']) ? $s->template['createdById'] : Tenant::admin()->where('id', Ctx::tenantId())->value('ownerUserId'), null, true];
+        return [self::seriesFallback($s, $sees), null, true];
+    }
+
+    /**
+     * Quem assume o que ficou sem dono na série: quem a criou, se ainda entra no escritório e vê a atividade, ou o titular.
+     *
+     * @param  array<string, bool>  $sees
+     */
+    private static function seriesFallback(ActivitySeries $s, array $sees): ?string
+    {
+        $creator = $s->template['createdById'];
+
+        return ($sees[$creator] ?? false) ? $creator : Tenant::admin()->where('id', Ctx::tenantId())->value('ownerUserId');
     }
 
     /**
@@ -1103,7 +1115,8 @@ class ActivitiesService
             $copy['contactId'] = null;
         }
         if ($template['type'] === 'TASK' && $copy['taskListId'] === null) {
-            $owner = $responsibleId ?? $template['createdById'];
+            // Tarefa da equipe não tem pessoa responsável, e a lista precisa de um dono com vínculo no escritório.
+            $owner = $responsibleId ?? self::seriesFallback($series, $sees);
             $copy['taskListId'] = TaskList::query()->where('ownerId', $owner)->where('isDefault', true)->value('id') ?? self::defaultTaskList($owner);
         }
         $duration = $series->startAt && $series->endAt ? $series->endAt->getTimestampMs() - $series->startAt->getTimestampMs() : null;

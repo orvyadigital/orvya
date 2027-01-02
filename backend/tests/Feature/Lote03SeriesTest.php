@@ -238,6 +238,22 @@ class Lote03SeriesTest extends TestCase
         $this->assertSame(0, ActivityParticipant::admin()->where('activityId', $last->id)->count());
     }
 
+    public function test_tarefa_da_equipe_continua_depois_da_saida_de_quem_criou_a_serie(): void
+    {
+        ['client' => $c] = $this->office();
+        ['client' => $ana, 'user' => $anaUser] = $this->addMember($this->tenantId, 'AUTONOMOUS_LAWYER');
+        ['user' => $bia] = $this->addMember($this->tenantId, 'AUTONOMOUS_LAWYER');
+        $team = $this->makeTeam($this->tenantId, 'Contencioso', [$bia->id]);
+        $list = $this->defaultList($ana);
+        $ana->post('/activities', $this->catalogTitle($ana, 'TASK', 'Conferir') + ['dueDate' => $this->addDays($this->spToday(), 1), 'responsibleTeamId' => $team->id, 'taskListId' => $list, 'recurrenceRule' => 'WEEKLY'])->assertStatus(201);
+        $member = Membership::admin()->where('tenantId', $this->tenantId)->where('userId', $anaUser->id)->value('id');
+        $c->del("/office/members/$member")->assertSuccessful();
+        $c->del("/task-lists/$list")->assertStatus(204);
+        $this->assertSame(1, $this->runLater(7));
+        $last = Activity::admin()->where('tenantId', $this->tenantId)->orderByDesc('dueDate')->firstOrFail();
+        $this->assertSame([null, $team->id, $this->defaultList($c)], [$last->responsibleId, $last->responsibleTeamId, $last->taskListId]);
+    }
+
     public function test_processo_restrito_na_lixeira_ou_expurgado_nao_solta_as_proximas(): void
     {
         ['client' => $c, 'user' => $owner] = $this->office();

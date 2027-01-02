@@ -195,24 +195,31 @@ class ActivityJobsService
 
     private const RESPONSIBLE_TEAM = ['participants:activityId,userId', 'responsibleTeam:id', 'responsibleTeam.members:teamId,userId'];
 
-    /** Materializa ocorrências de séries recorrentes (janela de 90 dias). */
+    /** Materializa ocorrências de séries recorrentes (janela de 90 dias). A falha de uma série não impede as outras. */
     public function recurrence(Carbon $now, ?string $onlyTenant = null): array
     {
         $today = ActivityUtils::spToday($now);
         $created = 0;
-        $failed = $this->eachTenant('activities.recurrence', $onlyTenant, function (string $tenantId) use ($today, &$created) {
+        $broken = 0;
+        $failed = $this->eachTenant('activities.recurrence', $onlyTenant, function (string $tenantId) use ($today, &$created, &$broken) {
             $open = static fn ($w) => $w->whereNull('recurrenceUntil')->orWhere('recurrenceUntil', '>=', ActivityUtils::pureDate($today));
-            foreach (ActivitySeries::admin()->where('tenantId', $tenantId)->where($open)->pluck('id') as $id) {
-                $created += $this->activities->continueSeries($id, $tenantId);
-            }
+            $each = static function (iterable $ids, Closure $create) use ($tenantId, &$created, &$broken) {
+                foreach ($ids as $id) {
+                    try {
+                        $created += $create($id, $tenantId);
+                    } catch (Throwable $error) {
+                        $broken++;
+                        Log::error("activities.recurrence: falha na série $id do escritório $tenantId: ".$error->getMessage());
+                    }
+                }
+            };
+            $each(ActivitySeries::admin()->where('tenantId', $tenantId)->where($open)->pluck('id'), $this->activities->continueSeries(...));
             // Série criada antes de ter modelo próprio: a primeira ocorrência ainda é o modelo.
             $roots = Activity::admin()->where('tenantId', $tenantId)->whereNull('deletedAt')->whereNull('recurrenceParentId')->whereNull('seriesId')->whereNotNull('recurrenceRule')->where($open)->pluck('id');
-            foreach ($roots as $id) {
-                $created += $this->activities->materialize($id, $tenantId);
-            }
+            $each($roots, $this->activities->materialize(...));
         });
 
-        return ['created' => $created, 'failed' => $failed];
+        return ['created' => $created, 'failed' => $failed + $broken];
     }
 
     /** Alerta "Tarefas atrasadas" para cada responsável com atividades em aberto vencidas. */

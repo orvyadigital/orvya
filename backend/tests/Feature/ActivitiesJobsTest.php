@@ -142,6 +142,24 @@ class ActivitiesJobsTest extends TestCase
         $this->assertSame(['created' => 2, 'failed' => 1], $this->jobsFor([$a->id, $b->id], null, $activities)->recurrence(Carbon::now()));
     }
 
+    public function test_recorrencia_falha_de_uma_serie_nao_interrompe_as_demais_do_escritorio(): void
+    {
+        ['user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        for ($n = 0; $n < 3; $n++) {
+            Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'EVENT', 'title' => 'Série', 'startAt' => Carbon::now()->addDay(), 'recurrenceRule' => 'WEEKLY', 'responsibleId' => $user->id, 'createdById' => $user->id]);
+        }
+        $calls = 0;
+        $activities = $this->createMock(ActivitiesService::class);
+        $activities->method('materialize')->willReturnCallback(static function () use (&$calls) {
+            if (++$calls === 1) {
+                throw new RuntimeException('falhou');
+            }
+
+            return 2;
+        });
+        $this->assertSame(['created' => 4, 'failed' => 1], $this->jobsFor([$tenant->id], null, $activities)->recurrence(Carbon::now()));
+    }
+
     public function test_atrasadas_falha_de_um_escritorio_nao_interrompe_o_seguinte(): void
     {
         ['user' => $userA, 'tenant' => $a] = $this->createTenantWithOwner();
