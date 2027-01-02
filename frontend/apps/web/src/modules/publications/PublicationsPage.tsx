@@ -321,6 +321,11 @@ export default function PublicationsPage() {
     ];
   };
   const context = useContextMenu();
+  const items = list.data?.items ?? [];
+  const pageIds = items.map((p) => p.id);
+  // Antes do retorno de quem não tem acesso: o perfil pode mudar com a página aberta.
+  const triage = usePublicationTriage(canAccess ? pageIds : []);
+  const captain = useCaptainFeature('triage');
 
   if (!canAccess)
     return (
@@ -346,11 +351,7 @@ export default function PublicationsPage() {
     !!intimationCounts.data &&
     !!publicationCounts.data &&
     total(intimationCounts.data) + total(publicationCounts.data) === 0;
-  const items = list.data?.items ?? [];
-  const pageIds = items.map((p) => p.id);
   const pageChecked = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
-  const triage = usePublicationTriage(pageIds);
-  const captain = useCaptainFeature('triage');
   // "Atividade sugerida" só nas recebidas com prazo sugerido pelo Orvya IA e para quem pode tratar.
   const suggestionFor = (p: Publication) => {
     const deadline = triage[p.id]?.deadline;

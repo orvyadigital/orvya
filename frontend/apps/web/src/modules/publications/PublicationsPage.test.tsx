@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -8,15 +8,22 @@ import type { CaptainStatus, PublicationTriageItem } from '@/modules/captain/api
 import PublicationsPage from './PublicationsPage';
 import type { Publication } from './types';
 
+const auth = vi.hoisted(() => ({ access: true }));
 vi.mock('@/lib/auth', async (original) => ({
   ...(await original<typeof import('@/lib/auth')>()),
   useMe: () => ({ plan: { limits: { publicationNames: 5 } } }),
-  usePerms: () => ({ can: () => true, canCreateActivity: () => true, feature: () => true, readOnly: false }),
+  usePerms: () => ({
+    can: (permission: string) => auth.access || permission !== 'publications.access',
+    canCreateActivity: () => true,
+    feature: () => true,
+    readOnly: false,
+  }),
 }));
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  auth.access = true;
 });
 
 const item: Publication = {
@@ -108,6 +115,17 @@ it('clicar na publicação abre a página dela com a situação e a busca da lis
   expect(router.state.location.search).toBe('?status=RECEIVED&q=intima%C3%A7%C3%A3o');
   expect(router.state.location.state).toEqual({ fromList: true });
   expect(await screen.findByRole('heading', { name: 'Página da publicação' })).toBeTruthy();
+});
+
+it('quem perde ou ganha o acesso com a página aberta vê o aviso ou a lista, e não a tela de erro', async () => {
+  const router = renderList([item]);
+  await rowOf(item.content);
+  auth.access = false;
+  await act(() => router.navigate('/app/publications?q=laudo'));
+  expect(screen.getByText('Você não tem acesso às publicações')).toBeTruthy();
+  auth.access = true;
+  await act(() => router.navigate('/app/publications'));
+  expect(await rowOf(item.content)).toBeTruthy();
 });
 
 it('com a triagem automática parada pelos créditos, a lista avisa e diz o que fazer', async () => {
