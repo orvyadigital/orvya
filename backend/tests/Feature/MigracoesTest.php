@@ -73,20 +73,41 @@ class MigracoesTest extends TestCase
         $this->assertSame([true, 1], $this->state());
     }
 
+    public function test_indice_criado_pela_metade_e_refeito_na_subida_seguinte(): void
+    {
+        $owner = DB::connection('owner');
+        $index = "{$this->name}_idx";
+        $owner->unprepared("CREATE TABLE \"{$this->name}\" (id INTEGER); INSERT INTO \"{$this->name}\" VALUES (1), (1)");
+        try {
+            // O valor repetido interrompe a criação no meio, como faria uma queda.
+            $owner->unprepared("CREATE UNIQUE INDEX CONCURRENTLY \"$index\" ON \"{$this->name}\" (id)");
+            $this->fail('O índice único aceitou valores repetidos.');
+        } catch (QueryException) {
+        }
+        $valid = static fn () => $owner->selectOne('SELECT indisvalid, indisunique FROM pg_index WHERE indexrelid = to_regclass(?)', ["\"$index\""]);
+        $this->assertFalse($valid()->indisvalid);
+
+        File::put("{$this->dir}/sql/migrations/{$this->name}/migration.sql", "-- Índice.\nCREATE INDEX CONCURRENTLY IF NOT EXISTS \"$index\" ON \"{$this->name}\" (id);\n");
+        $this->assertSame(0, Artisan::call('orvya:migrate'));
+        $this->assertSame([true, false], [$valid()->indisvalid, $valid()->indisunique]);
+        $this->assertSame([true, 1], $this->state());
+    }
+
     public function test_a_segunda_preparacao_espera_a_primeira(): void
     {
         $first = DB::connection('admin');
         $first->select('SELECT pg_advisory_lock(hashtextextended(?, 0))', ['orvya:migrate']);
-        DB::connection('owner')->statement("SET lock_timeout = '200ms'");
-        try {
-            Artisan::call('orvya:migrate');
-            $this->fail('A segunda preparação não esperou.');
-        } catch (QueryException $e) {
-            $this->assertSame('55P03', $e->getCode());
-        } finally {
-            $first->select('SELECT pg_advisory_unlock(hashtextextended(?, 0))', ['orvya:migrate']);
-        }
+        $before = null;
+        $tries = 0;
+        DB::connection('owner')->beforeExecuting(function (string $query) use ($first, &$before, &$tries): void {
+            if (str_contains($query, 'pg_try_advisory_lock') && ++$tries === 2) {
+                $before = $first->selectOne('SELECT to_regclass(?) IS NOT NULL AS found', ["\"{$this->name}\""])->found;
+                $first->select('SELECT pg_advisory_unlock(hashtextextended(?, 0))', ['orvya:migrate']);
+            }
+        });
+        $this->assertSame(0, Artisan::call('orvya:migrate'));
         $this->assertStringContainsString('Outra preparação do banco está em andamento', Artisan::output());
-        $this->assertSame([false, 0], $this->state());
+        $this->assertSame([2, false], [$tries, $before], 'a segunda preparação não esperou');
+        $this->assertSame([true, 1], $this->state());
     }
 }

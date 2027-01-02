@@ -3,6 +3,7 @@
 namespace App\Core\Console;
 
 use Illuminate\Console\Command;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -19,10 +20,13 @@ class MigrateCommand extends Command
     public function handle(): int
     {
         $db = DB::connection('owner');
-        // Uma preparação do banco por vez. A trava dura até o processo sair: cobre também o RLS e os catálogos do orvya:setup.
-        if (! $db->selectOne('SELECT pg_try_advisory_lock(hashtextextended(?, 0)) AS locked', ['orvya:migrate'])->locked) {
-            $this->warn('Outra preparação do banco está em andamento: esperando ela terminar.');
-            $db->select('SELECT pg_advisory_lock(hashtextextended(?, 0))', ['orvya:migrate']);
+        // Uma preparação do banco por vez. A trava dura até o processo sair: cobre também o RLS e os catálogos do orvya:setup. A
+        // espera é daqui, e não do banco: o CREATE INDEX CONCURRENTLY da primeira esperaria a consulta parada da segunda.
+        for ($tries = 0; ! $db->selectOne('SELECT pg_try_advisory_lock(hashtextextended(?, 0)) AS locked', ['orvya:migrate'])->locked; $tries++) {
+            if ($tries === 0) {
+                $this->warn('Outra preparação do banco está em andamento: esperando ela terminar.');
+            }
+            sleep(1);
         }
         $db->unprepared(<<<'SQL'
             CREATE TABLE IF NOT EXISTS "_prisma_migrations" (
@@ -61,6 +65,7 @@ class MigrateCommand extends Command
             // Ficam fora da transação, e por isso precisam poder rodar de novo, o CONCURRENTLY, que o PostgreSQL recusa nela, e o
             // arquivo com um COMMIT no meio, que a encerraria.
             if (preg_match('/\bCONCURRENTLY\b|^COMMIT;/m', $sql)) {
+                $this->dropHalfBuiltIndex($db, $sql);
                 $apply();
             } else {
                 $db->transaction($apply);
@@ -70,5 +75,16 @@ class MigrateCommand extends Command
         $this->info("Migrations SQL aplicadas: $count");
 
         return $this->call('migrate', ['--database' => 'owner', '--force' => true]);
+    }
+
+    /** O CONCURRENTLY interrompido deixa um índice inválido, que ninguém usa e que o IF NOT EXISTS tomaria por pronto. */
+    private function dropHalfBuiltIndex(Connection $db, string $sql): void
+    {
+        if (! preg_match('/INDEX CONCURRENTLY IF NOT EXISTS ("[^"]+")/', $sql, $m)) {
+            return;
+        }
+        if ($db->selectOne('SELECT EXISTS (SELECT 1 FROM pg_index WHERE indexrelid = to_regclass(?) AND NOT indisvalid) AS half', [$m[1]])->half) {
+            $db->unprepared("DROP INDEX CONCURRENTLY {$m[1]}");
+        }
     }
 }
