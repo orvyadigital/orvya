@@ -24,6 +24,7 @@ use App\Models\WebhookEvent;
 use App\Modules\Odsign\OdsignCatalog;
 use App\Modules\Odsign\OdsignConnectionService;
 use App\Modules\Odsign\OdsignEnvelopesService;
+use App\Modules\Odsign\OdsignOAuthService;
 use App\Modules\Odsign\OdsignPlatform;
 use App\Modules\Odsign\OdsignWebhooksService;
 use Illuminate\Support\Carbon;
@@ -392,6 +393,31 @@ class OdsignTest extends TestCase
         parse_str((string) parse_url((string) $res->headers->get('Location'), PHP_URL_QUERY), $q);
         $o['client']->post('/odsign/oauth/attempts/'.$q['tentativa'].'/confirm')->assertOk()->assertJsonPath('status', 'CONNECTED');
         $this->assertSame(['999', 'Outra Conta'], [$this->row($o['tenant'])->odsignAccountId, $this->row($o['tenant'])->odsignAccountName]);
+    }
+
+    public function test_troca_de_conta_sem_confirmacao_vence_e_a_autorizacao_e_desfeita(): void
+    {
+        $o = $this->connected();
+        $this->fake->accountOverrides = ['account' => ['id' => 999, 'name' => 'Outra Conta']];
+        $this->assertSame('confirmar', self::outcome($this->connect($o, 'switch')));
+        $attempt = OdsignOauthAttempt::admin()->where('tenantId', $o['tenant']->id)->where('status', 'CONFIRM')->firstOrFail();
+        $token = json_decode(Crypto::decrypt($attempt->pendingEnc), true)['tokens']['refresh_token'];
+        $service = app(OdsignOAuthService::class);
+
+        $service->expireUnconfirmed();
+        $this->assertSame('CONFIRM', $attempt->refresh()->status, 'no prazo, continua à espera');
+
+        // Fora do ar, o ODSign não desfaz a autorização: fica para a próxima rotina.
+        OdsignOauthAttempt::admin()->where('id', $attempt->id)->update(['updatedAt' => Carbon::now()->subHours(2)]);
+        $this->fake->oauthDown = true;
+        $service->expireUnconfirmed();
+        $this->assertNotNull($attempt->refresh()->pendingEnc);
+        $this->fake->oauthDown = false;
+        $service->expireUnconfirmed();
+        $this->assertContains($token, $this->fake->revokedTokens);
+        $attempt->refresh();
+        $this->assertSame(['FAILED', 'expirado', null], [$attempt->status, $attempt->errorCode, $attempt->pendingEnc]);
+        $this->assertSame('ACTIVE', $this->row($o['tenant'])->status, 'a conexão em uso não muda');
     }
 
     public function test_cria_e_envia_envelope_com_forma_de_envio_autenticacao_e_vinculos(): void

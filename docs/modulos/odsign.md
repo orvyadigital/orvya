@@ -32,7 +32,7 @@ A criação automática pode ser desligada pela configuração `odsign.autoProvi
 1. `POST odsign/oauth/start` grava uma tentativa de 10 minutos, presa à sessão, ao usuário e ao escritório, e devolve o endereço de autorização.
 2. A pessoa autoriza no ODSign, onde precisa ser administradora da conta.
 3. `GET odsign/oauth/callback` confere a volta, troca o código pelos tokens, lê a conta e leva à página de retorno. A tela que abriu a janela acompanha por `GET odsign/oauth/attempts/{id}`.
-4. Se a conta for diferente da usada antes, a tentativa espera a confirmação (`confirm` ou `cancel`). Os envelopes antigos continuam na lista.
+4. Se a conta for diferente da usada antes, a tentativa espera a confirmação (`confirm` ou `cancel`). Os envelopes antigos continuam na lista. Sem resposta, a rotina `odsign.oauth.expire`, de hora em hora, desfaz a autorização no ODSign e apaga os tokens.
 
 Os tokens ficam cifrados e nunca vão ao navegador, ao log ou à auditoria. A renovação acontece sob trava, porque o token de renovação vale uma vez só. Conectar de novo não espera a trava: se acontecer durante uma renovação, vale a conexão nova, e a resposta para a antiga é descartada.
 

@@ -34,5 +34,6 @@ class OdsignModule extends ServiceProvider
             ->run((string) ($d['userId'] ?? $d['__userId'] ?? ''), $job->attemptsMade + 1 >= $job->maxAttempts));
         // Conferência de hora em hora recomendada pelo ODSign, aqui a cada 30 minutos: recupera eventos perdidos.
         $jobs->cron('odsign.sync.all', '7,37 * * * *', static fn () => $envelopes()->syncAll());
+        $jobs->cron('odsign.oauth.expire', '22 * * * *', fn () => $this->app->make(OdsignOAuthService::class)->expireUnconfirmed());
     }
 }

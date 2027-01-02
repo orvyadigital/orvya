@@ -258,13 +258,35 @@ class OdsignOAuthService
         if (! in_array($a->status, ['PENDING', 'CONFIRM'], true)) {
             return self::view($a);
         }
-        if ($a->status === 'CONFIRM' && $a->pendingEnc && ($credentials = $this->platform->credentials())) {
-            $pending = json_decode(Crypto::decrypt($a->pendingEnc), true);
-            (new OdsignOAuthClient($credentials))->revoke((string) ($pending['tokens']['refresh_token'] ?? ''));
+        if ($a->status === 'CONFIRM') {
+            $this->revokePending($a);
         }
         $this->finish($a, 'CANCELED', 'cancelado');
 
         return self::view($this->mine($id));
+    }
+
+    /** Troca de conta que ninguém confirmou no prazo: a autorização é desfeita no ODSign, e os tokens saem do banco. */
+    public function expireUnconfirmed(): void
+    {
+        // O dobro do prazo: quem confirma no último minuto não perde a conexão recém-feita.
+        $late = OdsignOauthAttempt::admin()->where('status', 'CONFIRM')->where('updatedAt', '<', Carbon::now()->subMinutes(2 * self::CONFIRM_MINUTES))
+            ->orderBy('updatedAt')->limit(100)->get();
+        foreach ($late as $a) {
+            // Com o ODSign fora do ar, a próxima rotina tenta de novo, por até um dia.
+            if ($this->revokePending($a) || $a->updatedAt->lt(Carbon::now()->subDay())) {
+                $this->finish($a, 'FAILED', 'expirado');
+            }
+        }
+    }
+
+    /** Desfaz no ODSign a autorização que esperava a confirmação. False se ele não respondeu. */
+    private function revokePending(OdsignOauthAttempt $a): bool
+    {
+        $pending = $a->pendingEnc ? json_decode((string) Crypto::tryDecrypt($a->pendingEnc), true) : null;
+        $credentials = $this->platform->credentials();
+
+        return $credentials && is_array($pending) && (new OdsignOAuthClient($credentials))->revoke((string) ($pending['tokens']['refresh_token'] ?? ''));
     }
 
     private function mine(string $id): OdsignOauthAttempt
