@@ -1,5 +1,5 @@
 import type React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import SourcePage from './SourcePage';
 import OverviewPage from './OverviewPage';
+import BoardPage from './BoardPage';
 import CredentialsPage from './CredentialsPage';
 
 const role = vi.hoisted(() => ({ value: 'SUPER_ADMIN' }));
@@ -22,6 +23,7 @@ afterEach(() => {
   clients.forEach((c) => c.clear());
   clients.length = 0;
   vi.restoreAllMocks();
+  vi.useRealTimers();
   role.value = 'SUPER_ADMIN';
 });
 // As telas ficam em Integrações › Consultas judiciais; a API continua em /superadmin/api-buscas.
@@ -189,6 +191,40 @@ it('filtra tribunais sem confundir conector desativado com conexão funcionando'
   fireEvent.change(screen.getByLabelText('Buscar tribunal'), { target: { value: 'TJRJ' } });
   expect(screen.queryByRole('link', { name: 'TJSP' })).toBeNull();
   expect(screen.getByRole('link', { name: 'TJRJ' })).toBeTruthy();
+});
+it('a visão geral abre nos últimos 7 dias, e "Todo o período" se atualiza com menos frequência', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const get = vi.spyOn(api, 'get').mockResolvedValue({
+    at: '2027-01-02T12:00:00.000Z',
+    summary: { operational: 1, slow: 0, down: 0, off: 0, unknown: 0, total: 3, errors: 0 },
+    groups: [{ key: 'STATE', label: 'Justiça Estadual' }],
+    items: [
+      {
+        key: 'TJSP',
+        name: 'TJSP',
+        group: 'STATE',
+        state: 'OPERATIONAL',
+        message: 'Funcionando.',
+        total: 3,
+        errors: 0,
+        path: 'tribunais/tjsp',
+      },
+    ],
+  });
+  const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  open(<BoardPage />, '/superadmin/integrations/courts');
+  await screen.findByRole('link', { name: 'TJSP' });
+  expect(get).toHaveBeenCalledWith('/superadmin/api-buscas/board', { period: '7d' }, expect.anything());
+  await pass(31_000);
+  expect(get).toHaveBeenCalledTimes(2);
+  cleanup();
+  get.mockClear();
+  open(<BoardPage />, '/superadmin/integrations/courts?period=all');
+  await screen.findByRole('link', { name: 'TJSP' });
+  await pass(31_000);
+  expect(get).toHaveBeenCalledTimes(1);
+  await pass(300_000);
+  expect(get).toHaveBeenCalledTimes(2);
 });
 it('exibe apenas a identidade mascarada da lista consolidada', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({

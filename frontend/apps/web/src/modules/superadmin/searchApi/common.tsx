@@ -40,9 +40,8 @@ const PERIODS = [
   { value: 'all', label: 'Todo o período' },
 ] as const;
 export type Period = (typeof PERIODS)[number]['value'];
-/** Período do endereço; valor desconhecido cai no padrão da tela. */
-export const periodOf = (value: string, fallback: Period = '7d'): Period =>
-  PERIODS.find((p) => p.value === value)?.value ?? fallback;
+/** Período do endereço; valor desconhecido cai no padrão das telas. */
+export const periodOf = (value: string): Period => PERIODS.find((p) => p.value === value)?.value ?? '7d';
 type TestResult = {
   ok: boolean;
   message: string;
@@ -62,12 +61,18 @@ export function useData<T>(
   enabled = true,
   pollUntil?: (data: T | undefined) => boolean,
 ) {
+  // "Todo o período" soma até 2 anos de consultas: com a aba aberta, só de 5 em 5 minutos.
+  const listInterval = params.period === 'all' ? 300_000 : 30_000;
   return useQuery({
     queryKey: [...KEY, path, params],
     queryFn: ({ signal }: { signal: AbortSignal }) => api.get<T>(API_BASE + path, params, { signal }),
-    // Acompanhamento de job para no erro (404 de job expirado ou de outro usuário); listas seguem no ciclo de 30 s.
+    // Acompanhamento de job para no erro (404 de job expirado ou de outro usuário); listas seguem no ciclo delas.
     refetchInterval: (query) =>
-      pollUntil ? (query.state.status !== 'error' && pollUntil(query.state.data) ? 3000 : false) : 30000,
+      pollUntil
+        ? query.state.status !== 'error' && pollUntil(query.state.data)
+          ? 3000
+          : false
+        : listInterval,
     enabled,
   });
 }

@@ -60,8 +60,8 @@ const ORDER: Record<BoardState, number> = { DOWN: 0, SLOW: 1, UNKNOWN: 2, OPERAT
  * auxiliares), o estado em verde, amarelo ou vermelho e o total de consultas e de erros no período.
  */
 export default function BoardPage() {
-  const f = useQueryFilters({ period: 'all', q: '', state: '', group: '' });
-  const period = periodOf(f.values.period, 'all');
+  const f = useQueryFilters({ period: '7d', q: '', state: '', group: '' });
+  const period = periodOf(f.values.period);
   const { q: search, state, group } = f.values;
   const q = useData<Board>('/board', { period });
   const d = q.data;
