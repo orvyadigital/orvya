@@ -9,7 +9,15 @@ import { ApiError } from '@/lib/errors';
 import { date } from '@/lib/format';
 import { DetachedChargeNotice } from './ChargeSection';
 import { hasCharge } from './charges';
-import { entryAbilities, entryKey, entryTitle, settleLabel, type Entry, type EntryDetail } from './entries';
+import {
+  entryAbilities,
+  entryKey,
+  entryTitle,
+  isMonthly,
+  settleLabel,
+  type Entry,
+  type EntryDetail,
+} from './entries';
 import { SettleSheet, type SettleValues } from './SettleSheet';
 import { useFinancialAction } from './useFinancialAction';
 
@@ -74,7 +82,7 @@ export function useEntryActions({ onRemoved }: { onRemoved?: () => void } = {}) 
     });
 
   const remove = async (entry: Entry) => {
-    if (entry.recurrenceGroupId && entry.recurringMonthly) {
+    if (isMonthly(entry)) {
       const scope = await ask<Scope>({
         title: 'Excluir lançamento recorrente',
         // O botão corta textos longos: o aviso de que a série acaba fica aqui, e não na resposta.

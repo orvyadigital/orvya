@@ -126,6 +126,12 @@ describe('edição', () => {
     await waitFor(() => expect(sent('l-3')).toEqual({ value: '2600.00', scope: 'following' }));
   });
 
+  test('encerrada a série, não pergunta se vale para os próximos', async () => {
+    await openEdit({ ...RENT, recurringMonthly: false });
+    await screen.findByLabelText('Valor');
+    expect(screen.queryByText('Aplicar alteração a')).toBeNull();
+  });
+
   test('sem mudar nada neste, os próximos em aberto recebem o que ele tem', async () => {
     await openEdit({ ...RENT, matterId: 'm-oculto', matter: null });
     await screen.findByLabelText('Valor');

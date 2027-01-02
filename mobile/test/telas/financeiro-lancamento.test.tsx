@@ -64,6 +64,7 @@ describe('dados do lançamento', () => {
         matterId: 'm-1',
         matter: { id: 'm-1', title: 'Marina Duarte x Banco Exemplo' },
         recurrenceGroupId: 'serie-1',
+        recurringMonthly: true,
       }),
     );
     expect(await screen.findByText('Consulta inicial')).toBeTruthy();
@@ -76,6 +77,12 @@ describe('dados do lançamento', () => {
     await fireEvent.press(screen.getByText('Marina Duarte x Banco Exemplo'));
     expect(screen).toHavePathname('/processos/m-1');
     expect(server.missing).toEqual([]);
+  });
+
+  test('encerrada a série, o lançamento que sobrou não é mais mensal', async () => {
+    await open(entry({ recurrenceGroupId: 'serie-1', recurringMonthly: false }));
+    expect(await screen.findByText('Honorários de dezembro')).toBeTruthy();
+    expect(screen.queryByText('Mensal')).toBeNull();
   });
 
   test('pago com multa e juros: mostra o valor do lançamento e o que entrou', async () => {

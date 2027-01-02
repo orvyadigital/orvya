@@ -14,6 +14,7 @@ import {
   entryDocument,
   entryStatus,
   entryTitle,
+  isMonthly,
   paidValue,
   type Entry,
 } from './entries';
@@ -84,7 +85,7 @@ export function EntryRow({
         menu={actions.menuOf(entry)}
         accessibilityLabel={[
           title,
-          entry.recurrenceGroupId && 'lançamento mensal',
+          isMonthly(entry) && 'lançamento mensal',
           entry.counterpart?.name,
           `${incoming ? 'entrada' : 'saída'} de ${formatBRL(entry.value)}`,
           received,
@@ -114,9 +115,7 @@ export function EntryRow({
       >
         <View style={styles.title}>
           {entry.isTransfer && <Icon name="exchange" size="small" color={colors.muted} style={styles.mark} />}
-          {!!entry.recurrenceGroupId && (
-            <Icon name="repeat" size="small" color={colors.muted} style={styles.mark} />
-          )}
+          {isMonthly(entry) && <Icon name="repeat" size="small" color={colors.muted} style={styles.mark} />}
           <Text variant="strong" numberOfLines={2} style={styles.shrink}>
             {title}
           </Text>

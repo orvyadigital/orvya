@@ -98,6 +98,11 @@ describe('lista do mês', () => {
     expect(screen.queryByText(/asaas/i)).toBeNull();
   });
 
+  test('encerrada a série, a linha não diz mais que o lançamento é mensal', async () => {
+    await open({ 'GET /financial/entries': page([{ ...RENT, recurringMonthly: false }]) });
+    expect(await screen.findByLabelText(/^Aluguel do escritório, Imobiliária Central,/)).toBeTruthy();
+  });
+
   test('mostra o que entrou quando a cobrança foi paga com multa, juros ou desconto', async () => {
     const paid = { ...SETTLED, ...CHARGE, value: '1000', chargeStatus: 'RECEIVED', chargePaidValue: '1030' };
     await open({

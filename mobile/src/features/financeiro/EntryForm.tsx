@@ -20,7 +20,14 @@ import { size, space } from '@/theme';
 import { accountOptions, categoryOptions, costCenterOptions, type FormLists } from './accounts';
 import { DetachedChargeNotice, issueCharge } from './ChargeSection';
 import { creationError, isPaidByCharge, neutralError } from './charges';
-import { entryKey, isLockedByCharge, kindLabels, type Direction, type EntryDetail } from './entries';
+import {
+  entryKey,
+  isLockedByCharge,
+  isMonthly,
+  kindLabels,
+  type Direction,
+  type EntryDetail,
+} from './entries';
 import { EntryAttachments, uploadEntryFiles } from './EntryAttachments';
 import {
   CATEGORY_FOR,
@@ -287,7 +294,7 @@ export function EntryForm({
           />
         )}
       </MoreDetails>
-      {entry?.recurrenceGroupId && (
+      {entry && isMonthly(entry) && (
         <Field label="Aplicar alteração a">
           <RadioGroup
             value={values.scope}

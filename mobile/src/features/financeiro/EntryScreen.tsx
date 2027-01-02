@@ -25,6 +25,7 @@ import {
   entryDocument,
   entryStatus,
   entryTitle,
+  isMonthly,
   isSettledByCharge,
   kindLabels,
   paidValue,
@@ -237,7 +238,7 @@ function Content({
             ),
             hidden: !entry.bill,
           },
-          { label: 'Recorrência', value: 'Mensal', hidden: !entry.recurrenceGroupId },
+          { label: 'Recorrência', value: 'Mensal', hidden: !isMonthly(entry) },
         ]}
       />
       {!chargeFirst && charge}

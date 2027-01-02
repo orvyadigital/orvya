@@ -75,6 +75,9 @@ export const useEntry = (id: string, enabled = true) =>
     enabled,
   });
 
+/** Ainda se repete todo mês. Encerrada a série, os que sobraram continuam no grupo, mas nenhum outro é gerado. */
+export const isMonthly = (entry: Entry) => !!entry.recurrenceGroupId && entry.recurringMonthly;
+
 /** Lançamentos com vencimento no mês. */
 export const monthRange = (month: string) => ({ from: startOfMonth(month), to: endOfMonth(month) });
 
