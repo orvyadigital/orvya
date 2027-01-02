@@ -267,11 +267,10 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
     const dateLabel = whenLabel(a) || 'Sem data';
     const dateBadge = (
       <Badge
-        className={cn(fieldBadgeClass, 'bg-transparent', a.overdue && 'text-destructive')}
-        wrap
+        className={cn(fieldBadgeClass, 'max-w-full min-w-0 bg-transparent', a.overdue && 'text-destructive')}
         tone={a.overdue ? 'danger' : 'neutral'}
       >
-        {dateLabel}
+        <OneLine>{dateLabel}</OneLine>
         <Icon name="calendar-alt" />
       </Badge>
     );
@@ -283,8 +282,8 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
             <MetaList>
               <Meta label="Data">{dateBadge}</Meta>
               <Meta label="Responsável">
-                <Badge className={fieldBadgeClass} wrap>
-                  {responsibleName(a, name)}
+                <Badge className={cn(fieldBadgeClass, 'max-w-full min-w-0')}>
+                  <OneLine>{responsibleName(a, name)}</OneLine>
                 </Badge>
               </Meta>
               <Meta label="Registrado por">{name(a.createdById)}</Meta>
@@ -303,8 +302,8 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
         <MetaList>
           {matter && (
             <Meta label="Processo">
-              <Link to={`/app/matters/${matter.id}`} className={linkClass}>
-                {matter.cnjNumber ? formatCnj(matter.cnjNumber) : matter.title}
+              <Link to={`/app/matters/${matter.id}`} className={cn(linkClass, 'flex min-w-0')}>
+                <OneLine>{matter.cnjNumber ? formatCnj(matter.cnjNumber) : matter.title}</OneLine>
               </Link>
             </Meta>
           )}
@@ -312,15 +311,15 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
           {matter?.cnjNumber && matter.title && <Meta label="Partes">{matter.title}</Meta>}
           {a.consultation && (
             <Meta label="Atendimento">
-              <Link to={`/app/consultations/${a.consultation.id}`} className={linkClass}>
-                {a.consultation.subject}
+              <Link to={`/app/consultations/${a.consultation.id}`} className={cn(linkClass, 'flex min-w-0')}>
+                <OneLine>{a.consultation.subject}</OneLine>
               </Link>
             </Meta>
           )}
           {a.contact && (
             <Meta label="Contato">
-              <Link to={`/app/contacts/${a.contact.id}`} className={linkClass}>
-                {a.contact.name}
+              <Link to={`/app/contacts/${a.contact.id}`} className={cn(linkClass, 'flex min-w-0')}>
+                <OneLine>{a.contact.name}</OneLine>
               </Link>
             </Meta>
           )}
@@ -340,7 +339,7 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
           </Meta>
           <Meta label="Status">
             {a.stage ? (
-              <span className="flex flex-wrap items-center gap-x-4">
+              <span className="flex min-w-0 items-center gap-x-4 [&>*]:min-w-0 [&>*]:shrink">
                 <StageEditor
                   activity={a}
                   stage={a.stage}
@@ -375,12 +374,7 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
           )}
           {a.meetingUrl && (
             <Meta label="Sala virtual">
-              <a
-                href={a.meetingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-link [overflow-wrap:anywhere]"
-              >
+              <a href={a.meetingUrl} target="_blank" rel="noopener noreferrer" className="inline-link">
                 Acessar sala virtual
               </a>
             </Meta>
@@ -586,6 +580,13 @@ const META_ICON: Record<string, IconName> = {
   'Registrado em': 'clock',
 };
 
+/** O texto de um dado, numa linha só: o que não cabe termina em "…" e aparece inteiro na dica. */
+const OneLine = ({ children }: { children: string }) => (
+  <span className="min-w-0 truncate" title={children}>
+    {children}
+  </span>
+);
+
 /** Os dados da atividade: na janela, uma grade compacta; na página, linhas espaçadas (31/12/2026). */
 function MetaList({ children }: { children: ReactNode }) {
   const inline = useContext(InlineContext);
@@ -594,7 +595,7 @@ function MetaList({ children }: { children: ReactNode }) {
       className={cn(
         'm-0',
         inline
-          ? // Só a largura do maior item; o texto longo quebra ao chegar ao limite.
+          ? // Só a largura do maior item; o texto longo termina em "…" ao chegar ao limite.
             '-mx-2 grid w-fit max-w-2xl! grid-cols-[max-content_minmax(0,max-content)] gap-x-6'
           : 'grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5',
       )}
@@ -612,7 +613,7 @@ function MetaList({ children }: { children: ReactNode }) {
 function Meta({ label, children }: { label: string; children: ReactNode }) {
   const inline = useContext(InlineContext);
   const value =
-    'm-0 flex min-h-5 min-w-0 flex-wrap items-center gap-2 text-sm [overflow-wrap:anywhere] text-foreground [&_button]:h-5 [&_button]:max-w-full [&_button]:whitespace-normal';
+    'm-0 flex min-h-5 min-w-0 items-center gap-2 text-sm whitespace-nowrap text-foreground [&_button]:h-5 [&_button]:max-w-full';
   if (inline)
     return (
       <div className="relative col-span-2 grid min-h-8 grid-cols-subgrid items-center rounded-lg border border-transparent px-2 py-1 has-[button[aria-expanded=true]]:border-border has-[button[aria-haspopup]]:hover:border-border">
@@ -625,19 +626,19 @@ function Meta({ label, children }: { label: string; children: ReactNode }) {
           className={cn(
             value,
             'text-foreground/85 [&_.badge-plain>[data-symbol]]:hidden! [&_button.badge-plain]:bg-transparent!',
-            // Os 8 px de respiro do botão passam da coluna de cada lado: sem somá-los ao limite, o texto quebraria.
+            // Os 8 px de respiro do botão passam da coluna de cada lado: sem somá-los ao limite, o texto seria cortado antes.
             '[&_button.badge-plain]:max-w-[calc(100%+1rem)]!',
             '[&_button[aria-haspopup]]:after:absolute [&_button[aria-haspopup]]:after:inset-0 [&_button[aria-haspopup]]:after:rounded-lg',
           )}
         >
-          {children}
+          {typeof children === 'string' ? <OneLine>{children}</OneLine> : children}
         </dd>
       </div>
     );
   return (
     <div className="contents">
       <dt className="text-sm font-normal text-muted-foreground">{label}:</dt>
-      <dd className={value}>{children}</dd>
+      <dd className={value}>{typeof children === 'string' ? <OneLine>{children}</OneLine> : children}</dd>
     </div>
   );
 }
@@ -709,7 +710,7 @@ export function ScheduleButton({
         </RowActionButton>
       ) : (
         // Data e hora sem o fundo do selo (10/12/2026), como os outros campos da janela.
-        <Badge className={cn(fieldBadgeClass, 'bg-transparent')} wrap asChild>
+        <Badge className={cn(fieldBadgeClass, 'max-w-full min-w-0 bg-transparent')} asChild>
           <button
             ref={ref}
             type="button"
@@ -723,7 +724,7 @@ export function ScheduleButton({
             }}
           >
             {/* Data e hora, depois o calendário e a seta (desde 29/11/2026). */}
-            {label ?? 'Agendar'}
+            <OneLine>{label ?? 'Agendar'}</OneLine>
             <Icon name="calendar-alt" />
             <Icon name="angle-down" />
           </button>
@@ -748,9 +749,9 @@ export function ScheduleButton({
 
 /** Gatilho do menu de um campo do painel: o valor atual e a seta. */
 const fieldTrigger = (label: string, props: ComponentProps<'button'>) => (
-  <Badge className={fieldBadgeClass} wrap asChild>
+  <Badge className={cn(fieldBadgeClass, 'max-w-full min-w-0')} asChild>
     <button type="button" {...props}>
-      {label}
+      <OneLine>{label}</OneLine>
       <Icon name="angle-down" />
     </button>
   </Badge>
@@ -780,8 +781,8 @@ export function ResponsibleEditor({
   const teamOptions = teams.filter((team) => team.memberIds.length);
   if (disabled && !compact)
     return (
-      <Badge className={fieldBadgeClass} wrap>
-        {label}
+      <Badge className={cn(fieldBadgeClass, 'max-w-full min-w-0')}>
+        <OneLine>{label}</OneLine>
       </Badge>
     );
   return (
@@ -844,8 +845,8 @@ function PriorityEditor({
   const priority = PRIORITY_LABEL[value] ?? PRIORITY_LABEL[0];
   if (disabled)
     return (
-      <Badge className={fieldBadgeClass} wrap>
-        {priority}
+      <Badge className={cn(fieldBadgeClass, 'max-w-full min-w-0')}>
+        <OneLine>{priority}</OneLine>
       </Badge>
     );
   return (
@@ -877,7 +878,7 @@ function AlertEditor({
   onSave: (body: Record<string, unknown>) => void;
 }) {
   const label = alertLabel(a.alertAmount, a.alertUnit);
-  if (disabled) return <>{label}</>;
+  if (disabled) return <OneLine>{label}</OneLine>;
   const options: [number | null, 'HOURS' | 'DAYS' | null][] =
     a.type === 'DEADLINE'
       ? [
@@ -925,7 +926,7 @@ function LocalEditor({
     [a.location, a.modality ? MODALITY_LABEL[a.modality as keyof typeof MODALITY_LABEL] : null]
       .filter(Boolean)
       .join(' · ') || 'Não informado';
-  if (disabled) return <>{label}</>;
+  if (disabled) return <OneLine>{label}</OneLine>;
   return (
     <Dropdown
       trigger={(tp) => fieldTrigger(label, { 'aria-label': `Local: ${label}`, ...tp })}

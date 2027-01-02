@@ -238,3 +238,17 @@ it('mede o clique fora da caixa do botão, para o painel abrir junto dele', () =
   // Pelo teclado, o clique não tem posição.
   expect(at(0, 0)).toBeUndefined();
 });
+
+it('o dado da atividade fica numa linha só, com o texto inteiro na dica', () => {
+  const label = '09/12/2026 14:00 – 15:30';
+  render(
+    <ScheduleButton
+      label={label}
+      activity={{ type: 'TASK', allDay: true, dueDate: '2026-12-09', startAt: null }}
+      onPick={vi.fn()}
+    />,
+  );
+  const text = screen.getByTitle(label);
+  expect(text.textContent).toBe(label);
+  expect(text.className).toContain('truncate');
+});
