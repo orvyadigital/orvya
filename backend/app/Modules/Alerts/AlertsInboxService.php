@@ -56,20 +56,17 @@ class AlertsInboxService
         };
     }
 
-    /** O acesso pode ter sido revogado depois da entrega: lista, contadores e ações usam a mesma regra. */
+    /**
+     * O acesso pode ter sido revogado depois da entrega: lista, contadores e ações usam a mesma regra. O banco confere aviso a
+     * aviso, porque os avisos não são apagados, e buscar os ids de todos ficaria mais lento a cada mês.
+     */
     private function accessibleWhere(): Closure
     {
-        $userId = Ctx::userId();
-        $allowed = [];
-        foreach (self::SCOPES as $column => $model) {
-            $ids = Alert::query()->where('userId', $userId)->whereNotNull($column)->distinct()->pluck($column)->all();
-            $allowed[$column] = $ids !== [] ? $model::query()->whereIn('id', $ids)->where(self::visible($column))->pluck('id')->all() : [];
-        }
-
-        return static function ($q) use ($userId, $allowed) {
-            $q->where('userId', $userId);
-            foreach ($allowed as $column => $ids) {
-                $q->where(static fn ($w) => $w->whereNull($column)->orWhereIn($column, $ids));
+        return static function ($q) {
+            $q->where('userId', Ctx::userId());
+            foreach (self::SCOPES as $column => $model) {
+                $record = $model::query()->whereColumn((new $model)->qualifyColumn('id'), "Alert.$column")->where(self::visible($column))->toBase();
+                $q->where(static fn ($w) => $w->whereNull("Alert.$column")->orWhereExists($record));
             }
         };
     }

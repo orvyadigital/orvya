@@ -11,7 +11,9 @@ use App\Models\Movement;
 use App\Models\Team;
 use App\Models\TeamMember;
 use App\Modules\Alerts\AlertsService;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -60,6 +62,32 @@ class AlertsRecordScopeTest extends TestCase
         Matter::admin()->where('id', $matter->id)->update(['visibility' => 'PUBLIC']);
         $this->assertSame(['Aguardando: Inventário', 'Aviso geral', 'Cliente baixou: Procuração', 'Tarefa: Petição'], $titles());
         $client->get("/alerts/{$saved['Cliente baixou: Procuração']->id}")->assertOk();
+    }
+
+    /** Os avisos não são apagados: o que o sino manda ao banco não pode crescer com eles. */
+    public function test_consulta_do_sino_nao_cresce_com_o_historico(): void
+    {
+        ['client' => $client, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $largest = 0;
+        DB::listen(static function (QueryExecuted $query) use (&$largest) {
+            $largest = max($largest, count($query->bindings));
+        });
+        $values = static function (int $unread) use ($client, &$largest): int {
+            $largest = 0;
+            $client->get('/alerts/counts')->assertOk()->assertJsonPath('unread', $unread);
+
+            return $largest;
+        };
+        $add = static function (int $count) use ($tenant, $user): void {
+            for ($i = 0; $i < $count; $i++) {
+                $activity = Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'TASK', 'title' => "Tarefa $i", 'responsibleId' => $user->id, 'createdById' => $user->id]);
+                Alert::admin()->create(['tenantId' => $tenant->id, 'userId' => $user->id, 'category' => 'TASK', 'title' => "Tarefa $i", 'activityId' => $activity->id]);
+            }
+        };
+        $add(1);
+        $one = $values(1);
+        $add(30);
+        $this->assertSame($one, $values(31));
     }
 
     /** Processo restrito a uma equipe e sob a responsabilidade de outra: as duas dão acesso, e quem está em qualquer uma é avisado. */
