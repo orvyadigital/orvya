@@ -8,16 +8,17 @@
 # - A montagem roda num contêiner do BuildKit com limite de memória e de processador, e é a primeira a ser encerrada se
 #   faltar memória. Um vigia a interrompe se a memória livre da máquina ficar baixa.
 # - A imagem que não mudou desde a versão no ar é reaproveitada, desde que também tenha saído deste roteiro. A do navegador
-#   dos tribunais (court-browser) só até MONTAGEM_NAVEGADOR_DIAS: depois disso é refeita, para trazer o Chromium atual.
+#   dos tribunais (court-browser) e a que converte documentos (engine) só até MONTAGEM_PACOTES_DIAS: depois disso são refeitas
+#   sem o cache, para trazer o Chromium e o LibreOffice atuais.
 # - Uma tarefa pesada por vez, contando as do ODSign, que divide a máquina: a trava é a mesma.
 # Limites, por variável: MONTAGEM_MEM_MB, MONTAGEM_CPUS, MONTAGEM_FOLGA_MB (o que deve sobrar livre além do limite),
-# MONTAGEM_MINIMO_MB (abaixo disso o vigia interrompe), MONTAGEM_DISCO_GB, MONTAGEM_CACHE_GB e MONTAGEM_NAVEGADOR_DIAS.
+# MONTAGEM_MINIMO_MB (abaixo disso o vigia interrompe), MONTAGEM_DISCO_GB, MONTAGEM_CACHE_GB e MONTAGEM_PACOTES_DIAS.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 MEM_MB=${MONTAGEM_MEM_MB:-3072}; CPUS=${MONTAGEM_CPUS:-2}; FOLGA_MB=${MONTAGEM_FOLGA_MB:-2500}
 MINIMO_MB=${MONTAGEM_MINIMO_MB:-1200}; DISCO_GB=${MONTAGEM_DISCO_GB:-25}; CACHE_GB=${MONTAGEM_CACHE_GB:-10}
-NAVEGADOR_DIAS=${MONTAGEM_NAVEGADOR_DIAS:-30}
+PACOTES_DIAS=${MONTAGEM_PACOTES_DIAS:-30}
 BUILDKIT='moby/buildkit:v0.27.1@sha256:1e110c71d389d6d24f67b9438e2f7b8da749a6ff407b22a1631e025c95599368'
 BOX=montagem-orvya
 LABEL=net.orvya.commit
@@ -59,12 +60,14 @@ serves() { # serves <imagem> <serviço>
   # shellcheck disable=SC2086
   git diff --quiet "$from" "$COMMIT" -- .dockerignore "infra/docker/${FILE[$2]}.Dockerfile" ${INPUTS[$2]} 2>/dev/null
 }
-# O Chromium entra na imagem sem versão fixa: sem mudança no código, só a data dela diz que ele ficou velho.
+# O Chromium e o LibreOffice entram na imagem sem versão fixa, e a camada deles fica no cache da montagem: só a data em que
+# foram baixados, que vai numa etiqueta da imagem, diz que ficaram velhos.
+packages_of() { docker image inspect --format "{{index .Config.Labels \"$LABEL.pacotes\"}}" "$1" 2>/dev/null; } # packages_of <imagem>
 outdated() { # outdated <imagem> <serviço>
-  local created
-  [[ $2 == court-browser ]] || return 1
-  created=$(docker image inspect --format '{{.Created}}' "$1" 2>/dev/null) && created=$(date -d "$created" +%s 2>/dev/null) || return 1
-  (( created < $(date +%s) - NAVEGADOR_DIAS * 86400 ))
+  local since
+  [[ $2 == court-browser || $2 == engine ]] || return 1
+  since=$(packages_of "$1") # sem a etiqueta, conta como a mais velha
+  [[ ${since:-1970-01-01} < $(date -u -d "$PACOTES_DIAS days ago" +%F) ]]
 }
 
 if [[ $MODE == --pronta ]]; then
@@ -153,8 +156,9 @@ for s in "${SERVICES[@]}"; do
   opts=(--opt "filename=${FILE[$s]}.Dockerfile" --opt "label:$LABEL=$COMMIT" --opt "label:$LABEL.args=$(args_of "$s")")
   [[ -z ${STAGE[$s]:-} ]] || opts+=(--opt "target=${STAGE[$s]}")
   [[ -z $(args_of "$s") ]] || opts+=(--opt "build-arg:$(args_of "$s")")
-  # Com o cache, a camada do apt viria com o Chromium da montagem anterior.
-  [[ $s != court-browser ]] || opts+=(--no-cache)
+  # Sem o cache, os pacotes são baixados de novo, e a data deles recomeça; com ele, continuam os da versão no ar.
+  if outdated "orvya-php/$s:$LIVE_VERSION" "$s"; then opts+=(--no-cache --opt "label:$LABEL.pacotes=$(date -u +%F)")
+  else opts+=(--opt "label:$LABEL.pacotes=$(packages_of "orvya-php/$s:$LIVE_VERSION")"); fi
   t=$SECONDS; say "Montando $s..."; made+=("$ref")
   docker exec "$BOX" buildctl build --progress plain --frontend dockerfile.v0 --local context=/src --local dockerfile=/src/infra/docker \
     "${opts[@]}" --output "type=docker,name=$ref" 2>>"$log" | docker load >>"$log" 2>&1 || die "a imagem $s não foi montada."

@@ -20,6 +20,7 @@ RUN npm prune --omit=dev
 
 FROM node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da
 # libreoffice-writer e fonts-liberation: conversão DOCX → PDF; bzip2: descompactação da lista diária do CNJ; ffmpeg: mensagem de voz.
+# São os do dia da montagem. Para não ficarem velhos, scripts/montar.sh refaz esta imagem de tempos em tempos, sem cache.
 # ttf-mscorefonts-installer (contrib): fontes para documentos de terceiros convertidos pelo LibreOffice.
 RUN sed -i 's/^Components: main$/Components: main contrib/' /etc/apt/sources.list.d/debian.sources \
  && echo 'ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true' | debconf-set-selections \
