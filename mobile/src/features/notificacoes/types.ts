@@ -15,6 +15,8 @@ export interface AlertRow {
   trashedAt?: string | null;
   /** Muda quando chegam novos andamentos ao mesmo aviso; por isso acompanha o pedido de marcar como lida. */
   createdAt: string;
+  /** Processo do aviso de andamentos. */
+  movementMatterId?: string | null;
   contextLabel?: string | null;
   matter?: { id: string; title: string; cnjNumber: string | null } | null;
   hearingSuggestions?: MovementHearingSuggestion[];

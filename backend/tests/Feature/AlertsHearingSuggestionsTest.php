@@ -347,6 +347,17 @@ class AlertsHearingSuggestionsTest extends TestCase
         $this->assertSame(0, $this->client()->get('/alerts/counts')->json('unread'));
     }
 
+    public function test_o_aviso_lido_sozinho_diz_de_que_processo_e(): void
+    {
+        $this->setupScenario();
+        $listed = $this->rowOf($this->receive('Conclusos para despacho.')->id);
+        $this->client()->get("/alerts/{$listed['id']}")->assertOk()
+            ->assertJsonPath('matter.title', 'Processo com audiência')
+            ->assertJsonPath('matter', $listed['matter'])
+            ->assertJsonPath('movementMatterId', $this->f['matter']->id)
+            ->assertJsonPath('body', $listed['body']);
+    }
+
     public function test_recebimentos_comuns_posteriores_nao_absorvem_a_audiencia(): void
     {
         $this->setupScenario();

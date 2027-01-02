@@ -57,6 +57,29 @@ test('com o app fechado, busca o texto do aviso e monta a notificação', async 
   expect(hrefFor(notices.readNotice(data)!.link)).toBeTruthy();
 });
 
+test.each([
+  [
+    'diz de que processo ele é',
+    { matter: { id: 'p1', title: 'Souza x Banco Exemplo', cnjNumber: '00012345620268260001' } },
+    '0001234-56.2026.8.26.0001 · Souza x Banco Exemplo',
+  ],
+  ['chama para o app quando o processo não vem', {}, 'Toque para abrir no Orvya.'],
+])('o aviso de andamento não mostra o teor: %s', async (_case, changes, body) => {
+  server.on({
+    'GET /alerts/a1': {
+      id: 'a1',
+      category: 'MOVEMENT',
+      title: 'Novo andamento recebido',
+      body: 'Conclusos para decisão.',
+      link: '/app/matters/p1?tab=events&movementId=v1',
+      movementMatterId: 'p1',
+      ...changes,
+    },
+  });
+  await arrive();
+  expect(schedule.mock.calls[0][0].content).toMatchObject({ title: 'Novo andamento recebido', body });
+});
+
 test('sem conseguir o texto, avisa sem dizer do que se trata', async () => {
   await secureStore.remove('sessao');
   await arrive();

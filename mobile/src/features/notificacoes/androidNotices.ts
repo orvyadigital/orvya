@@ -45,6 +45,8 @@ export function readNotice(data: unknown): PushTarget | null {
   return alert && office ? { alertId: alert, tenantId: office, link: text(link) } : null;
 }
 
+const CALL = 'Toque para abrir no Orvya.';
+
 /** O texto do aviso. Sem internet ou num aviso de outro escritório, a notificação chama para o app sem dizer do que se trata. */
 async function describe(
   alertId: string,
@@ -53,8 +55,8 @@ async function describe(
   if (session.id()) {
     try {
       const alert = await api.get<AlertRow>(`/alerts/${alertId}`, undefined, { timeout: TIMEOUT });
-      const about = alert.category === 'MOVEMENT' && alert.matter ? alertContext(alert) : null;
-      const body = about ?? alertText(alert.body ?? '');
+      // O teor do andamento ficaria na tela bloqueada: como no iPhone, o aviso diz só de que processo ele é.
+      const body = alert.movementMatterId ? alertContext(alert) || CALL : alertText(alert.body ?? '');
       return {
         title: cut(alertText(alert.title), TITLE_MAX),
         body: cut(body, BODY_MAX) || null,
@@ -64,7 +66,7 @@ async function describe(
       // Segue com o texto geral.
     }
   }
-  return { title: 'Novo aviso do escritório', body: 'Toque para abrir no Orvya.', link: null };
+  return { title: 'Novo aviso do escritório', body: CALL, link: null };
 }
 
 /** Monta a notificação de uma mensagem do servidor. A de quem usou o aparelho antes não aparece. */

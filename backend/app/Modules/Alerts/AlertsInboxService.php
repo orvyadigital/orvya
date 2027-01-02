@@ -90,6 +90,18 @@ class AlertsInboxService
         return $a;
     }
 
+    /**
+     * Um aviso com o vínculo, como na lista: a notificação do Android e o aviso tocado no celular leem só este.
+     *
+     * @return array<string, mixed>
+     */
+    public function detail(string $id): array
+    {
+        [$row] = $this->alertContext->decorate([$this->own($id)->toArray()]);
+
+        return $row;
+    }
+
     /** Aviso na lixeira ou fora dela: listas, contadores e ações em massa só veem os de fora. */
     private static function inTrash(bool $trashed): Closure
     {

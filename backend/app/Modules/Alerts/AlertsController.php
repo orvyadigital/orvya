@@ -51,7 +51,7 @@ class AlertsController extends Controller
 
     public function detail(string $id)
     {
-        return $this->svc->own($id);
+        return $this->svc->detail($id);
     }
 
     public function counts()
