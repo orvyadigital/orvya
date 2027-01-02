@@ -72,6 +72,19 @@ class FaturaPlataformaDinheiroTest extends TestCase
         OverviewService::forgetDashboard();
     }
 
+    /** Cobrança excluída no painel do provedor e restaurada lá: a fatura volta a valer, sem a data do cancelamento. */
+    public function test_fatura_restaurada_no_provedor_perde_a_data_do_cancelamento(): void
+    {
+        $t = $this->ativo();
+        $inv = $this->renovacao($t);
+        $remota = $this->gateway()->getPayment($inv->asaasPaymentId);
+        $this->evento(['status' => 'DELETED', 'deleted' => true] + $remota, 'PAYMENT_DELETED');
+        $this->assertSame('CANCELED', $inv->refresh()->status);
+        $this->assertNotNull($inv->canceledAt);
+        $this->evento($remota, 'PAYMENT_RESTORED');
+        $this->assertSame(['PENDING', null], [$inv->refresh()->status, $inv->canceledAt]);
+    }
+
     public function test_desfazer_o_recebimento_em_dinheiro_devolve_o_periodo(): void
     {
         $t = $this->ativo();

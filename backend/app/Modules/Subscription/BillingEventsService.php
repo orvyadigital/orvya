@@ -337,6 +337,8 @@ class BillingEventsService
         }
         if ($target === 'CANCELED') {
             $data['canceledAt'] = Carbon::now();
+        } elseif ($invoice->status === 'CANCELED') {
+            $data['canceledAt'] = null; // Restaurada no provedor: a data do cancelamento não vale mais.
         }
         if ($target === 'REFUNDED') {
             $data['refundedValue'] = B::fixed2($p['refundedValue'] ?? $p['value'] ?? $invoice->value);
