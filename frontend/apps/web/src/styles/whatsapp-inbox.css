@@ -378,12 +378,6 @@
   margin: 0 6px;
   background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
-/* O "Mais opções" aparece com o mouse ou o foco na caixa; no toque, sempre. */
-@media (hover: hover) and (pointer: fine) {
-  .wa-box-card:not(:hover, :focus-within) .wa-more:not([data-open], :has([aria-expanded='true'])) {
-    opacity: 0;
-  }
-}
 .wa-notebox [data-slot='input-group'] {
   border-color: transparent !important;
   background-color: transparent !important;

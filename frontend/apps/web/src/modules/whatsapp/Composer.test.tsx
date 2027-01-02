@@ -115,6 +115,9 @@ it('as ferramentas ficam embaixo do campo e, à direita, o enviar; com texto, a 
   for (const name of ['Comandos', 'Emojis', 'Anexar arquivo', 'Sugerir resposta', 'Mais opções'])
     expect(area(name)).toBe('tools');
   for (const name of ['Gravar mensagem de voz', 'Enviar']) expect(area(name)).toBe('submit');
+  // O + vem sempre primeiro.
+  const tools = document.querySelectorAll('[data-composer-area="tools"] button');
+  expect(tools[0]).toBe(button('Mais opções'));
   expect(button('Enviar').hasAttribute('disabled')).toBe(true);
   type('Olá');
   expect(button('Enviar').hasAttribute('disabled')).toBe(false);

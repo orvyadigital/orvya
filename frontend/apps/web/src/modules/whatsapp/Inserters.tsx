@@ -61,8 +61,8 @@ function usePins(storageKey: string, initial: readonly string[]) {
 }
 
 /**
- * Ferramentas da caixa: o raio abre os comandos (Ctrl+K); depois da linha fina, os botões fixados e o "Mais opções", que aparece
- * com o mouse ou o foco na caixa. Nele, o alfinete põe ou tira cada um da barra.
+ * Ferramentas da caixa: primeiro o + ("Mais opções"), com todas as inserções, em que o alfinete põe ou tira cada uma da barra;
+ * depois o raio, que abre os comandos (Ctrl+K), e, após a linha fina, os botões fixados.
  */
 export function Inserters({
   box,
@@ -82,38 +82,11 @@ export function Inserters({
   const loose = items.find((item) => item.anchor && !pins.includes(item.key));
   return (
     <>
-      <IconButton
-        label="Comandos"
-        title="Comandos (Ctrl+K)"
-        size="icon-xs"
-        className="no-fill wa-mini-button"
-        onClick={commands.open}
-      >
-        <Icon name="bolt" />
-      </IconButton>
-      <span aria-hidden className="wa-tools-line" />
-      {items
-        .filter((item) => pins.includes(item.key))
-        .map((item) => (
-          <span key={item.key} ref={item.anchor} className="inline-flex">
-            <IconButton
-              label={item.label}
-              size="icon-xs"
-              className="no-fill wa-mini-button"
-              disabled={item.disabled}
-              aria-busy={item.busy || undefined}
-              aria-expanded={item.expanded}
-              onClick={item.run}
-            >
-              {item.icon}
-            </IconButton>
-          </span>
-        ))}
-      <span ref={loose?.anchor} className="wa-more inline-flex" data-open={loose?.expanded || undefined}>
+      <span ref={loose?.anchor} className="inline-flex">
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <IconButton label="Mais opções" size="icon-xs" className="no-fill wa-mini-button">
-              <Icon name="ellipsis-h" />
+              <Icon name="plus" />
             </IconButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -173,6 +146,33 @@ export function Inserters({
           </DropdownMenuContent>
         </DropdownMenu>
       </span>
+      <IconButton
+        label="Comandos"
+        title="Comandos (Ctrl+K)"
+        size="icon-xs"
+        className="no-fill wa-mini-button"
+        onClick={commands.open}
+      >
+        <Icon name="bolt" />
+      </IconButton>
+      <span aria-hidden className="wa-tools-line" />
+      {items
+        .filter((item) => pins.includes(item.key))
+        .map((item) => (
+          <span key={item.key} ref={item.anchor} className="inline-flex">
+            <IconButton
+              label={item.label}
+              size="icon-xs"
+              className="no-fill wa-mini-button"
+              disabled={item.disabled}
+              aria-busy={item.busy || undefined}
+              aria-expanded={item.expanded}
+              onClick={item.run}
+            >
+              {item.icon}
+            </IconButton>
+          </span>
+        ))}
     </>
   );
 }
