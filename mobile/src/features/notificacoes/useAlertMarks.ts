@@ -12,7 +12,9 @@ import type { AlertRow } from './types';
 
 type Changes = ReadonlyMap<string, AlertRow>;
 const NONE: Changes = new Map();
-/** Pedidos ao mesmo tempo nas ações de várias notificações. */
+/** Notificações num pedido, nas ações que o servidor faz em lote. */
+const BATCH = 500;
+/** Pedidos ao mesmo tempo, nas que ele só faz uma a uma. */
 const PARALLEL = 4;
 
 /** Lista do servidor com as notificações alteradas aqui no mesmo lugar, já na nova situação. */
@@ -30,11 +32,9 @@ export function withChanges(rows: AlertRow[], changes: Changes): AlertRow[] {
   return left.length ? [...merged, ...left].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : merged;
 }
 
-/** Lixeira: a versão vista vai junto, e o aviso que ganhou um andamento depois dela fica como está. */
-const moveTo =
-  (action: 'TRASH' | 'RESTORE') =>
-  ({ id, createdAt }: AlertRow) =>
-    api.post('/alerts/bulk', { action, items: [{ id, createdAt }] });
+/** Em lote, a versão vista vai junto, e o aviso que ganhou um andamento depois dela fica como está. */
+const sendMany = (action: 'READ' | 'UNREAD' | 'TRASH' | 'RESTORE', rows: AlertRow[]) =>
+  api.post('/alerts/bulk', { action, items: rows.map(({ id, createdAt }) => ({ id, createdAt })) });
 
 const requests = {
   // A data vista na tela vai junto: o servidor não marca como lido o andamento que chegou depois dela.
@@ -42,10 +42,17 @@ const requests = {
   unread: ({ id }: AlertRow) => api.post(`/alerts/${id}/unread`),
   important: ({ id }: AlertRow) => api.patch(`/alerts/${id}/important`, { important: true }),
   ordinary: ({ id }: AlertRow) => api.patch(`/alerts/${id}/important`, { important: false }),
-  trash: moveTo('TRASH'),
-  restore: moveTo('RESTORE'),
+  trash: (row: AlertRow) => sendMany('TRASH', [row]),
+  restore: (row: AlertRow) => sendMany('RESTORE', [row]),
 };
 export type AlertAction = keyof typeof requests;
+/** As que o servidor faz em lote. */
+const BULK: Partial<Record<AlertAction, Parameters<typeof sendMany>[0]>> = {
+  read: 'READ',
+  unread: 'UNREAD',
+  trash: 'TRASH',
+  restore: 'RESTORE',
+};
 
 export const ACTION_LABELS: Record<AlertAction, { one: string; many: string }> = {
   read: { one: 'Marcar como lida', many: 'Marcar como lidas' },
@@ -184,20 +191,25 @@ export function useAlertMarks(rows: AlertRow[], scope: string) {
     const id = toast.loading(progress());
     const failed: string[] = [];
     let reason: unknown;
-    const run = async (row: AlertRow) => {
+    const run = async (rows: AlertRow[], request: Promise<unknown>) => {
       try {
-        await requests[action](row);
-        if (action === 'read' || action === 'trash') void iphone.dismiss(row.id);
-        if (leaves(action)) away([row], true);
+        await request;
+        if (action === 'read' || action === 'trash') rows.forEach((row) => void iphone.dismiss(row.id));
+        if (leaves(action)) away(rows, true);
       } catch (error) {
-        failed.push(row.id);
+        failed.push(...rows.map((row) => row.id));
         reason ??= error;
       }
-      sent += 1;
+      sent += rows.length;
       toast.loading(progress(), { id });
     };
-    for (let start = 0; start < targets.length; start += PARALLEL)
-      await Promise.all(targets.slice(start, start + PARALLEL).map(run));
+    const bulk = BULK[action];
+    const size = bulk ? BATCH : PARALLEL;
+    for (let start = 0; start < targets.length; start += size) {
+      const group = targets.slice(start, start + size);
+      if (bulk) await run(group, sendMany(bulk, group));
+      else await Promise.all(group.map((row) => run([row], requests[action](row))));
+    }
     const done = targets.length - failed.length;
     const message = `${done} de ${plural(targets.length, 'registro processado', 'registros processados')}.`;
     if (!failed.length) toast.success(message, { id });

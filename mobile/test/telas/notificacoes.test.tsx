@@ -376,20 +376,47 @@ describe('seleção', () => {
     expect(await row(/Prazo se aproximando/)).toBeSelected();
     await fireEvent.press(screen.getByRole('button', { name: 'Marcar como lidas' }));
     expect(await screen.findByText('2 de 2 registros processados.')).toBeTruthy();
-    expect(server.sent('POST /alerts/a-andamento/read')).toHaveLength(0);
-    expect(server.sent('POST /alerts/a-geral/read')[0].body).toEqual({ createdAt: discontinued.createdAt });
+    // Num pedido só, com a data vista de cada uma.
+    expect(server.sent('POST /alerts/bulk').map(({ body }) => body)).toEqual([
+      {
+        action: 'READ',
+        items: [deadline, discontinued].map(({ id, createdAt }) => ({ id, createdAt })),
+      },
+    ]);
     await waitFor(() => expect(title()).toBe('Notificações'));
     expect(await row(/^Importante\. Agenda\. Prazo/)).not.toBeSelected();
   });
 
-  test('as que falharam continuam selecionadas, com o motivo', async () => {
-    await open(ROWS, { 'POST /alerts/a-prazo/read': new Refusal(500, 'ERRO', 'Falha ao gravar.') });
-    await select(/Prazo se aproximando/, /Recursos descontinuados/);
+  test('centenas vão em blocos, e não uma a uma', async () => {
+    await open([deadline, ...Array.from({ length: 600 }, (_, index) => alert(`n${index}`))]);
+    await select();
+    await fireEvent.press(await header('Selecionar todas'));
+    expect(await screen.findByText('601 registros selecionados.')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Marcar como lidas' }));
+    expect(await screen.findByText('601 de 601 registros processados.')).toBeTruthy();
+    const sizes = server
+      .sent('POST /alerts/bulk')
+      .map(({ body }) => (body as { items: unknown[] }).items.length);
+    expect(sizes).toEqual([500, 101]);
+  });
+
+  test('as que falharam continuam selecionadas, com o motivo', async () => {
+    await open(ROWS, { 'PATCH /alerts/a-geral/important': new Refusal(500, 'ERRO', 'Falha ao gravar.') });
+    await select(/Novo andamento/, /Recursos descontinuados/);
+    chooseFromMenus('Marcar como importantes');
+    await fireEvent.press(await header('Mais ações'));
     expect(await screen.findByText('1 de 2 registros processados.')).toBeTruthy();
     expect(screen.getByText(/Os registros com falha continuam selecionados\./)).toBeTruthy();
     await waitFor(() => expect(title()).toBe('1 selecionada'));
-    expect(await row(/Prazo se aproximando/)).toBeSelected();
+    expect(await row(/Recursos descontinuados/)).toBeSelected();
+  });
+
+  test('se o lote inteiro falhar, nada sai da seleção', async () => {
+    await open(ROWS, { 'POST /alerts/bulk': new Refusal(500, 'ERRO', 'Falha ao gravar.') });
+    await select(/Prazo se aproximando/, /Recursos descontinuados/);
+    await fireEvent.press(screen.getByRole('button', { name: 'Marcar como lidas' }));
+    expect(await screen.findByText('Falha ao gravar.')).toBeTruthy();
+    expect(title()).toBe('2 selecionadas');
   });
 
   test('excluir leva para a lixeira, e "Desfazer" devolve', async () => {

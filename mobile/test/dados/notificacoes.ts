@@ -109,6 +109,7 @@ export function inbox(initial: AlertRow[]) {
       const found = rows.filter(
         (row) =>
           inScope({ important: query.get('important') === 'true', category: query.get('category') })(row) &&
+          !!row.trashedAt === (query.get('trashed') === 'true') &&
           (query.get('unread') !== 'true' || !row.readAt) &&
           (query.get('read') !== 'true' || !!row.readAt),
       );
@@ -132,6 +133,18 @@ export function inbox(initial: AlertRow[]) {
       change((row) => row.id === id, { readAt: null }),
     'PATCH /alerts/:id/important': ({ body }: ServerRequest, [id]: string[]) =>
       change((row) => row.id === id, body as { important: boolean }),
+    'POST /alerts/bulk': ({ body }: ServerRequest) => {
+      const { action, items } = body as { action: string; items: Pick<AlertRow, 'id' | 'createdAt'>[] };
+      const now = today();
+      const changes: Record<string, Partial<AlertRow>> = {
+        READ: { readAt: now },
+        UNREAD: { readAt: null },
+        TRASH: { readAt: now, trashedAt: now },
+        RESTORE: { trashedAt: null },
+      };
+      const versions = new Set(items.map(({ id, createdAt }) => `${id} ${createdAt}`));
+      return change(({ id, createdAt }) => versions.has(`${id} ${createdAt}`), changes[action]);
+    },
     'POST /alerts/read-all': ({ body }: ServerRequest) => change(inScope(body), { readAt: today() }),
     'POST /alerts/unread-all': ({ body }: ServerRequest) => change(inScope(body), { readAt: null }),
   };
