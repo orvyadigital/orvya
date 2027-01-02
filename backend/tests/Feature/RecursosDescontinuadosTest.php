@@ -7,11 +7,13 @@ use App\Core\Errors\AppError;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\StorageService;
 use App\Models\Alert;
+use App\Models\Document;
 use App\Models\OutboundMessage;
 use App\Models\Tenant;
 use App\Models\TenantExport;
 use App\Modules\Superadmin\DiscontinuedArchiveService;
 use App\Modules\Superadmin\TenantsAdminService;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -154,6 +156,26 @@ class RecursosDescontinuadosTest extends TestCase
             // Todos avisados: o expurgo só fica liberado depois dos 90 dias.
             $this->assertNotSame([], $service->purgeBlockers(Carbon::now()->addDays(89)));
             $this->assertSame([], $service->purgeBlockers(Carbon::now()->addDays(91)));
+        } finally {
+            $this->limpar($tenant->id);
+        }
+    }
+
+    public function test_expurgo_mantem_o_arquivo_que_um_documento_ainda_usa(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $this->arquivar($tenant->id);
+        Document::admin()->create(['tenantId' => $tenant->id, 'kind' => 'FILE', 'description' => 'Via assinada', 'storageKey' => "tenants/{$tenant->id}/certificates/a.enc", 'responsibleId' => $user->id, 'createdById' => $user->id]);
+        $connections = [];
+        DB::listen(static function (QueryExecuted $query) use (&$connections) {
+            if (str_contains($query->sql, 'from "Document"')) {
+                $connections[] = $query->connectionName;
+            }
+        });
+        try {
+            $this->artisan('orvya:expurgar-arquivo-descontinuado')->expectsOutputToContain('1 mantidos por terem documento')->assertExitCode(0);
+            // Aqui o dono do banco é superusuário e vê tudo; num banco gerenciado, só o papel administrativo vê os documentos.
+            $this->assertSame(['admin'], $connections);
         } finally {
             $this->limpar($tenant->id);
         }

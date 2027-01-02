@@ -45,8 +45,9 @@ class PurgeDiscontinuedArchiveCommand extends Command
         $keys = $this->storageKeys($tables);
         $shared = [];
         foreach (array_chunk($keys, 1000) as $batch) {
-            // A via na lixeira ainda pode ser restaurada pelo escritório.
-            array_push($shared, ...$db->table('Document')->whereIn('storageKey', $batch)->distinct()->pluck('storageKey')->all());
+            // A via na lixeira ainda pode ser restaurada pelo escritório. A consulta vai pelo papel administrativo: num banco
+            // gerenciado, em que o dono não é superusuário, o RLS esconde dele os documentos, e as vias em uso seriam removidas.
+            array_push($shared, ...DB::connection('admin')->table('Document')->whereIn('storageKey', $batch)->distinct()->pluck('storageKey')->all());
         }
         $remove = array_values(array_diff($keys, $shared));
 
