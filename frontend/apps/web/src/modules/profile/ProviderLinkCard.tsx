@@ -7,6 +7,7 @@ import { MicrosoftLogo, microsoftErrorMessage } from '@/components/MicrosoftSign
 import { api, errorMessage } from '@/lib/api';
 import { useMe, useRefreshMe, type Me } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
+import { usePageRestored } from '@/lib/usePageRestored';
 import { AccessRow } from './AccessRow';
 import { PasswordConfirmModal, passwordError } from './PasswordConfirmModal';
 
@@ -169,6 +170,8 @@ function LinkModal({
       toast.error(fe ?? errorMessage(e), { id });
     },
   });
+  // Desistiu na tela do provedor e voltou: o botão responde de novo.
+  usePageRestored(() => m.reset());
   return (
     <PasswordConfirmModal
       id={`${provider}-pw`}

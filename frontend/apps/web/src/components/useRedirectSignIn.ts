@@ -1,5 +1,6 @@
 import { useRef, useState, type MouseEvent } from 'react';
 import { currentOrigin } from '@/lib/origin';
+import { usePageRestored } from '@/lib/usePageRestored';
 import { useAccessPreview } from '@/pages/access/accessPreview';
 
 export interface RedirectSignIn {
@@ -22,6 +23,11 @@ export function useRedirectSignIn(
 ) {
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  // Desistiu na tela do provedor e voltou: o botão responde de novo.
+  usePageRestored(() => {
+    lock.current = false;
+    setBusy(false);
+  });
   const preview = useAccessPreview();
   const q = new URLSearchParams({ purpose });
   if (next) q.set('next', next);

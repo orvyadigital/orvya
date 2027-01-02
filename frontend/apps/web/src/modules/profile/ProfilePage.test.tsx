@@ -232,6 +232,30 @@ it('Google, Microsoft e Apple ficam em Segurança da conta, aonde o retorno do G
   expect(screen.queryByRole('link', { name: 'Privacidade' })).toBeNull();
 });
 
+it('quem sai para conectar o Google, desiste e volta pelo navegador pode tentar de novo', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({ googleLoginEnabled: true } as never);
+  vi.spyOn(api, 'post').mockResolvedValue({ url: 'https://google.test/entrar' } as never);
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <FeedbackProvider>
+        <MemoryRouter initialEntries={['/app/profile/security']}>
+          <Routes>
+            <Route path="/app/profile/:tab" element={<ProfilePage />} />
+          </Routes>
+        </MemoryRouter>
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Conectar conta Google' }));
+  fireEvent.change(await screen.findByLabelText(/^Senha atual/), { target: { value: 'Senha@2026' } });
+  const confirm = screen.getByRole('button', { name: 'Continuar no Google' }) as HTMLButtonElement;
+  fireEvent.click(confirm);
+  expect(await screen.findByText('Abrindo o Google para concluir a conexão…')).toBeTruthy();
+  expect(confirm.disabled).toBe(true);
+  fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }));
+  await waitFor(() => expect(confirm.disabled).toBe(false));
+});
+
 it.each([
   ['a Apple', { apple: { email: 'pessoa@privaterelay.appleid.com', linkedAt: null } }],
   ['o Google', { google: { email: 'pessoa@gmail.com', linkedAt: null } }],

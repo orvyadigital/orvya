@@ -450,6 +450,22 @@ it('Microsoft aparece no login e no cadastro só com o aplicativo configurado', 
   expect(signup.getAttribute('href')).toContain('purpose=SIGNUP');
 });
 
+it.each([
+  ['/login', 'Continuar com o Google'],
+  ['/signup', 'Cadastrar com a Microsoft'],
+])('em %s, quem desiste no provedor e volta pelo navegador pode clicar de novo', async (path, name) => {
+  settings = { ...settings, googleLoginEnabled: true, microsoftLoginEnabled: true };
+  open(path);
+  const button = await screen.findByRole('link', { name });
+  fireEvent.click(button);
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  // O navegador devolve a página da memória, como ela estava na saída.
+  fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }));
+  expect(button.getAttribute('aria-disabled')).toBeNull();
+  fireEvent.click(button);
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+});
+
 it.each(['/login', '/signup', '/forgot-password'])(
   '%s não traz redes sociais nem a imagem ao lado',
   async (path) => {
