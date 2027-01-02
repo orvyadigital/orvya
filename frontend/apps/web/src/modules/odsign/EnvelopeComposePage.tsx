@@ -351,6 +351,9 @@ export default function EnvelopeComposePage() {
         const byWhatsapp = e.recipients.filter(
           (r) => signs(r.type) && !!r.authMethod && !authMethod(r.authMethod),
         );
+        // O código de acesso e a mensagem privada também só saem pelo ODSign.
+        const withCode = e.recipients.filter((r) => r.hasAccessCode);
+        const withMessage = e.recipients.filter((r) => r.privateMessage);
         setRecipients(
           e.recipients.map((r) => {
             if (r.contact) names[r.contact.id] = r.contact.name;
@@ -402,6 +405,12 @@ export default function EnvelopeComposePage() {
               : '',
             byWhatsapp.length
               ? `A Assinatura pelo WhatsApp só existe no ODSign: ${byWhatsapp.map((r) => r.name).join(', ')} ${byWhatsapp.length === 1 ? 'ficou' : 'ficaram'} com Documento pessoal. Confira a forma de autenticação.`
+              : '',
+            withCode.length
+              ? `O código de acesso de ${withCode.map((r) => r.name).join(', ')} não vem na cópia: use o código por SMS ou pelo WhatsApp em Forma de autenticação ou envie pelo ODSign.`
+              : '',
+            withMessage.length
+              ? `A mensagem privada para ${withMessage.map((r) => r.name).join(', ')} não vem na cópia: mande-a à parte ou envie pelo ODSign.`
               : '',
           ].filter(Boolean),
         });

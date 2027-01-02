@@ -58,7 +58,7 @@ As credenciais do aplicativo vêm de `ODSIGN_OAUTH_CLIENT_ID`, `ODSIGN_OAUTH_CLI
 - Envio recusado não deixa rascunho no ODSign nem no Orvya: as pendências voltam por campo.
 - Envio ou reenvio sem resposta não se repete sozinho, porque o convite pode ter saído. O rascunho é relido no ODSign: fora do rascunho, conta como enviado; na dúvida, o aviso leva ao histórico para conferir antes de repetir. A cópia só é sugerida quando o ODSign recusa um rascunho.
 - **Reenviar** manda o convite de novo a quem está na vez, sem trocar o link. O ODSign espera 5 minutos entre um aviso e outro à mesma pessoa.
-- A "Assinatura pelo WhatsApp" só existe no ODSign: a cópia de um envelope com ela usa Documento pessoal.
+- A "Assinatura pelo WhatsApp" só existe no ODSign: a cópia de um envelope com ela usa Documento pessoal. O código de acesso e a mensagem privada também: a cópia sai sem eles e diz de quem eram.
 - **Excluir** tira o envelope só do Orvya. Em curso, ele é anulado no ODSign antes.
 - O contato do envelope vem do primeiro destinatário preenchido com um contato do Orvya e acompanha a troca ou a retirada dele. O escolhido à mão, o da ficha de onde se abriu o envio e o da cópia não mudam com os destinatários.
 - Na conclusão, o PDF assinado do envelope com contato ou processo entra em Documentos, dentro da cota do plano. A preferência é da conexão, e cada envelope pode mudá-la.

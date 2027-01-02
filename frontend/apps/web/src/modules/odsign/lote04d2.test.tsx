@@ -236,9 +236,18 @@ describe('Configurar envelope › cópia', () => {
     expect(fieldsSection().getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('avisa de quem eram o código de acesso e a mensagem privada, que só saem pelo ODSign', async () => {
+    await compose('?copiar=e1', {
+      '/odsign/envelopes/e1': envelope({}, { hasAccessCode: true, privateMessage: 'Traga o RG.' }),
+    });
+    const notice = screen.getByText(/Cópia de “Contrato”/).closest('[data-slot=alert]')!;
+    expect(notice.textContent).toContain('O código de acesso de Erico Henrique não vem na cópia');
+    expect(notice.textContent).toContain('A mensagem privada para Erico Henrique não vem na cópia');
+  });
+
   it('sem campos no original, a cópia não avisa nem abre a seção', async () => {
     await compose();
-    expect(screen.queryByText(/posição dos campos|assinava só pelo campo/)).toBeNull();
+    expect(screen.queryByText(/posição dos campos|assinava só pelo campo|não vem na cópia/)).toBeNull();
     expect(fieldsSection().getAttribute('aria-expanded')).toBe('false');
   });
 });
