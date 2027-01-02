@@ -624,11 +624,14 @@ class OdsignTest extends TestCase
         $pending = $this->create($o['client'], $this->envelopePayload())->assertCreated()->json('id');
         $this->create($o['client'], $this->envelopePayload(['documents' => ["odsign:$pending"]]))->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'documents.0');
 
-        // Exportar CSV: a lista filtrada, com o assunto e o estado como no app.
+        // Exportar CSV: a lista filtrada, com o assunto e o estado como no app. Texto não abre como fórmula na planilha.
+        OdsignEnvelope::admin()->where('id', $id)->update(['senderName' => '=SOMA(1)', 'waitingFor' => '-12,50']);
         $csv = $o['client']->get('/odsign/envelopes/export?period=all&folder=completed')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=utf-8');
         $this->assertStringContainsString('Assunto;Estado;Destinatários', $csv->getContent());
         $this->assertStringContainsString('Concluído', $csv->getContent());
         $this->assertStringNotContainsString('Em curso', $csv->getContent());
+        $this->assertStringContainsString(";'=SOMA(1);", $csv->getContent());
+        $this->assertStringContainsString(';-12,50;', $csv->getContent());
         $o['client']->post("/odsign/envelopes/$id/void", ['reason' => 'Valores revisados.'])->assertStatus(422)->assertJsonPath('error.message', 'Só é possível anular envelopes em curso.');
 
         $other = $this->create($o['client'], $this->envelopePayload())->assertCreated()->json('id');

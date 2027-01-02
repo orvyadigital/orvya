@@ -542,12 +542,14 @@ class OdsignEnvelopesService
         $out = fopen('php://temp', 'r+');
         fwrite($out, "\xEF\xBB\xBF");
         fputcsv($out, ['Assunto', 'Estado', 'Destinatários', 'Aguardando', 'Progresso (%)', 'Remetente', 'Contato', 'Processo', 'Última alteração', 'Concluído em', 'Expira em', 'Identificador ODSign'], ';', '"', '');
+        // Como nas outras exportações, o texto não abre como fórmula na planilha, e o número continua número.
+        $cell = static fn (string $s) => preg_match('/^[=+\-@\t\r\n]/', $s) && ! preg_match('/^[+-]?\d[\d.,]*$/D', $s) ? "'$s" : $s;
         foreach ($this->decorate($rows) as $r) {
-            fputcsv($out, [
+            fputcsv($out, array_map($cell, [
                 $r['subject'], $r['statusLabel'], $r['recipientsText'], $r['waitingFor'] === 'me' ? 'Você' : (string) $r['waitingFor'], (string) $r['progress'],
                 (string) $r['senderName'], $r['contact']['name'] ?? '', $r['matter']['title'] ?? '', self::brDate($r['updatedAt']), self::brDate($r['completedAt']),
                 self::brDate($r['expiresAt']), $r['odsignId'],
-            ], ';', '"', '');
+            ]), ';', '"', '');
         }
         rewind($out);
         $csv = (string) stream_get_contents($out);
