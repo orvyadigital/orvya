@@ -1118,6 +1118,7 @@ model Matter {
   @@unique([tenantId, recordNumber])
   @@index([tenantId, lastMovementAt])
   @@index([tenantId, responsibleTeamId, status])
+  @@index([tenantId, cnjNumber])
 }
 
 model MatterParty {
@@ -1151,6 +1152,8 @@ model MatterInstance {
   isMonitored Boolean  @default(false)
   createdAt   DateTime @default(now())
   matter      Matter   @relation(fields: [matterId], references: [id], onDelete: Cascade)
+
+  @@index([matterId])
 }
 
 model Movement {
@@ -1745,6 +1748,8 @@ model FinancialEntry {
 
   @@index([tenantId, dueDate])
   @@index([tenantId, chargeExternalId])
+  @@index([matterId])
+  @@index([counterpartId])
 }
 
 model Transfer {
@@ -1850,6 +1855,8 @@ model Publication {
   createdAt    DateTime  @default(now())
 
   @@index([tenantId, status, publishedAt])
+  @@index([tenantId, matterId])
+  @@index([tenantId, cnjNumber])
 }
 
 model LawsuitMonitor {
