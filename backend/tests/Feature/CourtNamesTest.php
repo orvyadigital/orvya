@@ -109,6 +109,7 @@ class CourtNamesTest extends TestCase
         ['Foro Central Cível - 25ª Vara Cível', 'Execução de Título Extrajudicial', self::SP, 'TJSP', '25ª Vara Cível de São Paulo/SP'],
         ['Foro de Limeira - Vara do Juizado Especial Cível e Criminal', 'Carta Precatória Cível', self::SP, 'TJSP', 'Juizado Especial Cível de Limeira/SP'],
         ['1ª Vara Cível - Foro Regional I - Santana', 'Procedimento Comum Cível', self::SP, 'TJSP', '1ª Vara Cível de São Paulo/SP (Foro Regional I - Santana)'],
+        ['1ª VARA CÍVEL - FORO REGIONAL XV - BUTANTÃ', 'Procedimento Comum Cível', self::SP, 'TJSP', '1ª Vara Cível de São Paulo/SP (Foro Regional XV - Butantã)'],
         ['Processamento 12º Grupo - 24ª Câmara Direito Privado - Páteo do Colégio, 73 - 3º andar', 'Embargos de Declaração Cível', self::SP, 'TJSP', '24ª Câmara de Direito Privado'],
         ['6º Juizado Especial Cível da Comarca da Capital Lagoa', 'Procedimento do Juizado Especial Cível', self::RJ, 'TJRJ', '6º Juizado Especial Cível do Rio de Janeiro/RJ'],
         ['Cabo Frio Jui Esp Civ', 'Carta Precatória Cível', self::RJ, 'TJRJ', 'Juizado Especial Cível de Cabo Frio/RJ'],

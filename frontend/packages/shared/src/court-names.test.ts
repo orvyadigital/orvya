@@ -372,6 +372,13 @@ const CASES: [string, string, string, string, string][] = [
     '1ª Vara Cível de São Paulo/SP (Foro Regional I - Santana)',
   ],
   [
+    '1ª VARA CÍVEL - FORO REGIONAL XV - BUTANTÃ',
+    'Procedimento Comum Cível',
+    SP,
+    'TJSP',
+    '1ª Vara Cível de São Paulo/SP (Foro Regional XV - Butantã)',
+  ],
+  [
     'Processamento 12º Grupo - 24ª Câmara Direito Privado - Páteo do Colégio, 73 - 3º andar',
     'Embargos de Declaração Cível',
     SP,

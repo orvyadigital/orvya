@@ -666,6 +666,9 @@ function titleCase(value: string): string {
               'IX',
               'XI',
               'XII',
+              'XIII',
+              'XIV',
+              'XV',
             ].includes(upper)
           ? upper
           : upper.charAt(0) + word.slice(1);

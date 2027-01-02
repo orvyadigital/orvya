@@ -83,7 +83,7 @@ final class CourtNames
         'pela', 'pelas', 'pelo', 'pelos', 'por', 'sob', 'sobre',
     ];
 
-    private const KEEP_UPPER = ['CEJUSC', 'FGTS', 'INSS', 'DETRAN', 'II', 'III', 'IV', 'VI', 'VII', 'VIII', 'IX', 'XI', 'XII'];
+    private const KEEP_UPPER = ['CEJUSC', 'FGTS', 'INSS', 'DETRAN', 'II', 'III', 'IV', 'VI', 'VII', 'VIII', 'IX', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
 
     private const FEMININE = [
         'vara', 'camara', 'turma', 'secao', 'vice-presidencia', 'presidencia', 'central', 'coordenadoria', 'secretaria', 'unidade',
