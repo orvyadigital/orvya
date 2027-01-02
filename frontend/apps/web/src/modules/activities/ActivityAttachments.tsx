@@ -54,9 +54,9 @@ export function ActivityAttachments({
   const upload = useMutation({
     mutationFn: (files: File[]) => uploadPendingAttachments(activityId, files),
     onMutate: (files) => toast.loading(files.length > 1 ? 'Enviando arquivos…' : 'Enviando arquivo…'),
-    onSuccess: (attachments, _v, id) => {
+    onSuccess: (attachments, files, id) => {
       saved({ attachments });
-      toast.success('Arquivo(s) anexado(s).', { id });
+      toast.success(files.length > 1 ? 'Arquivos anexados.' : 'Arquivo anexado.', { id });
     },
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
     onSettled: finish,
