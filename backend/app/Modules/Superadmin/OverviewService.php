@@ -27,6 +27,7 @@ use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\MetricsService;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
 use Throwable;
@@ -179,13 +180,13 @@ class OverviewService
         $bm = $metrics->billingMetrics($months[11], $ym);
         // `paidAt` é data pura (meia-noite UTC): o mês do recebido não passa por fuso.
         $paidMonth = BillingUtil::dateOf("$ym-01");
-        $received = static fn (Carbon $a, Carbon $b) => (float) PlatformInvoice::admin()->whereIn('status', self::PAID)->where('paidAt', '>=', $a)->where('paidAt', '<', $b)->sum('value');
+        $received = static fn (Carbon $a, Carbon $b) => (float) PlatformInvoice::admin()->whereIn('status', self::PAID)->where('paidAt', '>=', $a)->where('paidAt', '<', $b)->sum(Database::raw(BillingUtil::RECEIVED_SQL));
         $createdRows = Tenant::admin()->where('createdAt', '>=', $from12)->get(['createdAt']);
         $canceledRows = Tenant::admin()->where('canceledAt', '>=', $from12)->get(['canceledAt']);
         $byPlan = [];
         foreach (PlatformInvoice::admin()->whereIn('status', self::PAID)->where('paidAt', '>=', $paidMonth)->with('subscription.plan:id,code')->get() as $r) {
             $code = $r->subscription->plan->code;
-            $byPlan[$code] = BillingUtil::round2(($byPlan[$code] ?? 0) + (float) $r->value);
+            $byPlan[$code] = BillingUtil::round2(($byPlan[$code] ?? 0) + BillingUtil::receivedCents($r) / 100);
         }
         $recent = AuditLog::admin()->whereIn('actorRole', ['SUPER_ADMIN', 'SUPPORT'])->orderBy('createdAt', 'desc')->limit(10)->get();
         $integrations = $this->integrationStatuses();

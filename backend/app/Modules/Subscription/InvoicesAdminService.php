@@ -136,8 +136,7 @@ class InvoicesAdminService
         $total = $this->where(PlatformInvoice::admin(), $q)->count();
         // A cancelada não foi cobrada (contratação desistida, emissão recusada).
         $gross = $this->where(PlatformInvoice::admin(), $q)->where('status', '!=', 'CANCELED')->sum('value');
-        // Pago de fato: o recebido em dinheiro pode ser outro valor, e o estornado sai, como em MetricsService::received.
-        $paid = $this->where(PlatformInvoice::admin(), $q)->whereIn('status', B::PAID_STATUSES)->sum(Database::raw('COALESCE("receivedValue", "value") - "refundedValue"'));
+        $paid = $this->where(PlatformInvoice::admin(), $q)->whereIn('status', B::PAID_STATUSES)->sum(Database::raw(B::RECEIVED_SQL));
         $open = $this->where(PlatformInvoice::admin(), $q)->whereIn('status', B::OPEN_STATUSES)->sum('value');
         $mode = $this->asaas()->platformConfig()['mode'];
 

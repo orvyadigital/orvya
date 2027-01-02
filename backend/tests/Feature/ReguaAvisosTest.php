@@ -181,6 +181,8 @@ class ReguaAvisosTest extends TestCase
         $this->assertSame($antes, $kpis()['recovered30d']);
         $this->fatura($t['first'])->update(['dueDate' => $dia(-3), 'paidAt' => $dia(-1)]);
         $this->assertEqualsWithDelta(219, (float) $kpis()['recovered30d'] - (float) $antes, 0.001);
+        $this->fatura($t['first'])->update(['receivedValue' => '200.00', 'refundedValue' => '50.00']);
+        $this->assertEqualsWithDelta(150, (float) $kpis()['recovered30d'] - (float) $antes, 0.001);
 
         // O total vencido é o de todos, como os outros indicadores, e não o da lista filtrada.
         $this->vencer($this->renovacao($t)->id, 3);

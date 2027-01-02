@@ -343,7 +343,7 @@ class DunningService
         unset($r);
         // Recuperada é a fatura paga depois de vencer; a paga em dia não conta.
         $recovered = PlatformInvoice::admin()->where('paidAt', '>=', Carbon::createFromTimestampMs(Js::now() - 30 * 86400000)->utc())->whereColumn('paidAt', '>', 'dueDate')
-            ->whereIn('status', B::PAID_STATUSES)->sum('value');
+            ->whereIn('status', B::PAID_STATUSES)->sum(Database::raw(B::RECEIVED_SQL));
         $kpis = [
             'overdueTotal' => Money::fromCents($overdueCents),
             'pastDueTenants' => Tenant::admin()->where('status', 'PAST_DUE')->whereNull('deletedAt')->count(),

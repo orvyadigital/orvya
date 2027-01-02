@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\OutboundMessage;
 use App\Models\PlatformInvoice;
 use App\Modules\Subscription\BillingUtil as B;
+use App\Modules\Superadmin\OverviewService;
 use Tests\TestCase;
 
 require_once __DIR__.'/FaturaPlataformaFixtures.php';
@@ -36,6 +37,33 @@ class FaturaPlataformaDinheiroTest extends TestCase
             $this->assertSame('100.00', $lista->json('totals.paid'));
             $this->assertNull($t['sa']['client']->post("/superadmin/invoices/{$inv->id}/undo-receive-in-cash")->json('receivedValue'));
         }
+    }
+
+    /** O recebido do mês é o que entrou, e o mesmo no resumo, nas métricas e no painel. */
+    public function test_recebido_do_mes_usa_o_valor_recebido_e_desconta_o_estorno(): void
+    {
+        $t = $this->ativo();
+        $inv = $this->renovacao($t);
+        $sa = $t['sa']['client'];
+        $mes = static function () use ($sa): array {
+            OverviewService::forgetDashboard();
+
+            return [
+                'resumo' => (float) $sa->get('/superadmin/billing/summary')->assertOk()->json('receivedMonth'),
+                'métricas' => (float) $sa->get('/superadmin/billing/metrics')->assertOk()->json('current.receivedValue'),
+                'painel' => (float) $sa->get('/superadmin/dashboard')->assertOk()->json('kpis.receivedMonth'),
+            ];
+        };
+        $antes = $mes();
+        $sa->post("/superadmin/invoices/{$inv->id}/receive-in-cash", ['paymentDate' => B::todaySP(), 'value' => '200.00', 'notifyCustomer' => false])->assertOk();
+        foreach ($mes() as $onde => $valor) {
+            $this->assertEqualsWithDelta(200.0, $valor - $antes[$onde], 0.001, $onde);
+        }
+        $this->fatura($t['first'])->update(['refundedValue' => '100.00']);
+        foreach ($mes() as $onde => $valor) {
+            $this->assertEqualsWithDelta(100.0, $valor - $antes[$onde], 0.001, $onde);
+        }
+        OverviewService::forgetDashboard();
     }
 
     public function test_desfazer_o_recebimento_em_dinheiro_devolve_o_periodo(): void

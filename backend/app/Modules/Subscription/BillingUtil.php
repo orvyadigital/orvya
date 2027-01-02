@@ -41,6 +41,9 @@ final class BillingUtil
         'REFUNDED' => 5,
     ];
 
+    /** O que entrou de uma fatura paga: o recebido em dinheiro pode ser outro valor, e o estornado sai. */
+    public const RECEIVED_SQL = 'COALESCE("receivedValue", "value") - "refundedValue"';
+
     public const CYCLE_LABEL = ['MONTHLY' => 'mensal', 'YEARLY' => 'anual'];
 
     private const DAY = 86400000;
@@ -74,6 +77,12 @@ final class BillingUtil
     public static function invoiceValue(array $p): mixed
     {
         return $p['originalValue'] ?? $p['value'] ?? null;
+    }
+
+    /** A mesma conta de RECEIVED_SQL, em centavos, para a fatura já lida. */
+    public static function receivedCents(mixed $invoice): int
+    {
+        return self::cents(self::g($invoice, 'receivedValue') ?? self::g($invoice, 'value')) - self::cents(self::g($invoice, 'refundedValue') ?? 0);
     }
 
     /** Evento sintético que leva uma fatura ao status remoto (conciliação). */

@@ -72,7 +72,7 @@ class MetricsService
             'mrr' => $money(self::reais(self::totalCents($paying))),
             'payingSubscriptions' => count($paying),
             'complimentary' => $this->complimentary()['count'],
-            'receivedMonth' => $money((clone $received)->sum('value')),
+            'receivedMonth' => $money((clone $received)->sum(Database::raw(B::RECEIVED_SQL))),
             'receivedCount' => (clone $received)->count(),
             'openValue' => $money((clone $open)->sum('value')),
             'openCount' => (clone $open)->count(),
@@ -124,7 +124,7 @@ class MetricsService
         $byPlan = [];
         $total = 0;
         foreach ($rows as $r) {
-            $v = B::cents($r->value) - B::cents($r->refundedValue ?? 0);
+            $v = B::receivedCents($r);
             $total += $v;
             $code = $r->subscription->plan->code;
             $byPlan[$code] = ($byPlan[$code] ?? 0) + $v;
