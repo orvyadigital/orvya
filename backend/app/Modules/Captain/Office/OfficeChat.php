@@ -563,7 +563,7 @@ class OfficeChat
         }
 
         return $q->orderByDesc('publishedAt')->limit($limit)->get(['id', 'publishedAt', 'journal', 'cnjNumber', 'content'])
-            ->map(static fn (Publication $p) => ['type' => 'publication', 'id' => $p->id, 'label' => 'Publicação de '.OfficeContext::date($p->publishedAt).(Js::truthy($p->journal) ? ' · '.$p->journal : ''),
+            ->map(static fn (Publication $p) => ['type' => 'publication', 'id' => $p->id, 'label' => 'Publicação de '.OfficeContext::publicationDay($p).(Js::truthy($p->journal) ? ' · '.$p->journal : ''),
                 'sublabel' => Js::truthy($p->cnjNumber) ? Validators::formatCnj((string) $p->cnjNumber) : mb_substr(trim(PublicationRules::stripHtml($p->content)), 0, 90)])->all();
     }
 

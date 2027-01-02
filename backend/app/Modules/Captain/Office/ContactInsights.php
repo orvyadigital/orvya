@@ -255,9 +255,9 @@ class ContactInsights
             foreach ($matters as $i => $m) {
                 $ref = 'P'.($i + 1);
                 $refs[$ref] = self::ref($m);
-                $last = Movement::query()->where('matterId', $m->id)->orderByDesc('occurredAt')->first(['occurredAt', 'contentHtml']);
+                $last = Movement::query()->where('matterId', $m->id)->orderByDesc('occurredAt')->first(['source', 'occurredAt', 'contentHtml']);
                 $lines[] = "[$ref] ".$m->title.' ('.($m->status === 'CLOSED' ? 'encerrado' : 'ativo').($m->cnjNumber ? ', '.Validators::formatCnj((string) $m->cnjNumber) : '').')'
-                    .($last ? '; último andamento em '.OfficeContext::date($last->occurredAt).': '.mb_substr(trim(strip_tags((string) $last->contentHtml)), 0, 300) : '; sem andamentos');
+                    .($last ? '; último andamento em '.OfficeContext::movementDay($last).': '.mb_substr(trim(strip_tags((string) $last->contentHtml)), 0, 300) : '; sem andamentos');
             }
             $lines[] = '</processos>';
         }

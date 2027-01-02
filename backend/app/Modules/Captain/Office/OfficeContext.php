@@ -47,10 +47,22 @@ final class OfficeContext
         }
     }
 
-    /** Dia de um instante (andamento, publicação, alteração) em Brasília. Para coluna `date`, use {@see day()}. */
+    /** Dia de um instante (andamento, alteração) em Brasília. Para coluna `date`, use {@see day()}; na publicação, {@see publicationDay()}. */
     public static function date(?Carbon $d): string
     {
         return $d ? $d->copy()->setTimezone(self::TZ)->format('d/m/Y') : 'sem data';
+    }
+
+    /** Dia da publicação, como nas telas e na contagem do prazo: a importação antiga gravou a data pura, à meia-noite UTC. */
+    public static function publicationDay(Publication $p): string
+    {
+        return PublicationRules::baseDate($p->publishedAt)->format('d/m/Y');
+    }
+
+    /** Dia do andamento; o que veio de publicação tem a data dela. */
+    public static function movementDay(Movement $mv): string
+    {
+        return $mv->source === 'PUBLICATION' ? PublicationRules::baseDate($mv->occurredAt)->format('d/m/Y') : self::date($mv->occurredAt);
     }
 
     /**
@@ -172,7 +184,7 @@ final class OfficeContext
 
         return [
             '<publicacao>',
-            'Data: '.self::date($p->publishedAt).($fromPublication ? ' (data da publicação, informada na importação)' : ' (data de disponibilização no DJEN; a publicação é o 1º dia útil seguinte)'),
+            'Data: '.self::publicationDay($p).($fromPublication ? ' (data da publicação, informada na importação)' : ' (data de disponibilização no DJEN; a publicação é o 1º dia útil seguinte)'),
             'Diário ou tribunal: '.($p->journal ?: 'não informado'),
             'Número do processo: '.(Js::truthy($p->cnjNumber) ? Validators::formatCnj((string) $p->cnjNumber) : 'não informado'),
             'Texto:',
@@ -251,7 +263,7 @@ final class OfficeContext
             $origin = match ($mv->source) {
                 'AUTOMATIC' => 'tribunal', 'PUBLICATION' => ($marks[$mv->id] ?? null) === 'disponibilizacao' ? 'publicação, data de disponibilização' : 'publicação', default => 'escritório',
             };
-            $items[] = '['.self::date($mv->occurredAt)."] ($origin) $text";
+            $items[] = '['.self::movementDay($mv)."] ($origin) $text";
         }
         if (count($items) < $total) {
             $notes[] = "O processo tem $total andamentos: o Orvya IA considerou os ".count($items).' mais recentes.';
@@ -280,7 +292,7 @@ final class OfficeContext
                 break;
             }
             $used += mb_strlen($text);
-            $items[] = '['.(self::publicationMark($p) === 'disponibilizacao' ? 'disponibilizada em ' : '').self::date($p->publishedAt).'] '.($p->journal ? "({$p->journal}) " : '').$text;
+            $items[] = '['.(self::publicationMark($p) === 'disponibilizacao' ? 'disponibilizada em ' : '').self::publicationDay($p).'] '.($p->journal ? "({$p->journal}) " : '').$text;
         }
         if (count($items) < $total) {
             $notes[] = "O processo tem $total publicações: o Orvya IA considerou as ".count($items).' mais recentes.';

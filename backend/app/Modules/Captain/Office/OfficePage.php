@@ -301,7 +301,7 @@ final class OfficePage
             return null;
         }
 
-        return OfficeSecrecy::covers($p) ? OfficeContext::SECRECY : ['label' => 'Publicação de '.OfficeContext::date($p->publishedAt), 'details' => [
+        return OfficeSecrecy::covers($p) ? OfficeContext::SECRECY : ['label' => 'Publicação de '.OfficeContext::publicationDay($p), 'details' => [
             $p->journal, Js::truthy($p->cnjNumber) ? 'processo nº '.Validators::formatCnj((string) $p->cnjNumber) : null, $this->linked($p->matterId),
         ]];
     }

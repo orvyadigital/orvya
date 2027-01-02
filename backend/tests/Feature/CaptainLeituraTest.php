@@ -76,14 +76,18 @@ class CaptainLeituraTest extends TestCase
         $day = Carbon::now('America/Sao_Paulo')->subDays(2)->setTime(12, 0);
         $analysis = ['resumo' => 'Réplica.', 'ato' => 'INTIMACAO', 'atoDescricao' => 'Réplica', 'providencia' => 'Apresentar réplica.', 'prazo' => ['existe' => true, 'dias' => 15, 'contagem' => 'UTEIS', 'finalidade' => 'Réplica', 'fundamento' => '15 dias'],
             'audiencia' => ['existe' => false], 'tarefa' => ['existe' => false], 'pontosDeAtencao' => []];
-        foreach (['DJEN' => 'disponibilizacao', 'IMPORT' => 'publicacao'] as $source => $mark) {
-            $p = self::publication($t, $day->copy()->utc(), ['source' => $source]);
+        // A importação antiga gravou só a data, à meia-noite UTC: véspera em Brasília.
+        $pure = Carbon::parse($day->format('Y-m-d').'T00:00:00Z');
+        foreach ([['DJEN', 'disponibilizacao', $day], ['IMPORT', 'publicacao', $day], ['IMPORT', 'publicacao', $pure]] as [$source, $mark, $at]) {
+            $p = self::publication($t, $at->copy()->utc(), ['source' => $source]);
             $this->llm->script = [['text' => json_encode($analysis)]];
             $button = $t['client']->post("/captain/tasks/publications/{$p->id}", [])->assertOk()->json('result.suggestions.0.dueDate');
 
             [$list, $one] = $this->ask($t['client'], [['listar_publicacoes', []], ['ver_publicacao', ['id' => $p->id]]]);
             $this->assertSame($mark, $one['marco'] ?? null, "ver_publicacao, $source");
-            $this->assertSame($mark, collect($list['itens'] ?? $list)->firstWhere('id', $p->id)['marco'] ?? null, "listar_publicacoes, $source");
+            $listed = collect($list['itens'] ?? $list)->firstWhere('id', $p->id);
+            $this->assertSame($mark, $listed['marco'] ?? null, "listar_publicacoes, $source");
+            $this->assertSame([$day->format('d/m/Y'), $day->format('d/m/Y')], [$one['data'], $listed['data']], $source);
             [$calc] = $this->ask($t['client'], [['calcular_prazo', ['data' => $day->format('Y-m-d'), 'dias' => 15, 'marco' => $one['marco']]]]);
             $this->assertSame($button, $calc['vencimento'], $source);
         }
@@ -125,6 +129,8 @@ class CaptainLeituraTest extends TestCase
         $djen = $make(['content' => 'Vista do DJEN.']);
         $imported = $make(['source' => 'IMPORT', 'content' => 'Vista importada.']);
         $manual = Movement::admin()->create(['tenantId' => $t['tenant']->id, 'matterId' => $m->id, 'source' => 'MANUAL', 'occurredAt' => $at, 'contentHtml' => '<p>Reunião.</p>']);
+        // Da importação antiga, só com a data: véspera em Brasília, e a data que vale é a dela.
+        $pure = Movement::admin()->create(['tenantId' => $t['tenant']->id, 'matterId' => $m->id, 'source' => 'PUBLICATION', 'sourceKey' => 'publication:antiga', 'occurredAt' => '2026-06-10T00:00:00Z', 'contentHtml' => '<p>Vista antiga.</p>']);
 
         [$found, $matter] = $this->ask($t['client'], [['buscar_andamentos', ['processoId' => $m->id]], ['ver_processo', ['id' => $m->id]]]);
 
@@ -132,6 +138,8 @@ class CaptainLeituraTest extends TestCase
         $marks = [$items[$djen->id]['marco'] ?? null, $items[$imported->id]['marco'] ?? null, $items[$manual->id]['marco'] ?? null];
         $this->assertSame(['disponibilizacao', 'publicacao', null], $marks);
         $lines = implode("\n", $matter['andamentos']);
+        $this->assertSame('10/06/2026', $items[$pure->id]['data']);
+        $this->assertStringContainsString('[10/06/2026] (publicação) Vista antiga.', $lines);
         $this->assertStringContainsString('(publicação, data de disponibilização) Vista do DJEN.', $lines);
         $this->assertStringContainsString('(publicação) Vista importada.', $lines);
     }

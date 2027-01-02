@@ -466,7 +466,7 @@ class OfficeCopilot
 
             return [
                 'id' => $mv->id,
-                'data' => OfficeContext::date($mv->occurredAt),
+                'data' => OfficeContext::movementDay($mv),
                 'processo' => $mv->matter?->title, 'processoId' => $mv->matter?->id,
                 'cnj' => Js::truthy($mv->matter?->cnjNumber) ? Validators::formatCnj((string) $mv->matter->cnjNumber) : null,
                 'origem' => $mv->source,
@@ -497,7 +497,7 @@ class OfficeCopilot
     /** @return array{andamentoId: string, data: string, andamento: string} */
     private static function courtMovement(Movement $mv): array
     {
-        return ['andamentoId' => $mv->id, 'data' => OfficeContext::date($mv->occurredAt), 'andamento' => mb_substr(trim(PublicationRules::stripHtml((string) $mv->contentHtml)), 0, 160)];
+        return ['andamentoId' => $mv->id, 'data' => OfficeContext::movementDay($mv), 'andamento' => mb_substr(trim(PublicationRules::stripHtml((string) $mv->contentHtml)), 0, 160)];
     }
 
     /** Já se esperou demais pelo tribunal nesta resposta? */
@@ -1031,7 +1031,7 @@ class OfficeCopilot
         $page = max(1, $page);
         $items = $q->orderByDesc('publishedAt')->orderByDesc('id')->offset(($page - 1) * self::PUBLICATION_LIMIT)->limit(self::PUBLICATION_LIMIT)->get(['id', 'source', 'publishedAt', 'journal', 'cnjNumber', 'content', 'status'])
             ->map(static fn (Publication $p) => [
-                'id' => $p->id, 'data' => OfficeContext::date($p->publishedAt), 'marco' => OfficeContext::publicationMark($p), 'diario' => $p->journal, 'situacao' => $p->status,
+                'id' => $p->id, 'data' => OfficeContext::publicationDay($p), 'marco' => OfficeContext::publicationMark($p), 'diario' => $p->journal, 'situacao' => $p->status,
                 'cnj' => Js::truthy($p->cnjNumber) ? Validators::formatCnj((string) $p->cnjNumber) : null,
                 'trecho' => mb_substr(PublicationRules::stripHtml($p->content), 0, 400),
             ])->all();
@@ -1446,7 +1446,7 @@ class OfficeCopilot
         $text = PublicationRules::stripHtml($p->content);
 
         return [
-            'id' => $p->id, 'data' => OfficeContext::date($p->publishedAt), 'marco' => OfficeContext::publicationMark($p), 'diario' => $p->journal, 'origem' => $p->source, 'situacao' => $p->treatedAt ? 'tratada' : 'não tratada',
+            'id' => $p->id, 'data' => OfficeContext::publicationDay($p), 'marco' => OfficeContext::publicationMark($p), 'diario' => $p->journal, 'origem' => $p->source, 'situacao' => $p->treatedAt ? 'tratada' : 'não tratada',
             'cnj' => Js::truthy($p->cnjNumber) ? Validators::formatCnj((string) $p->cnjNumber) : null, 'processo' => $restricted ? 'processo sem acesso para quem pergunta' : $matter?->title, 'processoId' => $matter?->id,
             'texto' => mb_substr($text, 0, 15000), 'cortado' => mb_strlen($text) > 15000,
         ];
