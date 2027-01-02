@@ -2,6 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Core\Database\Db;
+use App\Core\Errors\Errors;
+use App\Core\Errors\ExceptionRenderer;
+use App\Core\Jobs\HandlerJob;
 use App\Core\Jobs\JobsService;
 use App\Core\Logging\RecentErrors;
 use App\Core\Services\SettingsService;
@@ -13,6 +17,8 @@ use App\Modules\Repository\Tasks\AdminTaskService;
 use App\Modules\Repository\Tasks\ExecutorStatus;
 use App\Modules\Superadmin\System\ReleaseChangelog;
 use App\Modules\Superadmin\System\ReleaseService;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
@@ -140,6 +146,41 @@ class SuperadminSystemTest extends TestCase
                 $id === null || $jobs->forget($id);
             }
         }
+    }
+
+    public function test_erro_de_consulta_aparece_uma_vez_e_sem_o_sql_e_os_valores(): void
+    {
+        $sa = $this->ops();
+        $jobs = app(JobsService::class);
+        $email = self::uid().'@exemplo.com';
+        $reason = 'SQLSTATE[42703]: Undefined column: 7 ERROR:  column "inexistente" does not exist';
+        $jobs->register('teste.consulta', static fn () => Db::admin()->select('SELECT 1 FROM "User" WHERE email = ? AND inexistente', [$email]));
+        $id = $jobs->enqueue('teste.consulta')['id'];
+        try {
+            $jobs->execute($id, 'teste.consulta', [], 0, 2, []);
+            $this->fail('A consulta deveria falhar.');
+        } catch (QueryException $e) {
+            $this->assertStringContainsString($email, $e->getMessage());
+        }
+        $this->assertSame(['delayed', $reason], [$jobs->find($id)['state'], $jobs->find($id)['failedReason']]);
+
+        (new HandlerJob($id, 'teste.consulta', [], []))->failed($e);
+        $this->assertSame($reason, array_column($sa['client']->get('/superadmin/system/failed-jobs')->json('items'), 'error', 'id')[$id]);
+        // Quem pediu a tarefa só lê o motivo escrito para a pessoa.
+        $this->assertSame(Errors::GENERIC_ERROR_MESSAGE, $jobs->status($id)['failedReason']);
+        $jobs->markFailed($id, Errors::rule('TESTE', 'O arquivo não tem linhas.'), []);
+        $this->assertSame('O arquivo não tem linhas.', $jobs->status($id)['failedReason']);
+        $jobs->forget($id);
+
+        foreach (["\nDETAIL:  Key (email)=($email) already exists.", ": \"$email\"", " (Connection: admin, SQL: select '$email')"] as $data) {
+            $this->assertSame('Falha: SQLSTATE[23505]: 7 ERROR:  motivo', Errors::withoutQueryData("Falha: SQLSTATE[23505]: 7 ERROR:  motivo$data"));
+        }
+        Log::channel('recent')->error($e->getMessage(), ['exception' => $e]);
+        $this->assertContains(str_replace('  ', ' ', $reason), array_column(app(RecentErrors::class)->list(), 'message'));
+
+        Log::spy();
+        $this->assertSame(500, ExceptionRenderer::render($e, Request::create('/api/v1/teste'))->getStatusCode());
+        Log::shouldNotHaveReceived('error');
     }
 
     public function test_troca_de_versao_grava_o_pedido_cancela_e_acompanha_o_agente(): void

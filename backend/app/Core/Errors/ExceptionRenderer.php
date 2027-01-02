@@ -87,8 +87,8 @@ final class ExceptionRenderer
 
             return [503, ['code' => 'SERVICE_UNAVAILABLE', 'message' => 'Serviço temporariamente indisponível. Tente novamente em instantes.']];
         }
-        Log::error($e);
 
+        // Sem registro aqui: o Laravel registra a exceção antes de pedir a resposta.
         return [500, ['code' => 'INTERNAL', 'message' => Errors::GENERIC_ERROR_MESSAGE]];
     }
 

@@ -63,7 +63,7 @@ class HandlerJob implements ShouldQueue
 
     public function failed(?Throwable $e): void
     {
-        app(JobsService::class)->markFailed($this->jobId, $e?->getMessage() ?? 'Falha desconhecida', $this->opts);
+        app(JobsService::class)->markFailed($this->jobId, $e ?? 'Falha desconhecida', $this->opts);
     }
 
     public function displayName(): string

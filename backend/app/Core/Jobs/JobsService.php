@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Context\RequestCtx;
 use App\Core\Database\DatabaseControl;
 use App\Core\Errors\AppError;
+use App\Core\Errors\Errors;
 use Cron\CronExpression;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -330,10 +331,27 @@ class JobsService
         return $job ? self::publicStatus($job) : null;
     }
 
-    /** Projeta somente o estado público da mesma leitura usada na autorização. */
+    /**
+     * Projeta somente o estado público da mesma leitura usada na autorização. O motivo técnico da falha fica no Console Admin:
+     * quem pediu a tarefa lê o texto do AppError ou, sem ele, o genérico.
+     */
     public static function publicStatus(array $job): array
     {
-        return array_intersect_key($job, array_flip(['id', 'name', 'state', 'progress', 'result', 'failedReason']));
+        $status = array_intersect_key($job, array_flip(['id', 'name', 'state', 'progress', 'result', 'failedReason']));
+        if (isset($status['failedReason'])) {
+            $status['failedReason'] = $job['publicReason'] ?? Errors::GENERIC_ERROR_MESSAGE;
+        }
+
+        return $status;
+    }
+
+    /** @return array{failedReason: string, publicReason: ?string} */
+    private static function failure(string|Throwable $reason): array
+    {
+        return [
+            'failedReason' => Errors::withoutQueryData(is_string($reason) ? $reason : $reason->getMessage()),
+            'publicReason' => $reason instanceof AppError ? $reason->getMessage() : null,
+        ];
     }
 
     public function updateProgress(string $id, mixed $progress): void
@@ -376,7 +394,7 @@ class JobsService
             $result = Ctx::run($ctx, fn () => $this->call($handler, $data, new JobHandle($id, $name, $data, $attemptsMade, $maxAttempts)));
         } catch (Throwable $e) {
             if ($attemptsMade + 1 < $maxAttempts) {
-                $this->patch($id, ['state' => 'delayed', 'failedReason' => $e->getMessage()]);
+                $this->patch($id, ['state' => 'delayed'] + self::failure($e));
             }
             throw $e;
         }
@@ -391,7 +409,7 @@ class JobsService
     }
 
     /** @param array<string, mixed> $opts */
-    public function markFailed(string $id, string $reason, array $opts): void
+    public function markFailed(string $id, string|Throwable $reason, array $opts): void
     {
         $retention = $opts['removeOnFail'] ?? null;
         try {
@@ -400,7 +418,7 @@ class JobsService
 
                 return;
             }
-            $this->patch($id, ['state' => 'failed', 'failedReason' => $reason], is_array($retention) ? (int) ($retention['age'] ?? 604800) : 604800);
+            $this->patch($id, ['state' => 'failed'] + self::failure($reason), is_array($retention) ? (int) ($retention['age'] ?? 604800) : 604800);
         } catch (Throwable $e) {
             Log::warning('Falha ao registrar o job '.$id.': '.$e->getMessage());
         }

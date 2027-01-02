@@ -69,4 +69,13 @@ final class Errors
     {
         return new AppError(502, 'UPSTREAM_ERROR', $message, $details);
     }
+
+    /**
+     * Texto de um erro de banco só com o SQLSTATE e o motivo. O resto pode ter dados pessoais: o valor recusado (`: "..."`),
+     * as linhas de detalhe do PostgreSQL e o SQL já preenchido, que o Laravel põe no fim.
+     */
+    public static function withoutQueryData(string $message): string
+    {
+        return (string) preg_replace('/(SQLSTATE\[\w+\][^\n]*?)(?:: "|\n| \(Connection: ).*/s', '$1', $message);
+    }
 }

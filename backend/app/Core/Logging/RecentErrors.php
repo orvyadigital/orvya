@@ -2,6 +2,7 @@
 
 namespace App\Core\Logging;
 
+use App\Core\Errors\Errors;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Redis;
 use Throwable;
@@ -9,7 +10,8 @@ use Throwable;
 /**
  * Últimos erros da aplicação (Super Admin › Painel geral e Sistema). Os contêineres registram o log na saída padrão, sem arquivo; os
  * erros (nível error ou acima) também entram numa lista curta no Redis, compartilhada pela API, pelas filas e pelo
- * agendador. Só a mensagem (até 300 caracteres) e o tipo da exceção: nada do contexto, que pode ter dados pessoais.
+ * agendador. Só a mensagem (até 300 caracteres) e o tipo da exceção: nada do contexto nem, num erro de banco, do SQL e dos
+ * valores, que podem ter dados pessoais.
  */
 class RecentErrors
 {
@@ -23,7 +25,7 @@ class RecentErrors
             $entry = json_encode([
                 'at' => Carbon::now()->utc()->format('Y-m-d\TH:i:s.v\Z'),
                 'level' => strtoupper($level),
-                'message' => mb_strimwidth(trim((string) preg_replace('/\s+/u', ' ', $message)), 0, 300, '…'),
+                'message' => mb_strimwidth(trim((string) preg_replace('/\s+/u', ' ', Errors::withoutQueryData($message))), 0, 300, '…'),
                 'exception' => $exception,
                 'env' => app()->environment(),
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
