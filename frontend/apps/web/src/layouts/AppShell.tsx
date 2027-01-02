@@ -246,16 +246,17 @@ function Header() {
       className="sticky top-(--shell-top-offset)! z-40 flex h-12 shrink-0 items-center gap-2 bg-background px-4 md:h-8 md:px-0"
     >
       <SidebarTrigger
-        className="mr-auto -ml-1 md:ml-0"
+        className="mr-auto -ml-1 md:mx-0"
         aria-label={menuLabel}
         title={menuLabel}
         aria-controls="main-navigation"
         aria-expanded={isMobile ? openMobile : open}
       />
-      <TrialHeaderNotice className="max-xl:hidden" />
-      <CaptainLauncher />
+      {/* A pesquisa à esquerda e, junto dela, o Orvya IA (02/01/2027, pedido do dono); o resto, à direita. */}
       <HeaderSearch key={me.tenant?.id} className="max-md:hidden md:w-56 lg:w-72" />
-      <div className="flex shrink-0 items-center gap-1">
+      <CaptainLauncher />
+      <TrialHeaderNotice className="max-xl:hidden md:ml-auto" />
+      <div className="flex shrink-0 items-center gap-1 md:ml-auto xl:[[data-slot=trial-notice]+&]:ml-0">
         <IconButton
           label="Pesquisar no escritório"
           className="md:hidden"
