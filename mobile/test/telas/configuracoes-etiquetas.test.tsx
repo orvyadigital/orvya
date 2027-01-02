@@ -113,7 +113,7 @@ test('exclui pelo formulário, com a pergunta do web', async () => {
   await press('Excluir etiqueta');
   expect(alert.mock.calls[0].slice(0, 2)).toEqual([
     'Excluir etiqueta',
-    'Excluir “VIP”? Ela sai de todos os contatos, processos e atendimentos.',
+    'Excluir “VIP”? Ela sai de todos os contatos, processos, atendimentos e conversas.',
   ]);
   expect(await screen.findByText('Etiqueta excluída.')).toBeTruthy();
   await waitFor(() => expect(screen).toHavePathname(LIST));

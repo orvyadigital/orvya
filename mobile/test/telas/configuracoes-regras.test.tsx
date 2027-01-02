@@ -164,6 +164,8 @@ test('equipe: nome aparado e identificadores das pessoas', () => {
 test('etiqueta: uso no singular e no plural', () => {
   expect(usageText(TAGS[0])).toBe('2 contatos · 1 processo');
   expect(usageText({ ...TAGS[0], usage: { CONTACT: 0, MATTER: 0, CONSULTATION: 1 } })).toBe('1 atendimento');
+  const inbox = { CONTACT: 0, MATTER: 0, CONSULTATION: 0, CONVERSATION: 80 };
+  expect(usageText({ ...TAGS[0], usage: inbox })).toBe('80 conversas');
   expect(usageText(TAGS[1])).toBe('Sem uso');
   expect(problemsOf(parseTag({ name: 'x'.repeat(41), color: 'blue' }))).toEqual({
     name: 'Máximo de 40 caracteres',

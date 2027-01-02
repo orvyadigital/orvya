@@ -26,6 +26,9 @@ class TagsService
     /** Tabela de cada registro etiquetável. */
     private const TABLES = ['CONTACT' => 'Contact', 'MATTER' => 'Matter', 'CONSULTATION' => 'Consultation'];
 
+    /** Onde a etiqueta pode estar em uso, e de onde a exclusão a tira. */
+    private const USES = self::TABLES + ['CONVERSATION' => 'WhatsAppConversation'];
+
     public function __construct(private AuditService $audit, private MatterAccess $matters) {}
 
     /** @return list<array<string, mixed>> */
@@ -35,9 +38,11 @@ class TagsService
         $counts = [];
         // Uso de cada etiqueta, para a tela de cadastro (só administradores).
         if (Permissions::can(Ctx::member(), 'admin.access') && $tags->isNotEmpty()) {
-            foreach (self::TABLES as $entity => $table) {
+            foreach (self::USES as $entity => $table) {
+                // A conversa não passa pela lixeira: excluída, sai do banco.
+                $active = $entity === 'CONVERSATION' ? '' : ' AND "deletedAt" IS NULL';
                 $rows = Db::tx(static fn () => Db::app()->select(
-                    "SELECT t AS id, count(*) AS total FROM \"$table\", unnest(\"tagIds\") AS t WHERE \"tenantId\" = ? AND \"deletedAt\" IS NULL GROUP BY t",
+                    "SELECT t AS id, count(*) AS total FROM \"$table\", unnest(\"tagIds\") AS t WHERE \"tenantId\" = ?$active GROUP BY t",
                     [Ctx::tenantId()],
                 ));
                 foreach ($rows as $row) {
@@ -48,7 +53,7 @@ class TagsService
 
         return $tags->map(static fn (Tag $t) => [
             'id' => $t->id, 'name' => $t->name, 'color' => $t->color,
-            'usage' => ['CONTACT' => $counts[$t->id]['CONTACT'] ?? 0, 'MATTER' => $counts[$t->id]['MATTER'] ?? 0, 'CONSULTATION' => $counts[$t->id]['CONSULTATION'] ?? 0],
+            'usage' => ['CONTACT' => $counts[$t->id]['CONTACT'] ?? 0, 'MATTER' => $counts[$t->id]['MATTER'] ?? 0, 'CONSULTATION' => $counts[$t->id]['CONSULTATION'] ?? 0, 'CONVERSATION' => $counts[$t->id]['CONVERSATION'] ?? 0],
         ])->all();
     }
 
@@ -87,7 +92,7 @@ class TagsService
         $tenantId = Ctx::tenantId();
         Db::tx(static function () use ($id, $tenantId) {
             Tag::query()->where('id', $id)->lockForUpdate()->first(['id']);
-            foreach ([...self::TABLES, 'WhatsAppConversation'] as $table) {
+            foreach (self::USES as $table) {
                 Db::app()->update("UPDATE \"$table\" SET \"tagIds\" = array_remove(\"tagIds\", ?) WHERE \"tenantId\" = ? AND ? = ANY(\"tagIds\")", [$id, $tenantId, $id]);
             }
             Tag::query()->where('id', $id)->delete();

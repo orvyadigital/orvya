@@ -9,7 +9,7 @@ export function useTagRemoval() {
   const remove = async (tag: Tag): Promise<boolean> => {
     const confirmed = await confirm({
       title: 'Excluir etiqueta',
-      message: `Excluir “${tag.name}”? Ela sai de todos os contatos, processos e atendimentos.`,
+      message: `Excluir “${tag.name}”? Ela sai de todos os contatos, processos, atendimentos e conversas.`,
       confirmLabel: 'Excluir',
       destructive: true,
     });

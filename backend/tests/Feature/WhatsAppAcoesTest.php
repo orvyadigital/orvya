@@ -77,6 +77,7 @@ class WhatsAppAcoesTest extends TestCase
         $t['client']->put("/whatsapp/conversations/{$c->id}/lists", ['tagIds' => [$tag->id]])->assertOk()->assertJsonPath('lists.0.name', 'Urgentes');
         $this->assertSame([$tag->id], array_column($t['client']->get('/whatsapp/summary')->json('lists'), 'id'));
         $this->assertCount(1, $t['client']->get('/whatsapp/conversations?tagId='.$tag->id)->json('items'));
+        $this->assertSame(['CONTACT' => 0, 'MATTER' => 0, 'CONSULTATION' => 0, 'CONVERSATION' => 1], $t['client']->get('/tags')->json('0.usage'));
         $t['client']->del('/tags/'.$tag->id)->assertStatus(204);
         $this->assertSame([], $c->refresh()->tagIds);
     }

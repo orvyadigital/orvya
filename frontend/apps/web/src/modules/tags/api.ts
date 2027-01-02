@@ -27,7 +27,8 @@ export interface TagRef {
 }
 /** Etiqueta do cadastro, com o uso de cada tipo de registro (só para administradores; os demais recebem zero). */
 export interface Tag extends TagRef {
-  usage: Record<TagEntity, number>;
+  /** `CONVERSATION`: conversas do WhatsApp, em que as etiquetas são as listas da Caixa de entrada. */
+  usage: Record<TagEntity | 'CONVERSATION', number>;
 }
 
 /**

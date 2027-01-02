@@ -46,7 +46,7 @@ class TagsTest extends TestCase
         $member['client']->put("/tags/$vip", ['name' => 'X', 'color' => 'red'])->assertStatus(403);
         $member['client']->del("/tags/$vip")->assertStatus(403);
         $list = $member['client']->get('/tags')->assertStatus(200)->json();
-        $this->assertSame([['id' => $vip, 'name' => 'Cliente VIP', 'color' => 'green', 'usage' => ['CONTACT' => 0, 'MATTER' => 0, 'CONSULTATION' => 0]]], $list);
+        $this->assertSame([['id' => $vip, 'name' => 'Cliente VIP', 'color' => 'green', 'usage' => ['CONTACT' => 0, 'MATTER' => 0, 'CONSULTATION' => 0, 'CONVERSATION' => 0]]], $list);
     }
 
     public function test_ficha_lista_filtro_e_exclusao_da_etiqueta(): void

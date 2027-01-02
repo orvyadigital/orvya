@@ -6,7 +6,8 @@ import { plural } from '@/lib/format';
 
 /** Etiqueta do cadastro, com quantos registros a usam. A mesma lista que as outras telas usam, sem o `usage`. */
 export interface Tag extends TagRef {
-  usage: { CONTACT: number; MATTER: number; CONSULTATION: number };
+  /** `CONVERSATION`: conversas do WhatsApp. Uma API anterior não as conta. */
+  usage: { CONTACT: number; MATTER: number; CONSULTATION: number; CONVERSATION?: number };
 }
 
 export const tagsQuery = queryOptions({
@@ -30,6 +31,7 @@ export function usageText({ usage }: Tag): string {
     usage.CONTACT && plural(usage.CONTACT, 'contato', 'contatos'),
     usage.MATTER && plural(usage.MATTER, 'processo', 'processos'),
     usage.CONSULTATION && plural(usage.CONSULTATION, 'atendimento', 'atendimentos'),
+    usage.CONVERSATION && plural(usage.CONVERSATION, 'conversa', 'conversas'),
   ];
   return parts.filter(Boolean).join(' · ') || 'Sem uso';
 }

@@ -22,12 +22,13 @@ const usage = (tag: Tag) => {
     [tag.usage.CONTACT, 'contato', 'contatos'],
     [tag.usage.MATTER, 'processo', 'processos'],
     [tag.usage.CONSULTATION, 'atendimento', 'atendimentos'],
+    [tag.usage.CONVERSATION, 'conversa', 'conversas'],
   ] as const;
   const used = parts.filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
   return used.length ? used.join(' · ') : 'Sem uso';
 };
 
-/** Configurações › Etiquetas: nome e cor das etiquetas que organizam contatos, processos e atendimentos. */
+/** Configurações › Etiquetas: nome e cor das etiquetas que organizam contatos, processos, atendimentos e conversas. */
 export default function TagsTab() {
   const tags = useTags();
   const toast = useToast();
@@ -39,7 +40,7 @@ export default function TagsTab() {
     onMutate: () => toast.loading('Excluindo etiqueta…'),
     onSuccess: (_r, _v, id) => {
       void qc.invalidateQueries({ queryKey: tagsKey });
-      for (const key of ['contacts', 'matters', 'consultations'])
+      for (const key of ['contacts', 'matters', 'consultations', 'whatsapp'])
         void qc.invalidateQueries({ queryKey: [key] });
       toast.success('Etiqueta excluída.', { id });
     },
@@ -86,7 +87,7 @@ export default function TagsTab() {
                   if (
                     await confirm({
                       title: 'Excluir etiqueta',
-                      message: `Excluir “${tag.name}”? Ela sai de todos os contatos, processos e atendimentos.`,
+                      message: `Excluir “${tag.name}”? Ela sai de todos os contatos, processos, atendimentos e conversas.`,
                       confirmLabel: 'Excluir',
                       danger: true,
                     })

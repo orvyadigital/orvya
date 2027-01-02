@@ -24,8 +24,8 @@ afterEach(() => {
   permissions.readOnly = false;
 });
 
-function renderUi(ui: React.ReactNode) {
-  vi.spyOn(api, 'get').mockResolvedValue(TAGS as never);
+function renderUi(ui: React.ReactNode, tags: unknown[] = TAGS) {
+  vi.spyOn(api, 'get').mockResolvedValue(tags as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
@@ -74,6 +74,14 @@ it('Configurações › Etiquetas lista o uso e cadastra uma etiqueta nova', asy
   fireEvent.click(within(dialog).getByRole('radio', { name: 'Vermelho' }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/tags', { name: 'Inadimplente', color: 'red' }));
+});
+
+it('a etiqueta usada só nas conversas do WhatsApp conta no uso, e a exclusão fala delas', async () => {
+  const usage = { CONTACT: 0, MATTER: 0, CONSULTATION: 0, CONVERSATION: 80 };
+  renderUi(<TagsTab />, [{ id: 'urg', name: 'Urgente', color: 'red', usage }]);
+  expect(await screen.findByText('80 conversas')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Excluir Urgente' }));
+  expect((await screen.findByRole('dialog')).textContent).toContain('atendimentos e conversas');
 });
 
 it('depois de gravar, a ficha volta a seguir o servidor, inclusive a mudança de outra pessoa', async () => {
