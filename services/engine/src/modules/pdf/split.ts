@@ -25,6 +25,8 @@ export async function splitPdf(bytes: Buffer, ranges: SplitRange[], maxOutputByt
   } catch {
     throw Errors.field('file', 'Não foi possível abrir o PDF. Confira se o arquivo não está corrompido.');
   }
+  // A pdf-lib abre o PDF protegido, mas não o decifra: as páginas copiadas sairiam em branco.
+  if (source.isEncrypted) throw Errors.field('file', 'O PDF está protegido por senha ou contra edição. Envie uma cópia sem a proteção.');
   const totalPages = source.getPageCount();
   const outside = ranges.find((r) => r.from < 1 || r.to < r.from || r.to > totalPages);
   if (outside) {

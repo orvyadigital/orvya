@@ -46,6 +46,15 @@ it('para quando os arquivos separados passam do tamanho que cabe na resposta', a
   await expect(splitPdf(pdf, ranges, Math.floor(size / 2))).rejects.toMatchObject({ code: 'VALIDATION_ERROR', details: { fieldErrors: [{ path: 'ranges' }] } });
 });
 
+it('recusa o PDF protegido, em vez de devolver páginas em branco', async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  doc.context.trailerInfo.Encrypt = doc.context.register(doc.context.obj({ Filter: 'Standard', V: 1, R: 2 }));
+  await expect(splitPdf(Buffer.from(await doc.save()), [{ from: 1, to: 1 }])).rejects.toMatchObject({
+    details: { fieldErrors: [{ path: 'file', message: 'O PDF está protegido por senha ou contra edição. Envie uma cópia sem a proteção.' }] },
+  });
+});
+
 it('recusa arquivo que não é PDF', async () => {
   await expect(splitPdf(Buffer.from('texto'), [{ from: 1, to: 1 }])).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
 });

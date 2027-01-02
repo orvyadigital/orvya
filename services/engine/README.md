@@ -83,9 +83,9 @@ O .docx não pode buscar nada fora dele. Passam os links de site, e-mail e telef
 | --- | --- | --- |
 | `POST /v1/pdf/efi-receipt` | `{ line, officeName, accountName }`; `line` = `{ sourceLabel, statusLabel, amount, dateOnly, date, occurredAt, direction: 'IN'\|'OUT', counterpartName, counterpartDoc, counterpartBank, description, endToEndId, txid, chargeId }` | `application/pdf` |
 | `POST /v1/pdf/boletos` | `{ items: ({ id, pdfBase64 } \| { id, simulated: { payment: { id, value, dueDate, description? }, customer, line } })[] }`, na ordem do arquivo final | `{ pdfBase64, failed: string[] }`. 422 `BOLETO_UNAVAILABLE` sem nenhuma página |
-| `POST /v1/pdf/split` | `{ pdfBase64, ranges: { from, to }[] }`, até 60 intervalos de páginas, somando no máximo três vezes o PDF (ou 300 páginas) | `{ totalPages, segments: { from, to, pages, pdfBase64 }[] }`. 422 `VALIDATION_ERROR` em `ranges` quando os segmentos passam de 60 MB ao todo |
+| `POST /v1/pdf/split` | `{ pdfBase64, ranges: { from, to }[] }`, até 60 intervalos de páginas, somando no máximo três vezes o PDF (ou 300 páginas) | `{ totalPages, segments: { from, to, pages, pdfBase64 }[] }`. 422 `VALIDATION_ERROR` em `ranges` quando os segmentos passam de 60 MB ao todo, e em `file` com o PDF ilegível ou protegido |
 
-Em `/v1/pdf/boletos`, o Laravel consulta o provedor e baixa os PDFs; item que falhar ao baixar entra no `failed` do Laravel, e o que falhar ao ser lido volta no `failed` da resposta.
+Em `/v1/pdf/boletos`, o Laravel consulta o provedor e baixa os PDFs; item que falhar ao baixar entra no `failed` do Laravel, e o que falhar ao ser lido, ou estiver protegido, volta no `failed` da resposta.
 
 ## Áudio
 

@@ -46,7 +46,9 @@ export async function mergeBoletos(items: BoletoItem[]): Promise<{ pdf: Buffer; 
     }
     try {
       const src = await PDFDocument.load(item.pdf, { ignoreEncryption: true });
-      for (const page of await out.copyPages(src, src.getPageIndices())) out.addPage(page);
+      // A pdf-lib não decifra o PDF protegido: a folha sairia em branco.
+      if (src.isEncrypted) failed.push(item.id);
+      else for (const page of await out.copyPages(src, src.getPageIndices())) out.addPage(page);
     } catch {
       failed.push(item.id);
     }
