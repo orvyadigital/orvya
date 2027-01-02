@@ -332,7 +332,8 @@ export function ActivityForm({
         <AlertField
           amount={values.alertAmount}
           unit={values.alertUnit}
-          onlyDays={type === 'DEADLINE'}
+          // O prazo gravado com aviso em horas mostra a unidade, para não parecer que são dias.
+          onlyDays={type === 'DEADLINE' && base?.alertUnit !== 'HOURS'}
           error={errors.alertAmount}
           onChange={change}
         />

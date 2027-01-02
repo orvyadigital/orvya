@@ -204,7 +204,7 @@ export function TaskListField({
   );
 }
 
-/** "Avisar com antecedência": quantidade e unidade. Vazio, sem aviso. O prazo só avisa em dias. */
+/** "Avisar com antecedência": quantidade e unidade. Vazio, sem aviso. */
 export function AlertField({
   amount,
   unit,
@@ -214,6 +214,7 @@ export function AlertField({
 }: {
   amount: string;
   unit: AlertUnit;
+  /** Sem a escolha da unidade: o prazo avisa em dias. */
   onlyDays?: boolean;
   error?: string;
   onChange: (patch: { alertAmount?: string; alertUnit?: AlertUnit }) => void;

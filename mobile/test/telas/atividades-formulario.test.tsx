@@ -596,6 +596,15 @@ describe('edição', () => {
     expect(server.sent('PUT /activities/a1')).toHaveLength(0);
   });
 
+  test('prazo com aviso em horas mostra a unidade, que a pessoa pode trocar', async () => {
+    await edit(detail(activity({ alertAmount: 3, alertUnit: 'HOURS' })), { 'PUT /activities/a1': detail() });
+    expect(await screen.findByRole('tab', { name: 'horas antes' })).toBeSelected();
+    await fireEvent.press(screen.getByRole('tab', { name: 'dias antes' }));
+    await press('Salvar');
+    await leftForm();
+    expect(sent('PUT /activities/a1').body).toEqual({ alertAmount: 3, alertUnit: 'DAYS' });
+  });
+
   test('numa série, pergunta o alcance', async () => {
     const offered: (string | undefined)[][] = [];
     jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons = []) => {
