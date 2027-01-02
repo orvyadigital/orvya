@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
+import { setTimeZone } from '@/lib/format';
 import CalendarPage from './CalendarPage';
 
 const quickAdd = vi.hoisted(() => vi.fn());
@@ -26,6 +27,7 @@ afterEach(() => {
   clients.splice(0).forEach((client) => client.clear());
   quickAdd.mockReset();
   vi.restoreAllMocks();
+  setTimeZone();
 });
 
 const activity = {
@@ -136,6 +138,26 @@ it('reagenda pelo menu do botão direito e desfaz', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
   await waitFor(() =>
     expect(patch).toHaveBeenLastCalledWith('/activities/evento/quick', { startAt: activity.startAt }),
+  );
+});
+
+it('fora do fuso de Brasília, o horário perto da meia-noite fica no dia da pessoa', async () => {
+  setTimeZone('America/Rio_Branco');
+  // 00h30 do dia 4 em Brasília; em Rio Branco, 22h30 do dia 3.
+  open('view=week&date=2026-11-03', [
+    {
+      ...activity,
+      dueDate: '2026-11-04',
+      startAt: '2026-11-04T03:30:00.000Z',
+      endAt: '2026-11-04T04:30:00.000Z',
+    },
+  ]);
+  const block = await screen.findByRole('button', { name: '22:30 Reunião' });
+  expect(block.closest('[data-day]')?.getAttribute('data-day')).toBe('2026-11-03');
+  expect(api.get).toHaveBeenCalledWith(
+    '/activities',
+    expect.objectContaining({ from: '2026-10-31', to: '2026-11-08' }),
+    { signal: expect.any(AbortSignal) },
   );
 });
 

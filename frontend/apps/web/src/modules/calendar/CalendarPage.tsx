@@ -41,6 +41,7 @@ import {
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
+import { brasiliaDayStart } from '@/lib/brasilia';
 import { useMembers } from '@/lib/lookups';
 import {
   TYPE_COLOR,
@@ -74,10 +75,12 @@ import {
   addMonths,
   clockOf,
   d0,
+  dayOf,
   dow,
   durationOf,
   fullDate,
   hasEnded,
+  inPeriod,
   isTimed,
   isWeekend,
   longDate,
@@ -229,10 +232,15 @@ export default function CalendarPage() {
   const to = params.get('to') ?? '';
   const hasCustomRange = view === 'list' && isCivilDate(from) && isCivilDate(to) && from <= to;
   const range = hasCustomRange ? { from, to } : rangeOf(view, date, dayCount, prefs.weekends);
+  // O servidor filtra pelo dia de Brasília. Em outro fuso, um horário perto da meia-noite cai no dia ao lado: vem um dia
+  // a mais de cada lado, e só fica o que é do período.
+  const sameDays = [range.from, range.to].every(
+    (day) => splitDateTime(brasiliaDayStart(day)).time === '00:00',
+  );
   const filters = {
     view: 'calendar',
-    from: overdueMode ? undefined : range.from,
-    to: overdueMode ? undefined : range.to,
+    from: overdueMode ? undefined : addDaysIso(range.from, sameDays ? 0 : -1),
+    to: overdueMode ? undefined : addDaysIso(range.to, sameDays ? 0 : 1),
     ...activityFilters.query,
   };
   const listQ = useQuery({
@@ -249,17 +257,23 @@ export default function CalendarPage() {
   // Enquanto a mudança de horário é gravada, a atividade já aparece no lugar novo.
   const [moved, setMoved] = useState<Record<string, Partial<Activity>>>({});
   const items = useMemo(
-    () => (listQ.data?.items ?? []).map((a) => (moved[a.id] ? { ...a, ...moved[a.id] } : a)),
-    [listQ.data, moved],
+    () =>
+      (listQ.data?.items ?? [])
+        .map((a) => (moved[a.id] ? { ...a, ...moved[a.id] } : a))
+        .filter((a) => sameDays || overdueMode || inPeriod(a, { from: range.from, to: range.to })),
+    [listQ.data, moved, sameDays, overdueMode, range.from, range.to],
   );
   const holidays = useHolidays(range, prefs.holidays && view !== 'list');
   const hiddenOnWeekend =
     prefs.weekends || view === 'list' || view === 'day'
       ? 0
-      : items.filter((a) => a.dueDate && isWeekend(a.dueDate)).length;
+      : items.map(dayOf).filter((day) => day && isWeekend(day)).length;
   const byDay = useMemo(() => {
     const m = new Map<string, Activity[]>();
-    for (const a of items) if (a.dueDate) m.set(a.dueDate, [...(m.get(a.dueDate) ?? []), a]);
+    for (const a of items) {
+      const day = dayOf(a);
+      if (day) m.set(day, [...(m.get(day) ?? []), a]);
+    }
     return m;
   }, [items]);
 
@@ -378,7 +392,6 @@ export default function CalendarPage() {
       ? {
           startAt: to.startAt,
           endAt: a.endAt && addMinutes(to.startAt, durationOf(a)),
-          dueDate: splitDateTime(to.startAt).date,
         }
       : to;
     void change(
@@ -447,7 +460,7 @@ export default function CalendarPage() {
         hidden: perms.readOnly || !perms.canCreateActivity(a.type),
         onClick: () =>
           quickAdd(a.type, {
-            date: a.dueDate ?? undefined,
+            date: dayOf(a) ?? undefined,
             time: start?.time,
             durationMinutes: start && a.endAt ? durationOf(a) : undefined,
             title: a.title,
@@ -465,7 +478,7 @@ export default function CalendarPage() {
         icon: <Icon name="calendar" />,
         hidden: !editable || a.status !== 'OPEN',
         items: [
-          { label: 'Hoje', disabled: a.dueDate === today, onClick: () => moveToDay(a, today) },
+          { label: 'Hoje', disabled: dayOf(a) === today, onClick: () => moveToDay(a, today) },
           { label: 'Amanhã', onClick: () => moveToDay(a, addDaysIso(today, 1)) },
           { label: 'Próxima segunda', onClick: () => moveToDay(a, nextWeekdayIso(1, today)) },
         ],
@@ -815,10 +828,11 @@ export default function CalendarPage() {
       />
 
       {/* O servidor manda até 3.000 atividades por período: as demais não somem sem aviso. */}
-      {listQ.data?.total !== undefined && listQ.data.total > items.length && (
+      {listQ.data?.total !== undefined && listQ.data.total > listQ.data.items.length && (
         <Banner tone="warning" className="mb-4">
-          Exibindo {items.length.toLocaleString('pt-BR')} de {listQ.data.total.toLocaleString('pt-BR')}{' '}
-          atividades. Reduza o período ou aplique filtros para consultar as demais.
+          Exibindo {listQ.data.items.length.toLocaleString('pt-BR')} de{' '}
+          {listQ.data.total.toLocaleString('pt-BR')} atividades. Reduza o período ou aplique filtros para
+          consultar as demais.
         </Banner>
       )}
       {contentMode && controls}
@@ -1528,7 +1542,7 @@ function MonthGrid({
               e.preventDefault();
               const a = drag.current;
               drag.current = null;
-              if (a && a.dueDate !== d) onMove(a, d);
+              if (a && dayOf(a) !== d) onMove(a, d);
             }}
             onDoubleClick={(e) => {
               if (e.target === e.currentTarget) onCreate?.(d);

@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setTimeZone } from '@/lib/format';
 import type { Activity } from '@/modules/activities/api';
-import { hasEnded, rangeOf, shiftDays, visibleDays, weekNumber } from './calendarDates';
+import { dayOf, hasEnded, inPeriod, rangeOf, shiftDays, visibleDays, weekNumber } from './calendarDates';
+
+afterEach(() => setTimeZone());
 
 // 31/12/2026 é uma quinta-feira.
 describe('dias do calendário', () => {
@@ -31,6 +34,30 @@ describe('dias do calendário', () => {
     ['2026-01-01', 1],
   ])('numera a semana de %s como %i', (day, week) => {
     expect(weekNumber(day)).toBe(week);
+  });
+});
+
+describe('dia da atividade', () => {
+  const event = (startAt: string, endAt: string, dueDate: string, allDay = false) =>
+    ({ type: 'EVENT', allDay, startAt, endAt, dueDate }) as Activity;
+  const on = (a: Activity, day: string) => inPeriod(a, { from: day, to: day });
+
+  it('com horário, é o do fuso da pessoa; sem horário, a data gravada', () => {
+    // 00h30 do dia 4 em Brasília; em Rio Branco, 22h30 do dia 3.
+    const late = event('2026-11-04T03:30:00.000Z', '2026-11-04T04:30:00.000Z', '2026-11-04');
+    const allDay = event('2026-11-04T03:00:00.000Z', '2026-11-04T03:00:00.000Z', '2026-11-04', true);
+    expect([dayOf(late), dayOf(allDay)]).toEqual(['2026-11-04', '2026-11-04']);
+    setTimeZone('America/Rio_Branco');
+    expect([dayOf(late), dayOf(allDay)]).toEqual(['2026-11-03', '2026-11-04']);
+    expect(['2026-11-03', '2026-11-04'].filter((day) => on(late, day))).toEqual(['2026-11-03']);
+  });
+
+  it('o evento de vários dias conta até o último, e a meia-noite não abre outro', () => {
+    const until = event('2026-11-03T17:00:00.000Z', '2026-11-05T03:00:00.000Z', '2026-11-03');
+    expect(['2026-11-04', '2026-11-05'].filter((day) => on(until, day))).toEqual(['2026-11-04']);
+    const allDay = event('2026-11-03T03:00:00.000Z', '2026-11-05T03:00:00.000Z', '2026-11-03', true);
+    const days = ['2026-11-02', '2026-11-05', '2026-11-06'];
+    expect(days.filter((day) => on(allDay, day))).toEqual(['2026-11-05']);
   });
 });
 

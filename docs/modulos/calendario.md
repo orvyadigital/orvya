@@ -31,6 +31,8 @@ atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
   grade, o evento de vários dias aparece no primeiro dia; no aplicativo, em cada dia que ocupa.
 - **Lixeira:** "Mais ações" do cabeçalho leva às atividades excluídas nos últimos 30 dias (`/app/trash?type=ACTIVITY`). Quem
   exclui pela janela também pode voltar atrás pelo "Desfazer" do aviso.
+- **Dia e fuso:** com horário, a atividade fica no dia do fuso da pessoa; sem horário, na data gravada. O servidor filtra pelo
+  dia de Brasília, então em outro fuso a consulta pede um dia a mais de cada lado e a tela tira o que sobra.
 - **Esmaecidos:** só evento e audiência que já terminaram. Tarefa e prazo vencidos continuam em destaque.
 - **Atalhos** (`CalendarShortcuts`; a lista abre com `?`): `D`, `S`, `M`, `L` e `2` a `9` para a visualização; `T`, `J`,
   `K`, setas e `.` para navegar; `C` cria um evento; `P`, `F`, `+` e `-` mudam a exibição. Não valem em campos nem com

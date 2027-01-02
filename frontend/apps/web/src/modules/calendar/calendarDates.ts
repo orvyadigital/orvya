@@ -1,3 +1,4 @@
+import { brasiliaDateTime } from '@/lib/brasilia';
 import { addDaysIso, combineDateTime, splitDateTime } from '@/lib/format';
 import type { Activity } from '@/modules/activities/api';
 
@@ -103,6 +104,16 @@ export const addMinutes = (instant: string, minutes: number) =>
 
 export const isTimed = (a: Activity) =>
   (a.type === 'EVENT' || a.type === 'HEARING') && !!a.startAt && !a.allDay;
+/** Com horário, o dia é o do fuso da pessoa; sem horário, a data gravada. */
+export const dayOf = (a: Activity) => (isTimed(a) ? splitDateTime(a.startAt).date : a.dueDate);
+/** Começa no período ou, começada antes, ainda não tinha terminado quando ele começou. */
+export function inPeriod(a: Activity, { from, to }: { from: string; to: string }) {
+  const day = dayOf(a);
+  if (!day || day > to) return false;
+  // No dia inteiro, o término é o último dia, em Brasília; com hora, o que termina à meia-noite não ocupa o dia seguinte.
+  const end = a.allDay && a.endAt ? brasiliaDateTime(a.endAt) : splitDateTime(a.endAt);
+  return day >= from || end.date > from || (end.date === from && (a.allDay || end.time !== '00:00'));
+}
 /** Duração em minutos; sem término, a atividade ocupa uma hora na grade. */
 export const durationOf = (a: Activity) =>
   a.startAt && a.endAt
