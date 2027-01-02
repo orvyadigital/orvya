@@ -172,11 +172,26 @@ export function Thread({
 
   // Mensagens anteriores entram por cima sem tirar do lugar o que a pessoa está lendo.
   const anchor = useRef<{ height: number; top: number } | null>(null);
-  const loadOlder = () => {
+  const { hasNextPage, fetchStatus } = query;
+  const pages = query.data?.pages.length ?? 0;
+  /** Quantas páginas a pessoa pediu. */
+  const [wanted, setWanted] = useState(0);
+  const older = hasNextPage && wanted > pages;
+  const olderFailed = older && query.isError && fetchStatus === 'idle';
+  const fetchOlder = () => {
     const el = scroll.current?.scrollRef.current;
     anchor.current = el ? { height: el.scrollHeight, top: el.scrollTop } : null;
-    void query.fetchNextPage();
+    // Sem cancelar a atualização em andamento, que traz as mensagens novas.
+    void query.fetchNextPage({ cancelRefetch: false });
   };
+  const loadOlder = () => {
+    setWanted(pages + 1);
+    fetchOlder();
+  };
+  // Uma atualização da conversa no meio cancela a busca, que recomeça em seguida.
+  useEffect(() => {
+    if (older && !olderFailed && fetchStatus === 'idle') fetchOlder();
+  });
   const first = items[0]?.id;
   useLayoutEffect(() => {
     const el = scroll.current?.scrollRef.current;
@@ -241,18 +256,23 @@ export function Thread({
           {query.isError && !messages.length && (
             <ErrorCard error={query.error} onRetry={() => query.refetch()} />
           )}
-          {query.hasNextPage && (
+          {olderFailed && (
+            <p role="alert" className="m-0 self-center text-xs text-destructive">
+              Não foi possível carregar as mensagens anteriores.
+            </p>
+          )}
+          {hasNextPage && (
             <Button
               size="sm"
               variant="ghost"
               className="self-center"
-              loading={query.isFetchingNextPage}
+              loading={older && !olderFailed}
               onClick={loadOlder}
             >
               Mensagens anteriores
             </Button>
           )}
-          {connection && isImporting(connection) && !query.hasNextPage && (
+          {connection && isImporting(connection) && !hasNextPage && (
             <p role="status" className="wa-chip">
               Importando as conversas do celular: {connection.historyProgress ?? 0}%.
             </p>
