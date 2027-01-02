@@ -130,6 +130,7 @@ describe('novo honorário', () => {
     await open(`/honorarios/novo?tipo=honorario&${FROM_MATTER}`, { 'POST /honoraries': [SUCCESS] });
     await fireEvent.press(await screen.findByRole('tab', { name: '% no êxito' }));
     expect(screen.queryByLabelText('Valor')).toBeNull();
+    expect(screen.queryByLabelText('Valor do honorário')).toBeNull();
     await save();
     expect(await screen.findByText('% de honorário, Descrição')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('% de honorário'), '12,5%');
@@ -206,6 +207,22 @@ describe('editar', () => {
     await fireEvent.press(screen.getByLabelText('Alertar ao encerrar o processo'));
     await save();
     await waitFor(() => expect(server.sent('PUT /honoraries/h-2')[0]?.body).toEqual({ alertOnClose: false }));
+  });
+
+  test('confirmado o êxito, o honorário recebe o valor e o vencimento', async () => {
+    await open('/honorarios/h-2/editar?tipo=honorario', {
+      'GET /honoraries/h-2': SUCCESS,
+      'PUT /honoraries/h-2': SUCCESS,
+    });
+    await fireEvent.changeText(await screen.findByLabelText('Valor do honorário'), '5000,00');
+    await save();
+    expect(await screen.findByText('Obrigatório')).toBeTruthy();
+    expect(server.sent('PUT /honoraries/h-2')).toEqual([]);
+    await fireEvent.press(screen.getByLabelText('Vencimento, obrigatório'));
+    await fireEvent.press(await screen.findByTestId('day-2026-12-23'));
+    await save();
+    await waitFor(() => expect(server.sent('PUT /honoraries/h-2')).toHaveLength(1));
+    expect(server.sent('PUT /honoraries/h-2')[0].body).toEqual({ value: '5000.00', dueDate: '2026-12-23' });
   });
 
   test('o que foi faturado enquanto isso explica e não abre o formulário', async () => {

@@ -3,6 +3,7 @@ import {
   EXPENSE_STATUS_LABEL,
   honoraryCreateSchema,
   HONORARY_STATUS_LABEL,
+  honoraryUpdateSchema,
 } from '@orvya/shared';
 import type { BadgeTone } from '@/components/Badge';
 import { addMonthsIso } from '@/lib/calendar';
@@ -142,7 +143,8 @@ export const expenseBody = (values: ExpenseValues) => ({
   ...linksBody(values),
 });
 
-export function honoraryProblems(values: HonoraryValues) {
+/** `saved`: na edição, o honorário como estava ao abrir o formulário. */
+export function honoraryProblems(values: HonoraryValues, saved?: HonoraryValues) {
   const problems = problemsOf(honoraryCreateSchema.safeParse(honoraryBody(values)));
   // O schema só confere estes campos depois que os outros passam; aqui a pessoa vê de uma vez tudo o que falta.
   if (!values.link) problems.matterId ??= 'Obrigatório';
@@ -150,6 +152,11 @@ export function honoraryProblems(values: HonoraryValues) {
   if (values.success && Number.isNaN(pctNumber(values.successPct)))
     problems.successPct = 'Percentual inválido';
   if (values.success && !values.description.trim()) problems.description ??= 'Obrigatório';
+  if (values.success && saved) {
+    const { value, dueDate } = values.items[0];
+    Object.assign(problems, problemsOf(honoraryUpdateSchema.safeParse({ value, dueDate })));
+    if (value && !dueDate) problems.dueDate = 'Obrigatório';
+  }
   return problems;
 }
 
@@ -227,3 +234,15 @@ export function changesOf(before: Record<string, unknown>, after: Record<string,
   const old = flat(before);
   return Object.fromEntries(Object.entries(flat(after)).filter(([field, value]) => value !== old[field]));
 }
+
+/** No êxito, a edição traz também o valor apurado e o vencimento; sem valor, o honorário continua aguardando. */
+const honoraryEdit = (values: HonoraryValues) => ({
+  ...honoraryBody(values),
+  ...(values.success && {
+    value: amount(values.items[0].value) ?? null,
+    dueDate: values.items[0].dueDate,
+  }),
+});
+
+export const honoraryChanges = (saved: HonoraryValues, values: HonoraryValues) =>
+  changesOf(honoraryEdit(saved), honoraryEdit(values));

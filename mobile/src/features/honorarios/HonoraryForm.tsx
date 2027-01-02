@@ -5,12 +5,13 @@ import { Checkbox, MoneyField, TextArea, TextField } from '@/components/Field';
 import { FieldPair } from '@/components/FieldPair';
 import { FormScreen } from '@/components/FormScreen';
 import { Segmented } from '@/components/Tabs';
+import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
 import { LineCard } from './LineCard';
 import { LinksFields } from './LinksFields';
 import {
-  changesOf,
   honoraryBody,
+  honoraryChanges,
   honoraryProblems,
   honoraryValuesOf,
   MAX_LINES,
@@ -44,15 +45,12 @@ export function HonoraryForm({ honorary, success = false }: { honorary?: Honorar
 
   const submit = () =>
     form.submit(
-      () => honoraryProblems(values),
+      () => honoraryProblems(values, honorary && form.opened),
       () =>
         save(
           () =>
             honorary
-              ? api.put(
-                  `/honoraries/${honorary.id}`,
-                  changesOf(honoraryBody(form.opened), honoraryBody(values)),
-                )
+              ? api.put(`/honoraries/${honorary.id}`, honoraryChanges(form.opened, values))
               : api.post('/honoraries', honoraryBody(values)),
           'O honorário foi salvo.',
         ),
@@ -107,6 +105,31 @@ export function HonoraryForm({ honorary, success = false }: { honorary?: Honorar
             checked={values.alertOnClose}
             onChange={(alertOnClose) => set({ alertOnClose })}
           />
+          {/* No cadastro ainda não há valor: ele vem na edição, quando o êxito é confirmado. */}
+          {honorary && (
+            <>
+              <FieldPair>
+                <MoneyField
+                  label="Valor do honorário"
+                  value={values.items[0].value}
+                  error={errorOf(0, 'value')}
+                  onChangeValue={(value) => setLine(0, { value })}
+                />
+                <DateField
+                  label="Vencimento"
+                  required={!!values.items[0].value}
+                  clearable
+                  value={values.items[0].dueDate}
+                  error={errorOf(0, 'dueDate')}
+                  onChange={(dueDate) => setLine(0, { dueDate })}
+                />
+              </FieldPair>
+              <Text tone="muted">
+                Informe o valor quando o êxito for confirmado: o honorário passa de “Aguardando êxito” para “A
+                faturar” e pode entrar na fatura do cliente.
+              </Text>
+            </>
+          )}
         </>
       ) : (
         <>

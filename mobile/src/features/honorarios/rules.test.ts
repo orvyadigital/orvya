@@ -5,6 +5,7 @@ import {
   expenseProblems,
   expenseValuesOf,
   honoraryBody,
+  honoraryChanges,
   honoraryProblems,
   honoraryValuesOf,
   isOpen,
@@ -134,6 +135,25 @@ describe('envio', () => {
     expect(before.link).toEqual({ id: 'm-1', label: 'Processo', kind: 'MATTER' });
     const after = { ...before, items: [{ ...before.items[0], description: 'Custas finais' }] };
     expect(changesOf(expenseBody(before), expenseBody(after))).toEqual({ description: 'Custas finais' });
+  });
+
+  test('o valor do êxito confirmado vai com o vencimento e, apagado, o honorário volta a aguardar', () => {
+    const before = honoraryValuesOf(SUCCESS);
+    const confirmed = (line: Partial<HonoraryLine>) => ({
+      ...before,
+      items: [{ ...before.items[0], ...line }],
+    });
+    const after = confirmed({ value: '5000', dueDate: '2027-01-10' });
+    expect(honoraryProblems(before, before)).toEqual({});
+    expect(honoraryProblems(after, before)).toEqual({});
+    expect(honoraryChanges(before, after)).toEqual({ value: '5000.00', dueDate: '2027-01-10' });
+    expect(honoraryChanges(after, { ...after, description: 'Acordo' })).toEqual({ description: 'Acordo' });
+    expect(honoraryChanges(after, confirmed({ dueDate: '2027-01-10' }))).toEqual({ value: null });
+    // Todo honorário a faturar tem data.
+    expect(honoraryProblems(confirmed({ value: '5000.00' }), before)).toEqual({ dueDate: 'Obrigatório' });
+    expect(honoraryProblems(confirmed({ value: '0.00', dueDate: '2027-01-10' }), before)).toEqual({
+      value: 'Informe um valor maior que zero',
+    });
   });
 
   test('o percentual aceita vírgula', () => {
