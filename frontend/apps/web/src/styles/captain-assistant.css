@@ -174,7 +174,40 @@
   cursor: default;
 }
 
-/* A caixa do chat (Composer), como a do Operador: branca, raio de 16 px e sombra leve, com o campo em cima e, embaixo, o "+" à
+/* Cores da caixa do chat, as do Operador do Atende (02/01/2027, pedido do dono). No escuro, os tons do Marinho. */
+.captain-composer {
+  --composer-bg: var(--background);
+  --composer-line: color-mix(in srgb, var(--identity-ink) 29%, var(--background));
+  --composer-shadow: 0 4px 8px color-mix(in srgb, var(--identity-navy) 15%, transparent);
+  --composer-button: color-mix(in srgb, var(--identity-ink) 4%, var(--background));
+  --composer-button-hover: color-mix(in srgb, var(--identity-ink) 8%, var(--background));
+  --composer-send: color-mix(in srgb, var(--identity-navy) 94%, var(--background));
+  --composer-send-hover: color-mix(in srgb, var(--identity-navy) 73.6%, var(--background));
+  --composer-on-send: var(--background);
+  --composer-send-off: color-mix(in srgb, var(--identity-navy) 54%, var(--background));
+}
+:root.dark .captain-composer {
+  --composer-bg: var(--identity-navy-surface);
+  --composer-line: var(--identity-navy-line);
+  --composer-shadow: 0 4px 8px color-mix(in srgb, var(--identity-navy) 40%, transparent);
+  --composer-button: var(--identity-navy-subtle);
+  --composer-button-hover: var(--identity-navy-line);
+  --composer-send: var(--captain-button);
+  --composer-send-hover: color-mix(in srgb, var(--captain-button) 80%, var(--background));
+  --composer-on-send: var(--captain-on-button);
+  --composer-send-off: var(--muted-foreground);
+}
+/* O `!important` vence o cinza e o foco dos outros campos (rhea.css e field-focus.css): aqui, a caixa não muda em foco. A da
+   caixa de entrada (.wa-foot) fica de fora; o texto longo demais segue em vermelho. */
+.captain-composer:not(.wa-foot *) > [data-slot='input-group'] {
+  background-color: var(--composer-bg) !important;
+  box-shadow: var(--composer-shadow) !important;
+}
+.captain-composer:not(.wa-foot *, [data-dragging]) > [data-slot='input-group']:not(:has([aria-invalid='true'])) {
+  border-color: var(--composer-line) !important;
+}
+
+/* A caixa do chat (Composer), como a do Operador: raio de 16 px, com o campo em cima e, embaixo, o "+" à
    esquerda e o enviar à direita, redondos e de 32 px. */
 .captain-breeze .captain-composer > [data-slot='input-group'] {
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -183,10 +216,7 @@
     'input input input'
     'tools . submit';
   padding: 0;
-  border-color: color-mix(in srgb, var(--foreground) 20%, var(--background));
   border-radius: 16px;
-  background-color: var(--background);
-  box-shadow: 0 4px 8px color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 .captain-breeze .captain-composer textarea {
   min-height: 44px !important;
@@ -222,12 +252,12 @@
     height: 32px !important;
     border: 0 !important;
     border-radius: 50% !important;
-    background: var(--secondary) !important;
+    background: var(--composer-button) !important;
     box-shadow: none !important;
     color: var(--foreground) !important;
 
     &:is(:hover:not(:disabled), [aria-expanded='true']) {
-      background: color-mix(in srgb, var(--foreground) 10%, var(--background)) !important;
+      background: var(--composer-button-hover) !important;
     }
   }
   /* Com o que enviar, ou para parar a resposta, o botão fica cheio. */
@@ -237,14 +267,15 @@
     [data-composer-area='submit']
     button[data-slot='button'] {
     &:not(:disabled) {
-      background: var(--captain-button) !important;
-      color: var(--captain-on-button) !important;
+      background: var(--composer-send) !important;
+      color: var(--composer-on-send) !important;
     }
     &:hover:not(:disabled) {
-      background: var(--button-primary-hover) !important;
+      background: var(--composer-send-hover) !important;
     }
     &:disabled {
-      opacity: 0.5;
+      opacity: 1;
+      color: var(--composer-send-off) !important;
       cursor: default;
     }
   }
