@@ -154,13 +154,13 @@ it('F07/F11: cobrança sem confirmação oferece verificação e mantém o escri
 it('F12: confirmação usa o cancelamento agendado efetivamente retornado pela API', async () => {
   const done = vi.fn();
   vi.spyOn(api, 'post').mockResolvedValue({
-    subscription: { status: 'ACTIVE', cancelAt: '2026-12-03T03:00:00.000Z' },
+    subscription: { status: 'ACTIVE', cancelAt: '2099-12-03T00:00:00.000Z' },
   });
   const client = mount(
     <CancelSubscriptionModal
       endpoint="/superadmin/tenants/t1/cancel"
       name="Escritório"
-      periodEnd="2026-12-03T03:00:00.000Z"
+      periodEnd="2099-12-03T00:00:00.000Z"
       onClose={vi.fn()}
       onDone={done}
     />,
@@ -168,7 +168,35 @@ it('F12: confirmação usa o cancelamento agendado efetivamente retornado pela A
   const dialog = screen.getByRole('dialog');
   expect(within(dialog).queryByLabelText(/senha/i)).toBeNull();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Agendar cancelamento' }));
-  await screen.findByText('Cancelamento agendado para 03/12/2026.');
+  await screen.findByText('Cancelamento agendado para 03/12/2099.');
   expect(done).toHaveBeenCalledOnce();
+  client.clear();
+});
+
+it('período já encerrado: avisa que cancela agora e deixa escolher o destino das faturas vencidas', async () => {
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ subscription: { status: 'CANCELED', cancelAt: null } } as never);
+  const client = mount(
+    <CancelSubscriptionModal
+      endpoint="/superadmin/tenants/t1/cancel"
+      name="Escritório"
+      periodEnd="2020-12-10T00:00:00.000Z"
+      onClose={vi.fn()}
+      onDone={vi.fn()}
+    />,
+  );
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.queryByRole('button', { name: 'Agendar cancelamento' })).toBeNull();
+  expect(dialog.getByText(/O período terminou em 10\/12\/2020.*não dá para desfazer/)).toBeTruthy();
+  expect(dialog.getByText(/As faturas já vencidas continuam em aberto/)).toBeTruthy();
+  fireEvent.click(dialog.getByRole('radio', { name: 'Agora, cancelando as cobranças em aberto' }));
+  expect(dialog.getByText(/As cobranças em aberto serão canceladas/)).toBeTruthy();
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar agora' }));
+  await screen.findByText('Assinatura cancelada.');
+  expect(post).toHaveBeenCalledWith(
+    '/superadmin/tenants/t1/cancel',
+    expect.objectContaining({ when: 'NOW' }),
+  );
   client.clear();
 });

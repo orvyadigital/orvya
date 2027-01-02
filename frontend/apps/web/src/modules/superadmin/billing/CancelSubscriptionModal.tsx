@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Disclosure, Field, FormModal, RadioGroup, Select, Textarea, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
+import { upcomingEnd } from '@/modules/plan/shared';
 
 export function CancelSubscriptionModal({
   endpoint,
@@ -19,6 +20,11 @@ export function CancelSubscriptionModal({
 }) {
   const toast = useToast();
   const [when, setWhen] = useState<'PERIOD_END' | 'NOW'>(periodEnd ? 'PERIOD_END' : 'NOW');
+  // Período já encerrado (assinatura em atraso, teste vencido): o servidor cancela na hora nas duas opções, e a do fim do
+  // período só muda o que acontece com as faturas vencidas.
+  const end = upcomingEnd(periodEnd);
+  const ended = !!periodEnd && !end;
+  const scheduled = when === 'PERIOD_END' && !ended;
   const [reason, setReason] = useState('Solicitação do cliente');
   const [detail, setDetail] = useState('');
   const save = useMutation({
@@ -28,8 +34,7 @@ export function CancelSubscriptionModal({
         cancelAt?: string | null;
         status?: string;
       }>(endpoint, { when, reason: `${reason}${detail.trim() ? `: ${detail.trim()}` : ''}`.slice(0, 500) }),
-    onMutate: () =>
-      toast.loading(when === 'PERIOD_END' ? 'Agendando cancelamento…' : 'Cancelando assinatura…'),
+    onMutate: () => toast.loading(scheduled ? 'Agendando cancelamento…' : 'Cancelando assinatura…'),
     onSuccess: (result, _v, id) => {
       const s = result.subscription ?? result;
       toast.success(
@@ -48,7 +53,7 @@ export function CancelSubscriptionModal({
       open
       title="Cancelar assinatura"
       danger
-      confirmLabel={when === 'PERIOD_END' ? 'Agendar cancelamento' : 'Cancelar agora'}
+      confirmLabel={scheduled ? 'Agendar cancelamento' : 'Cancelar agora'}
       onClose={onClose}
       onConfirm={() => save.mutate()}
       loading={save.isPending}
@@ -64,20 +69,24 @@ export function CancelSubscriptionModal({
           options={[
             {
               value: 'PERIOD_END',
-              label: `Na próxima renovação${periodEnd ? ` (${date(periodEnd)})` : ''}`,
+              label: ended
+                ? 'Agora, mantendo as faturas vencidas em aberto'
+                : `Na próxima renovação${end ? ` (${date(end)})` : ''}`,
               disabled: !periodEnd,
             },
-            { value: 'NOW', label: 'Agora' },
+            { value: 'NOW', label: ended ? 'Agora, cancelando as cobranças em aberto' : 'Agora' },
           ]}
         />
       </Field>
       <p>
-        {when === 'PERIOD_END'
+        {scheduled
           ? 'A renovação será cancelada nessa data. O acesso contratado continua até lá; o agendamento pode ser desfeito pela assinatura.'
-          : 'A assinatura e o acesso de uso serão encerrados agora. Os dados ficam preservados para consulta, conforme as regras de acesso.'}{' '}
-        {when === 'PERIOD_END'
+          : `${ended ? `O período terminou em ${date(periodEnd)}. ` : ''}A assinatura e o acesso de uso serão encerrados agora, e não dá para desfazer. Os dados ficam preservados para consulta, conforme as regras de acesso.`}{' '}
+        {scheduled
           ? 'Cobranças anteriores à data do cancelamento são mantidas; cobranças de renovação a partir dessa data serão canceladas.'
-          : 'As cobranças em aberto serão canceladas. Pagamentos já realizados ficam no histórico; esta ação não solicita estorno.'}
+          : when === 'PERIOD_END'
+            ? 'As faturas já vencidas continuam em aberto; as que vencem de hoje em diante serão canceladas.'
+            : 'As cobranças em aberto serão canceladas. Pagamentos já realizados ficam no histórico; esta ação não solicita estorno.'}
       </p>
       <Field label="Motivo">
         <Select

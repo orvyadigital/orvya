@@ -67,13 +67,17 @@ export interface SubscriptionView {
 const billingDay = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
+/** Fim do período, enquanto ainda está pela frente: ele acaba quando o dia dele começa em São Paulo. */
+export const upcomingEnd = (period?: string | null) =>
+  period && (Date.parse(period) > Date.now() || period.slice(0, 10) > billingDay()) ? period : null;
+
 /**
  * Data em que o cancelamento passa a valer: o fim do período pago ou do teste. Sem nada pela frente (assinatura em atraso,
- * teste vencido), devolve `null`: o servidor encerra na hora. O período acaba quando o dia dele começa em São Paulo.
+ * teste vencido), devolve `null`: o servidor encerra na hora.
  */
 export function cancelEnd({ subscription, tenant }: Pick<SubscriptionView, 'subscription' | 'tenant'>) {
-  const period = subscription?.currentPeriodEnd;
-  if (period && (Date.parse(period) > Date.now() || period.slice(0, 10) > billingDay())) return period;
+  const period = upcomingEnd(subscription?.currentPeriodEnd);
+  if (period) return period;
   const trial = subscription?.status === 'TRIAL' ? tenant.trialEndsAt : null;
   return trial && Date.parse(trial) > Date.now() ? trial : null;
 }
