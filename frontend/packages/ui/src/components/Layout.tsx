@@ -1338,7 +1338,7 @@ const PAGE_ARROW =
 /**
  * Paginação das listas, sempre abaixo delas. Só aparece com mais de 30 itens (ou com mais de uma página, na lista de
  * páginas menores, para nenhum item ficar fora do alcance); ao lado, a escolha de
- * 30, 60 ou 100 linhas, oferecendo cada opção só quando há mais itens que a opção anterior. Sem
+ * 30, 60 ou 100 linhas, oferecendo cada opção só quando há mais itens que a opção anterior, além da que está em uso. Sem
  * `total` (fonte que não informa), mostra só anterior/próxima a partir de `hasMore`.
  */
 export function Pagination({
@@ -1363,7 +1363,9 @@ export function Pagination({
   const pages = known ? Math.max(1, Math.ceil(total / pageSize)) : null;
   const from = (page - 1) * pageSize + 1;
   const to = known ? Math.min(total, page * pageSize) : page * pageSize;
-  const sizes = PAGE_SIZE_OPTIONS.filter((_, i) => i === 0 || !known || total > PAGE_SIZE_OPTIONS[i - 1]);
+  const sizes = PAGE_SIZE_OPTIONS.filter(
+    (size, i) => i === 0 || size === pageSize || !known || total > PAGE_SIZE_OPTIONS[i - 1],
+  );
   const go = (next: number, target: HTMLElement) => {
     onPage(next);
     // A lista começa acima da paginação: ao trocar de página, volta ao início dela se estiver fora da tela.

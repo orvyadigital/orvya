@@ -425,8 +425,10 @@ export function ConversationCare({
   const canEdit = !perms.readOnly && perms.can('records.create');
   // Processo em segredo de justiça que a pessoa não vê: só quem o acompanha troca o vínculo.
   const canEditMatter = canEdit && !(c.secrecy && c.matter && !c.matter.id);
-  const people = usePeople(c.id);
-  const options = people.data ?? (c.assignedTo ? [c.assignedTo] : []);
+  const people = usePeople(c.id).data ?? [];
+  // Quem responde pela conversa continua no campo mesmo depois de sair da equipe ou de deixar de atender o número.
+  const listed = !c.assignedTo || people.some((person) => person.id === c.assignedTo?.id);
+  const options = c.assignedTo && !listed ? [c.assignedTo, ...people] : people;
   const number = useWhatsAppSummary().data?.connections.find((x) => x.id === c.connectionId);
   const facts = (
     [

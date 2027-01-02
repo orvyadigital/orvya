@@ -91,6 +91,17 @@ it.each([
   expect(kept(app.current.me)).toBe(true);
 });
 
+it('no acesso do suporte só para leitura, a escolha vale na tela e não é enviada', async () => {
+  const support = { by: 's', mode: 'READ_ONLY', endsAt: '2027-01-02T20:00:00Z' };
+  client.setQueryData(ME_KEY, { ...me(saved), impersonation: support });
+  const app = open();
+  act(() => app.current.save('card', CHOICES, 'closed'));
+  await waitFor(() =>
+    expect(readPreference(app.current.me.preferences?.widgetsConfig, 'card', CHOICES)).toBe('closed'),
+  );
+  expect(api.put).not.toHaveBeenCalled();
+});
+
 it('avisa quando a preferência de tela não foi salva', async () => {
   vi.spyOn(api, 'put').mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'Não deu para salvar.'));
   const app = open();

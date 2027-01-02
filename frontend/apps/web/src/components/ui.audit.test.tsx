@@ -148,6 +148,9 @@ describe('contratos compartilhados da interface', () => {
     expect(screen.getByRole('button', { name: 'Página 9' })).toBeTruthy();
     rerender(<Pagination page={9} pageSize={30} total={250} onPage={vi.fn()} onPageSize={vi.fn()} />);
     expect((screen.getByRole('button', { name: 'Próxima página' }) as HTMLButtonElement).disabled).toBe(true);
+    // Um filtro que deixa poucos itens não tira do campo o tamanho em uso.
+    rerender(<Pagination page={1} pageSize={100} total={45} onPage={vi.fn()} onPageSize={vi.fn()} />);
+    expect(options()).toEqual(['30 por página', '60 por página', '100 por página']);
   });
 
   it('o progresso limita valores inválidos e fornece nome acessível', () => {

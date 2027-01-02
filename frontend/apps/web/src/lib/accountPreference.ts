@@ -54,6 +54,8 @@ export function useSavePreference() {
             : current,
         ),
       );
+      // No acesso do suporte só para leitura, a escolha vale na tela e não vai para a conta: o servidor a recusaria.
+      if (qc.getQueryData<Me | null>(ME_KEY)?.impersonation?.mode === 'READ_ONLY') return;
       pending = { ...pending, ...changes };
       void flush(qc, (error) => toast.error(errorMessage(error), { id: 'account-preference' }));
     },

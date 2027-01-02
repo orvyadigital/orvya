@@ -208,6 +208,18 @@ it('se a lista de quem atende a conversa não vem, dá para atribuir a quem aten
   }
 });
 
+it('quem deixou de atender o número continua no campo Responsável da conversa', async () => {
+  CONVERSATIONS[0]!.assignedTo = { id: 'u9', name: 'Quem Saiu' };
+  try {
+    open('c1', (path) => (path.endsWith('/people') ? [{ id: 'u1', name: 'Paula' }] : []));
+    const field = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Responsável' });
+    await within(field).findByRole('option', { name: 'Paula' });
+    expect(field.selectedOptions[0]!.label).toBe('Quem Saiu');
+  } finally {
+    CONVERSATIONS[0]!.assignedTo = null;
+  }
+});
+
 it('uma atualização que falha não derruba a lista nem a conversa aberta; a que some, sim', async () => {
   open('c1');
   await screen.findByRole('button', { name: 'Maria da Silva' });
