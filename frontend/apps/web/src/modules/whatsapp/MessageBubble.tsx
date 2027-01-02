@@ -429,7 +429,6 @@ export function MessageBubble({
       data-first={first || undefined}
       data-group={(group && !mine) || undefined}
       data-picking={!!picking || undefined}
-      data-picked={picking?.on || undefined}
       data-open={!!reacting || undefined}
       // Dois cliques ao lado do balão respondem, como no WhatsApp; no texto, selecionam a palavra.
       onDoubleClick={(e) => e.target === e.currentTarget && !picking && onReply?.(message)}

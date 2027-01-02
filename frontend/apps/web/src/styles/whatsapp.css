@@ -755,10 +755,8 @@
   }
 }
 
-/* Escolhendo mensagens para encaminhar: a caixa à esquerda, e a linha inteira marca. */
-.wa-row[data-picked] {
-  background-color: var(--wa-picked);
-}
+/* Escolhendo mensagens para encaminhar: a caixa à esquerda, e a linha inteira marca. A escolhida não muda de fundo (02/01/2027,
+   pedido do dono). */
 .wa-pick {
   position: absolute;
   inset: 0;
