@@ -112,12 +112,16 @@ it('a releitura que falha mantém a página e o que está sendo digitado, com um
   await waitFor(() => expect(screen.queryByText(/^Não foi possível atualizar/)).toBeNull());
   expect(quota()).toHaveProperty('value', '350');
 });
-it('confirma a remoção e chama o endpoint da credencial correta', async () => {
-  vi.spyOn(api, 'get').mockResolvedValue(source);
+it('confirma a remoção, com o que mais sai, e chama o endpoint da credencial correta', async () => {
+  const config = { account2: { authMethod: 'PASSWORD' }, weeklyOabRerun: 'ON' };
+  vi.spyOn(api, 'get').mockResolvedValue({ ...source, config });
   const del = vi.spyOn(api, 'del').mockResolvedValue(undefined);
   open(<SourcePage />, '/superadmin/integrations/courts/jusbr');
   fireEvent.click(await screen.findByRole('button', { name: 'Remover credenciais' }));
   const dialog = screen.getByRole('dialog');
+  expect(
+    within(dialog).getByText(/A conexão 2 também é removida\. A releitura semanal pela OAB é desligada\.$/),
+  ).toBeTruthy();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Remover' }));
   await waitFor(() => expect(del).toHaveBeenCalledWith('/superadmin/api-buscas/sources/JUSBR'));
 });

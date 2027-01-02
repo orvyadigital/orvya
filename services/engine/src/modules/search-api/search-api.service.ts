@@ -42,6 +42,9 @@ import { downCourts, publicStatusBoard, statusBoard } from './engine/server/admi
 import { publicCoverage } from './engine/server/admin/publicCoverage';
 import { egressStatus } from './engine/server/publicCourts/egress';
 
+/** Cotas e ritmo do JUS.BR: valem para a plataforma, com qualquer conta. */
+const JUSBR_LIMITS = ['dailyQuotaOffice', 'dailyQuotaGlobal', 'pace', 'sessionLanes'] as const;
+
 @Injectable()
 export class SearchApiService {
   constructor(
@@ -198,7 +201,7 @@ export class SearchApiService {
     return r;
   }
   async clearCaptcha() {
-    await clearIntegration('TWOCAPTCHA');
+    await clearIntegration('TWOCAPTCHA', courts.CAPTCHA_LIMITS);
     await this.log('captcha.delete', 'TWOCAPTCHA');
     return this.captcha('7d');
   }
@@ -278,7 +281,7 @@ export class SearchApiService {
       if (input.enabled !== false && authMethod === 'CERTIFICATE' && !certificate && !current.secrets.certificateKey)
         throw Errors.field('certificate', 'Escolha um certificado A1.');
       const config: Record<string, unknown> = Object.fromEntries(
-        ['dailyQuotaOffice', 'dailyQuotaGlobal', 'weeklyOabRerun', 'pace', 'sessionLanes']
+        [...JUSBR_LIMITS, 'weeklyOabRerun']
           .filter((k) => input[k as keyof SearchApiSourceUpdate] !== undefined)
           .map((k) => [k, input[k as keyof SearchApiSourceUpdate]]),
       );
@@ -375,7 +378,7 @@ export class SearchApiService {
   }
   async removeSource(kind: SearchApiSource) {
     if (kind !== 'JUSBR') throw Errors.rule('NO_CREDENTIALS', 'Esta fonte não possui credenciais.');
-    await clearIntegration(kind);
+    await clearIntegration(kind, JUSBR_LIMITS);
     if (kind === 'JUSBR') await clearJusbrSession();
     await this.log('source.delete', kind);
     return this.source(kind);

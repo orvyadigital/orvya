@@ -49,7 +49,8 @@ export type IntegrationUpdate = {
   config?: Record<string, unknown>;
   secrets?: Record<string, string | undefined> | null;
   removeSecrets?: string[];
-  resetConfig?: boolean;
+  /** Com ele, do `config` gravado ficam só estes campos. */
+  keepConfig?: readonly string[];
   resetTest?: boolean;
   credentialKeys?: string[];
 };
@@ -59,7 +60,11 @@ export async function saveIntegration(kind: IntegrationKind, update: Integration
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
     const row = await tx.globalSetting.findUnique({ where: { key } });
     const current = read(kind, row);
-    const config = { ...(update.resetConfig ? {} : current.config), ...(update.config ?? {}) };
+    const { keepConfig } = update;
+    const kept = keepConfig
+      ? Object.fromEntries(Object.entries(current.config).filter(([k]) => keepConfig.includes(k)))
+      : current.config;
+    const config = { ...kept, ...(update.config ?? {}) };
     const secrets = update.secrets === null ? {} : { ...current.secrets };
     for (const [k, v] of Object.entries(update.secrets ?? {})) if (v?.trim()) secrets[k] = v.trim();
     for (const k of update.removeSecrets ?? []) delete secrets[k];
@@ -87,11 +92,12 @@ export async function saveIntegration(kind: IntegrationKind, update: Integration
   });
   return getIntegration(kind);
 }
-export async function clearIntegration(kind: IntegrationKind) {
+/** Remove as credenciais e desliga a integração; ficam os limites (`keepConfig`), que não são da conta. */
+export async function clearIntegration(kind: IntegrationKind, keepConfig: readonly string[]) {
   await saveIntegration(kind, {
     enabled: false,
     secrets: null,
-    resetConfig: true,
+    keepConfig,
     resetTest: true,
     config: { credentialsChangedAt: new Date().toISOString() },
   });

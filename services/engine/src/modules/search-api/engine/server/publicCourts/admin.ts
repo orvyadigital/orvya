@@ -899,14 +899,16 @@ export async function captchaDetail(period: StatsPeriod, options: { freshBalance
   };
 }
 
+/** Orçamentos e alerta de saldo: valem para a plataforma, com qualquer chave. */
+export const CAPTCHA_LIMITS = ['dailyBudgetUsd', 'monthlyBudgetUsd', 'enrichmentShare', 'lowBalanceUsd'] as const;
+
 export async function saveCaptcha(body: unknown) {
   const input = captchaSettingsSchema.parse(body);
   const current = await getIntegration('TWOCAPTCHA');
   if (input.enabled && !current.secrets.apiKey && !input.apiKey)
     throw badRequest('Informe a chave da API antes de ativar.', { apiKey: 'Informe a chave da API.' });
   const budget: Record<string, unknown> = {};
-  for (const key of ['dailyBudgetUsd', 'monthlyBudgetUsd', 'enrichmentShare', 'lowBalanceUsd'] as const)
-    if (input[key] !== undefined) budget[key] = input[key];
+  for (const key of CAPTCHA_LIMITS) if (input[key] !== undefined) budget[key] = input[key];
   await saveIntegration('TWOCAPTCHA', {
     enabled: input.enabled,
     config: budget,

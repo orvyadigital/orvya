@@ -1,6 +1,6 @@
 /**
- * Contas das consultas no painel. Conta trocada: a senha e a chave guardadas são da de antes e não vão com a nova. Lida:
- * os documentos saem com o meio oculto. Banco simulado.
+ * Contas das consultas no painel. Trocada: a senha e a chave guardadas são da de antes e não vão com a nova. Lida: os
+ * documentos saem com o meio oculto. Removida: os limites ficam. Banco simulado.
  */
 import type { SearchApiSourceUpdate } from '@orvya/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,6 +36,15 @@ const { SearchApiService } = await import('./search-api.service');
 const { getIntegration } = await import('./engine/server/integrationConfig');
 const { saveCourtAccount } = await import('./engine/server/publicCourts/courtAccount');
 
+const panel = (admin: object = {}) =>
+  new SearchApiService(
+    { admin } as never,
+    {} as never,
+    { log: async () => undefined } as never,
+    { hit: async () => undefined } as never,
+    { cron: () => undefined } as never,
+  );
+const asAdmin = <T>(task: () => Promise<T>) => Ctx.run({ requestId: 'teste', userId: 'admin' }, task);
 const refused = (...paths: string[]) => ({
   code: 'VALIDATION_ERROR',
   details: { fieldErrors: paths.map((path) => expect.objectContaining({ path })) },
@@ -44,16 +53,9 @@ const refused = (...paths: string[]) => ({
 describe('conta do JUS.BR', () => {
   const [cpf, cpf2, other] = ['52998224725', '39053344705', '11144477735'];
   const secrets = { password: 'senha', totpSecret: 'JBSWY3DPEHPK3PXP', password2: 'senha-2', totpSecret2: 'KRSXG5CTMVRXEZLU' };
-  const service = new SearchApiService(
-    { admin: {} } as never,
-    {} as never,
-    { log: async () => undefined } as never,
-    { hit: async () => undefined } as never,
-    { cron: () => undefined } as never,
-  );
+  const service = panel();
   vi.spyOn(service, 'source').mockResolvedValue(null as never);
-  const save = (input: SearchApiSourceUpdate) =>
-    Ctx.run({ requestId: 'teste', userId: 'admin' }, () => service.saveSource('JUSBR', input));
+  const save = (input: SearchApiSourceUpdate) => asAdmin(() => service.saveSource('JUSBR', input));
 
   beforeEach(() => {
     rows.clear();
@@ -95,20 +97,35 @@ describe('conta do JUS.BR', () => {
       },
     });
     const none = { findUnique: async () => null };
-    const panel = new SearchApiService(
-      { admin: { serviceHeartbeat: none, apiRateState: none } } as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      { cron: () => undefined } as never,
-    );
-    const source = await panel.source('JUSBR');
+    const source = await panel({ serviceHeartbeat: none, apiRateState: none }).source('JUSBR');
     expect(source.config).toMatchObject({
       certificate: { holder: 'Titular', document: '529.•••.•••-25' },
       account2: { certificate: { holder: 'Titular', document: '390.•••.•••-05' } },
     });
     expect(JSON.stringify(source)).not.toMatch(/\d{11}/);
   });
+
+  it('remover as credenciais tira as duas contas e mantém as cotas e o ritmo', async () => {
+    const limits = { dailyQuotaOffice: 300, dailyQuotaGlobal: 2000, pace: 'ADAPTIVE' as const, sessionLanes: 2 };
+    await save({ ...limits, weeklyOabRerun: 'ON' });
+    await asAdmin(() => service.removeSource('JUSBR'));
+    const { enabled, secrets: left, config } = await getIntegration('JUSBR');
+    expect([enabled, left, config]).toEqual([false, {}, { ...limits, credentialsChangedAt: expect.any(String) }]);
+  });
+});
+
+it('remover a chave do CAPTCHA mantém os orçamentos e esquece o saldo lido', async () => {
+  const limits = { dailyBudgetUsd: 3, monthlyBudgetUsd: 40, enrichmentShare: 0.55, lowBalanceUsd: 5 };
+  rows.set('searchApi.integration.TWOCAPTCHA', {
+    enabled: true,
+    config: { ...limits, lastBalanceUsd: 12 },
+    secretsEnc: JSON.stringify({ apiKey: 'chave' }),
+  });
+  const service = panel();
+  vi.spyOn(service, 'captcha').mockResolvedValue(null as never);
+  await asAdmin(() => service.clearCaptcha());
+  const { enabled, secrets, config } = await getIntegration('TWOCAPTCHA');
+  expect([enabled, secrets, config]).toEqual([false, {}, { ...limits, credentialsChangedAt: expect.any(String) }]);
 });
 
 describe('conta do tribunal', () => {

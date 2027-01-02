@@ -232,7 +232,16 @@ export function TestButton({
     </>
   );
 }
-export function RemoveButton({ path, label = 'Remover credenciais' }: { path: string; label?: string }) {
+export function RemoveButton({
+  path,
+  label = 'Remover credenciais',
+  note,
+}: {
+  path: string;
+  label?: string;
+  /** O que mais sai com as credenciais, dito na confirmação. */
+  note?: string;
+}) {
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
@@ -254,8 +263,7 @@ export function RemoveButton({ path, label = 'Remover credenciais' }: { path: st
         if (
           await confirm({
             title: label,
-            message:
-              'As consultas que dependem destas credenciais ficarão indisponíveis até uma nova configuração.',
+            message: `As consultas que dependem destas credenciais ficarão indisponíveis até uma nova configuração.${note ? ` ${note}` : ''}`,
             confirmLabel: 'Remover',
             danger: true,
           })

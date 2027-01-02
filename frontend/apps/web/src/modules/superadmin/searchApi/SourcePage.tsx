@@ -500,7 +500,17 @@ function SourceContent({ slug }: { slug: string }) {
                       Reiniciar serviço
                     </Button>
                   )}
-                  {source.kind === 'JUSBR' && <RemoveButton path={`/sources/${source.kind}`} />}
+                  {source.kind === 'JUSBR' && (
+                    <RemoveButton
+                      path={`/sources/${source.kind}`}
+                      note={[
+                        account2 && 'A conexão 2 também é removida.',
+                        q.data.config.weeklyOabRerun === 'ON' && 'A releitura semanal pela OAB é desligada.',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    />
+                  )}
                 </>
               }
             />
