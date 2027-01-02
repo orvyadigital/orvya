@@ -96,8 +96,16 @@ class RunService
         }
         $run->refresh();
         $results = $this->storedResults($run);
-        foreach ($pending as $call) {
-            $results[] = $this->decide($run, $call, ($decisions[$call->callId] ?? false) === true);
+        try {
+            foreach ($pending as $call) {
+                $results[] = $this->decide($run, $call, ($decisions[$call->callId] ?? false) === true);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+            $message = 'Não foi possível terminar. Uma das ações pode já ter sido feita: confira antes de repetir.';
+            $run->update(['status' => 'FAILED', 'error' => $message, 'finishedAt' => Carbon::now()]);
+
+            throw Errors::upstream($message);
         }
         $transcript = is_array($run->transcript) ? $run->transcript : [];
         $messages = [...$transcript, ['role' => 'user', 'content' => $results]];
@@ -247,11 +255,18 @@ class RunService
         $arguments = is_array($call->arguments) ? $call->arguments : [];
         $result = $this->registry->runApproved($call->name, $arguments, $run->assistantId);
         $failed = isset($result['erro']);
-        $call->update([
-            'status' => $failed ? 'FAILED' : 'DONE',
-            'result' => $result,
-            'error' => $failed ? mb_substr((string) $result['erro'], 0, 500) : null,
-        ]);
+        $status = $failed ? 'FAILED' : 'DONE';
+        try {
+            $call->update([
+                'status' => $status,
+                'result' => $result,
+                'error' => $failed ? mb_substr((string) $result['erro'], 0, 500) : null,
+            ]);
+        } catch (\Throwable $e) {
+            // A ação já foi feita: sem guardar o que voltou, a execução segue com as outras confirmadas.
+            report($e);
+            CaptainToolCall::query()->where('id', $call->id)->update(['status' => $status, 'updatedAt' => Carbon::now()]);
+        }
 
         return [
             'type' => 'tool_result',

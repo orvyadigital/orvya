@@ -70,9 +70,11 @@ class HttpToolRunner
         $r = $method === 'get' ? $request->get($url) : $request->send(strtoupper($method), $url, $body === null ? [] : ['body' => $body]);
 
         $raw = $r->body();
-        if (strlen($raw) > self::MAX_RESPONSE) {
-            $raw = substr($raw, 0, self::MAX_RESPONSE);
+        // Sistema antigo responde em Windows-1252: o texto chega ao modelo com os acentos e pode ser guardado.
+        if (! mb_check_encoding($raw, 'UTF-8')) {
+            $raw = mb_convert_encoding($raw, 'UTF-8', 'Windows-1252');
         }
+        $raw = mb_strcut($raw, 0, self::MAX_RESPONSE, 'UTF-8');
         if (! $r->successful()) {
             Log::warning('Assistente: o sistema do escritório respondeu com erro à ferramenta', ['ferramenta' => $tool->slug, 'status' => $r->status()]);
             $message = match (true) {

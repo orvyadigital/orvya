@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Core\Services\SettingsService;
+use App\Models\CaptainMcpServer;
 use App\Models\CaptainMcpTool;
 use App\Models\CaptainRun;
 use App\Models\CaptainToolCall;
@@ -195,6 +196,21 @@ class CaptainToolsTest extends TestCase
         }
     }
 
+    public function test_resposta_de_sistema_antigo_chega_com_os_acentos(): void
+    {
+        [$t, $assistantId] = $this->office();
+        $id = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
+            'title' => 'Abrir chamado', 'endpointUrl' => 'https://ferramenta.teste/chamados', 'httpMethod' => 'POST',
+        ])->json('id');
+
+        Http::fake(['ferramenta.teste/*' => Http::sequence()
+            ->push(mb_convert_encoding('Solicitação aberta', 'Windows-1252', 'UTF-8'), 200)
+            ->push(mb_convert_encoding('Situação inválida', 'Windows-1252', 'UTF-8'), 400),
+        ]);
+        $t['client']->post("/captain/tools/custom/$id/test", [])->assertOk()->assertJsonPath('ok', true)->assertJsonPath('result.resposta', 'Solicitação aberta');
+        $t['client']->post("/captain/tools/custom/$id/test", [])->assertOk()->assertJsonPath('ok', false)->assertJsonPath('result.resposta', 'Situação inválida');
+    }
+
     // ---------- A confirmação explícita ----------
 
     public function test_ferramenta_que_altera_dados_para_a_execucao_e_espera_a_pessoa(): void
@@ -281,6 +297,43 @@ class CaptainToolsTest extends TestCase
 
         $this->assertSame(['A', 'B'], $sent);
         $this->assertSame(409, $second);
+    }
+
+    public function test_resposta_que_o_banco_nao_guarda_nao_segura_as_outras_acoes(): void
+    {
+        [$t, $assistantId] = $this->office();
+        $tool = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
+            'title' => 'Abrir chamado', 'endpointUrl' => 'https://ferramenta.teste/chamados/{{ assunto }}', 'httpMethod' => 'POST', 'params' => [['name' => 'assunto']],
+        ])->json();
+        $this->llm->script[] = ['tools' => [[$tool['slug'], ['assunto' => 'A']], [$tool['slug'], ['assunto' => 'B']]]];
+        $this->llm->script[] = ['text' => 'Os dois chamados foram abertos.'];
+        $paused = $t['client']->post('/captain/playground', ['message' => 'Abra dois chamados.', 'assistantId' => $assistantId])->assertOk();
+        $runId = $paused->json('runId');
+
+        // O caractere nulo é JSON válido, mas o PostgreSQL o recusa.
+        Http::fake(['ferramenta.teste/chamados/A' => Http::response('{"numero":"4210\u0000"}'), 'ferramenta.teste/chamados/B' => Http::response(['numero' => '4211'])]);
+        $t['client']->post("/captain/runs/$runId/resume", ['decisions' => array_map(static fn ($p) => ['callId' => $p['callId'], 'approved' => true], $paused->json('pending'))])
+            ->assertOk()->assertJsonPath('status', 'DONE')->assertJsonPath('text', 'Os dois chamados foram abertos.');
+
+        Http::assertSentCount(2);
+        $this->assertSame(['DONE', 'DONE'], CaptainToolCall::query()->where('runId', $runId)->pluck('status')->all());
+        $this->assertStringContainsString('4210', $this->llm->calls[1]['messages'][2]['content'][0]['content']);
+    }
+
+    public function test_falha_no_meio_das_acoes_encerra_a_execucao_e_manda_conferir(): void
+    {
+        [$t, $assistantId] = $this->office();
+        $server = $this->connectServer($t, $assistantId, [['name' => 'criar_cliente', 'description' => 'Cria um cliente.', 'inputSchema' => ['type' => 'object']]]);
+        $t['client']->patch('/captain/tools/mcp/tools/'.$server['items'][0]['id'], ['approved' => true])->assertOk();
+        $this->llm->script[] = ['tools' => [['mcp_exemplo_criar_cliente', ['nome' => 'João']]]];
+        $paused = $t['client']->post('/captain/playground', ['message' => 'Cadastre o João.', 'assistantId' => $assistantId])->assertOk()->assertJsonPath('status', 'AWAITING_APPROVAL');
+
+        CaptainMcpServer::query()->where('id', $server['id'])->update(['tokenEnc' => self::unreadableSecret()]);
+        $url = '/captain/runs/'.$paused->json('runId').'/resume';
+        $body = ['decisions' => [['callId' => $paused->json('pending.0.callId'), 'approved' => true]]];
+        $r = $t['client']->post($url, $body)->assertStatus(502);
+        $this->assertStringContainsString('confira antes de repetir', $r->json('error.message'));
+        $this->assertSame('FAILED', CaptainRun::query()->where('id', $paused->json('runId'))->value('status'));
     }
 
     public function test_recusada_a_acao_nada_e_feito_e_o_modelo_fica_sabendo(): void
