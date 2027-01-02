@@ -3,7 +3,7 @@ import { DescriptionList, FormModal } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { ClientCredentialsFields } from './ClientCredentialsFields';
 import { PersonalAppPanel, personalAppPath, type PersonalApp } from './PersonalAppPanel';
-import { useIntegrationMutation } from './shared';
+import { secretRequired, useIntegrationMutation } from './shared';
 
 /** Integrações › Login com Microsoft: o aplicativo do Orvya no Microsoft Entra, para entrar e se cadastrar. */
 export const MicrosoftPanel = () => (
@@ -38,7 +38,7 @@ function MicrosoftModal({ current, onClose }: { current: PersonalApp; onClose: (
       confirmLabel="Salvar"
       loading={m.isPending}
       onConfirm={() => m.mutate()}
-      disabled={!idOk || (!current.secretMasked && !clientSecret.trim())}
+      disabled={!idOk || (secretRequired(current, clientId) && !clientSecret.trim())}
     >
       <p className="muted m-0">
         No Microsoft Entra (Registros de aplicativo), crie um aplicativo para contas de qualquer diretório e
@@ -52,11 +52,11 @@ function MicrosoftModal({ current, onClose }: { current: PersonalApp; onClose: (
       <ClientCredentialsFields
         idPrefix="ms"
         clientId={clientId}
-        onClientId={setClientId}
+        onClientId={(id) => setClientId(id.toLowerCase())}
         invalidId={!idOk ? 'Copie o ID do aplicativo (cliente), e não o do diretório.' : null}
         secret={clientSecret}
         onSecret={setSecret}
-        secretSaved={!!current.secretMasked}
+        current={current}
         secretHint="Copie o valor do segredo, e não o ID dele. Ele vence em até 24 meses."
       />
     </FormModal>

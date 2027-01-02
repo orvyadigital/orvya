@@ -3,7 +3,7 @@ import { DescriptionList, Field, FormModal, TextInput } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { ClientCredentialsFields } from './ClientCredentialsFields';
 import { PersonalAppPanel, personalAppPath, type PersonalApp } from './PersonalAppPanel';
-import { code, useIntegrationMutation } from './shared';
+import { code, secretRequired, useIntegrationMutation } from './shared';
 
 interface DriveApp extends PersonalApp {
   apiKeyMasked: string | null;
@@ -56,7 +56,7 @@ function DriveModal({ current, onClose }: { current: DriveApp; onClose: () => vo
       disabled={
         !idOk ||
         !projectOk ||
-        (!current.secretMasked && !clientSecret.trim()) ||
+        (secretRequired(current, clientId) && !clientSecret.trim()) ||
         (!current.apiKeyMasked && !apiKey.trim())
       }
     >
@@ -78,7 +78,7 @@ function DriveModal({ current, onClose }: { current: DriveApp; onClose: () => vo
         invalidId={!idOk ? 'O Client ID termina em .apps.googleusercontent.com.' : null}
         secret={clientSecret}
         onSecret={setSecret}
-        secretSaved={!!current.secretMasked}
+        current={current}
       />
       <Field
         label="Chave de API"

@@ -1738,10 +1738,8 @@ export async function saveCourtAccount(court: AccountCourt, body: unknown): Prom
   const input = courtAccountSchema.parse(body);
   const current = await getIntegration(profile.integration, { fresh: true });
   const before = readCourtAccount(current, profile)?.fingerprint ?? null;
-  const username = normalizeUsername(
-    profile,
-    input.username?.trim() ? input.username : current.config.accountUsername,
-  );
+  const previous = normalizeUsername(profile, current.config.accountUsername);
+  const username = input.username?.trim() ? normalizeUsername(profile, input.username) : previous;
   if (username && !validUsername(profile, username)) {
     const message =
       profile.username === 'document'
@@ -1762,9 +1760,16 @@ export async function saveCourtAccount(court: AccountCourt, body: unknown): Prom
     throw badRequest(`Informe o ${usernameLabel(profile)} e a senha da conta.`, {
       password: 'Informe a senha da conta.',
     });
+  // A senha e a chave guardadas são da conta de antes: outra conta traz as dela.
+  const swapped = previous !== '' && username.toUpperCase() !== previous.toUpperCase();
+  if (swapped && !password && current.secrets.accountPassword) {
+    const message = `O ${usernameLabel(profile)} mudou: informe a senha da conta.`;
+    throw badRequest(message, { password: message });
+  }
   const saved = await saveIntegration(profile.integration, {
     config: { useAccount: input.useAccount, accountUsername: username },
     secrets: { accountPassword: password, accountTotpSecret: totp },
+    removeSecrets: swapped && !totp ? ['accountTotpSecret'] : [],
     credentialKeys: ACCOUNT_CREDENTIAL_KEYS,
   });
   const after = readCourtAccount(saved, profile)?.fingerprint ?? null;

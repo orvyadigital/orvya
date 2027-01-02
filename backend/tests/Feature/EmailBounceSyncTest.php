@@ -117,6 +117,20 @@ class EmailBounceSyncTest extends TestCase
         $this->assertSame(['processed' => 0, 'bounces' => 0], app(InboxSync::class)->run(), 'a segunda leitura não repete a devolução');
     }
 
+    public function test_o_ultimo_teste_vale_so_para_o_token_e_a_caixa_que_o_fizeram(): void
+    {
+        $this->ligarCaixa();
+        Http::fake([
+            '*/me' => Http::response(['data' => ['orderResourceId' => 'pedido', 'mailboxes' => [['resourceId' => 'caixa-1', 'address' => 'nao-responda@orvya.net'], ['resourceId' => 'caixa-2', 'address' => 'avisos@orvya.net']]]]),
+            '*/webhooks' => static fn (Request $r) => Http::response(['data' => $r->method() === 'GET' ? [] : ['id' => 'aviso', 'secret' => 'segredo-do-aviso']]),
+        ]);
+        $client = $this->createSuperAdmin()['client'];
+        foreach ([[['enabled' => true], true], [['token' => 'outro-token'], null], [['mailboxId' => 'caixa-2'], null]] as [$body, $ok]) {
+            app(MailApiSettings::class)->update(['lastTest' => ['ok' => true, 'at' => '2027-01-02T12:00:00Z']]);
+            $client->put('/superadmin/email/api', $body)->assertOk()->assertJsonPath('api.lastTest.ok', $ok);
+        }
+    }
+
     public function test_rotas_da_caixa_removidas_e_as_do_envio_mantidas(): void
     {
         $client = $this->createSuperAdmin()['client'];

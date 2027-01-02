@@ -90,11 +90,13 @@ final class EmailAdminService
         ];
         if (Js::truthy($input['token'] ?? null)) {
             $changes['tokenEnc'] = $this->api->enc($token);
+            $changes['lastTest'] = null;
         }
         if (($this->api->raw()['mailboxId'] ?? null) !== $mailbox['resourceId']) {
-            // Outra caixa: o webhook e a leitura começam de novo nela.
+            // Outra caixa: o webhook, a leitura e o teste começam de novo nela.
             $changes['webhookId'] = null;
             $changes['webhookSecretEnc'] = null;
+            $changes['lastTest'] = null;
             app(SettingsService::class)->remove(MailApiSettings::INBOX_KEY);
         }
         $this->api->update($changes, Ctx::get()->userId);

@@ -184,6 +184,28 @@ describe('detalhe da integração', () => {
     );
   });
 
+  it('Google: outro Client ID só é salvo com o segredo dele', async () => {
+    const put = vi.spyOn(api, 'put').mockResolvedValue({});
+    renderPage('/superadmin/integrations/google', CONFIGURED_GOOGLE);
+    fireEvent.click(await screen.findByRole('button', { name: 'Configurar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Configurar Login com Google' });
+    const save = within(dialog).getByRole('button', { name: 'Salvar' });
+    expect(within(dialog).getByText('Deixe em branco para manter o atual.')).toBeTruthy();
+    expect(save).toHaveProperty('disabled', false);
+    const clientId = 'outro-cliente.apps.googleusercontent.com';
+    fireEvent.change(within(dialog).getByLabelText(/^Client ID/), { target: { value: clientId } });
+    expect(within(dialog).getByText('O Client ID mudou: informe o segredo dele.')).toBeTruthy();
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.change(within(dialog).getByLabelText(/^Client Secret/), { target: { value: 'segredo-novo' } });
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith(
+        '/superadmin/integrations/google',
+        expect.objectContaining({ clientId, clientSecret: 'segredo-novo' }),
+      ),
+    );
+  });
+
   it('ODSign: mostra o aplicativo, os endereços do oauth:client e salva sem pedir de novo o segredo guardado', async () => {
     const put = vi.spyOn(api, 'put').mockResolvedValue({});
     const odsign = {

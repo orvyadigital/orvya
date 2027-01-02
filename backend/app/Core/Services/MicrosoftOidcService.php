@@ -6,6 +6,7 @@ use App\Core\Errors\Errors;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
 use App\Models\User;
+use App\Modules\Drive\OneDrivePlatform;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -59,14 +60,19 @@ class MicrosoftOidcService extends PersonalAppSettings
     public function save(array $input): array
     {
         [$cur, $typed] = $this->begin($input, ['clientSecret' => 'Informe o Client Secret.']);
+        $t = null;
         if (isset($typed['clientSecret']) && $input['enabled']) {
             $t = $this->check(['clientId' => $input['clientId'], 'clientSecret' => $typed['clientSecret']]);
             if (! $t['ok'] && in_array($t['code'] ?? null, ['MICROSOFT_INVALID_SECRET', 'MICROSOFT_UNKNOWN_CLIENT'], true)) {
                 throw Errors::field($t['code'] === 'MICROSOFT_UNKNOWN_CLIENT' ? 'clientId' : 'clientSecret', (string) $t['error']);
             }
         }
+        if (isset($typed['clientSecret'])) {
+            // O OneDrive usa as mesmas credenciais: o teste dele era das anteriores.
+            $this->settings->remove(OneDrivePlatform::SETTING_KEY.'.lastTest');
+        }
 
-        return $this->store($cur, $typed, $input['enabled'], $input, ['enabled' => $input['enabled']]);
+        return $this->store($cur, $typed, $input['enabled'], $input, ['enabled' => $input['enabled']], $t);
     }
 
     /**

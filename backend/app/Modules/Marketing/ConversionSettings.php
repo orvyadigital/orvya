@@ -5,6 +5,7 @@ namespace App\Modules\Marketing;
 use App\Core\Errors\Errors;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
+use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use Throwable;
 
@@ -346,9 +347,18 @@ class ConversionSettings
             $c['serviceAccountEnc'] = $old['serviceAccountEnc'] ?? null;
             $c['serviceAccountEmail'] = $old['serviceAccountEmail'] ?? '';
         }
+        // O segredo e o token guardados são do cliente OAuth salvo com eles.
+        $moved = $c['oauthClientId'] !== '' && $c['oauthClientId'] !== ($old['oauthClientId'] ?? '');
         foreach (['oauthClientSecret' => 'oauthClientSecretEnc', 'oauthRefreshToken' => 'oauthRefreshTokenEnc'] as $field => $stored) {
             $secret = trim((string) ($in[$field] ?? ''));
+            if ($moved && $secret === '' && ! empty($old[$stored])) {
+                throw Errors::field("google.$field", 'O cliente OAuth mudou: informe o segredo e o token dele.');
+            }
             $c[$stored] = $secret !== '' ? Crypto::encrypt($secret) : ($old[$stored] ?? null);
+        }
+        $credential = ['authType', 'oauthClientId', 'serviceAccountEnc', 'oauthClientSecretEnc', 'oauthRefreshTokenEnc'];
+        if (Arr::only($c, $credential) != Arr::only($old, $credential)) {
+            $c['lastTest'] = null;
         }
         if ($apiOn) {
             $hasCredential = $c['authType'] === 'OAUTH' ? ($c['oauthClientId'] !== '' && ! empty($c['oauthClientSecretEnc']) && ! empty($c['oauthRefreshTokenEnc'])) : ! empty($c['serviceAccountEnc']);

@@ -27,7 +27,7 @@ import {
 import { ChevronRight } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { formatBRL } from '@orvya/shared';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, reasonMessage } from '@/lib/api';
 import { dateTime, plural } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { SectionLayout, useUrlSection } from '../../kit';
@@ -218,7 +218,7 @@ export function AdsConversionsPanel() {
       qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
       toast.success('Configuração salva.', { id });
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => toast.error(reasonMessage(e), { id }),
   });
   const test = useMutation({
     mutationFn: () => api.post<GoogleTest>('/superadmin/integrations/ads-conversions/google/test', {}),
@@ -244,6 +244,8 @@ export function AdsConversionsPanel() {
   const ro = !perms.canWrite;
   const { origin } = window.location;
   const g = form.google;
+  // O segredo e o token guardados são do cliente OAuth salvo com eles.
+  const otherClient = g.oauthClientId.trim() !== (q.data?.google.oauthClientId ?? '');
   const setDestination = <K extends 'google' | 'microsoft' | 'meta'>(
     key: K,
     patch: Partial<ConversionSettingsView[K]>,
@@ -556,7 +558,13 @@ export function AdsConversionsPanel() {
                       <Field
                         label="Segredo do cliente"
                         htmlFor="google-secret"
-                        hint={g.hasOauthClientSecret ? 'Definido. Preencha só para trocar.' : undefined}
+                        hint={
+                          !g.hasOauthClientSecret
+                            ? undefined
+                            : otherClient
+                              ? 'O cliente mudou: informe o segredo dele.'
+                              : 'Definido. Preencha só para trocar.'
+                        }
                       >
                         <PasswordInput
                           id="google-secret"
@@ -570,9 +578,11 @@ export function AdsConversionsPanel() {
                         label="Token de atualização"
                         htmlFor="google-refresh"
                         hint={
-                          g.hasOauthRefreshToken
-                            ? 'Definido. Preencha só para trocar.'
-                            : 'Escopo datamanager.'
+                          !g.hasOauthRefreshToken
+                            ? 'Escopo datamanager.'
+                            : otherClient
+                              ? 'O cliente mudou: informe o token dele.'
+                              : 'Definido. Preencha só para trocar.'
                         }
                       >
                         <PasswordInput

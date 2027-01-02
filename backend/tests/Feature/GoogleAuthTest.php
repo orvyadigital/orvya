@@ -338,6 +338,28 @@ class GoogleAuthTest extends TestCase
         $this->assertSame('http://localhost:5173/login?erroGoogle=indisponivel', $this->iniciar($agent));
     }
 
+    public function test_painel_so_troca_o_client_id_com_o_segredo_dele(): void
+    {
+        $settings = app(SettingsService::class);
+        $ultimoTeste = GoogleOidcService::GOOGLE_SETTING_KEY.'.lastTest';
+        $settings->remove($ultimoTeste);
+        // `invalid_grant` no código inventado: o Google aceitou as credenciais.
+        $this->simularGoogle(static fn () => [], ['tokenError' => 'invalid_grant']);
+        $sa = $this->createSuperAdmin()['client'];
+        $salvar = static fn (array $body) => $sa->put('/superadmin/integrations/google', $body + ['enabled' => true, 'clientId' => self::CLIENT_ID]);
+        $outro = ['clientId' => 'outro-teste.apps.googleusercontent.com'];
+        try {
+            $salvar($outro)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'clientSecret');
+            $salvar([])->assertOk()->assertJsonPath('clientId', self::CLIENT_ID)->assertJsonPath('lastTest', null);
+            $salvar($outro + ['clientSecret' => 'segredo-do-outro'])->assertOk()->assertJsonPath('clientId', $outro['clientId'])->assertJsonPath('lastTest.ok', true);
+            $salvar($outro)->assertOk()->assertJsonPath('lastTest.ok', true);
+            // Desligado, nada é conferido ao salvar, e o teste guardado era do segredo anterior.
+            $salvar($outro + ['clientSecret' => 'segredo-novo', 'enabled' => false])->assertOk()->assertJsonPath('lastTest', null);
+        } finally {
+            $settings->remove($ultimoTeste);
+        }
+    }
+
     public function test_inicio_pede_so_openid_email_profile_com_state_nonce_e_pkce(): void
     {
         $agent = AcessoAgent::guest($this);

@@ -123,7 +123,7 @@ function connectionFields(suffix: '' | '2'): FormField[] {
       label: 'CPF da conta',
       type: 'cpf',
       group,
-      hint: keep('o CPF'),
+      hint: `${keep('o CPF')} Com outro, informe também a senha e a chave dele.`,
       show: (v) => v[method] === 'PASSWORD',
     },
     {

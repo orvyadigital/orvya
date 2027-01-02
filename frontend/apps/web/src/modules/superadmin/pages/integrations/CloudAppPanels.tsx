@@ -3,7 +3,7 @@ import { DescriptionList, FormModal } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { ClientCredentialsFields } from './ClientCredentialsFields';
 import { PersonalAppPanel, personalAppPath, type PersonalApp } from './PersonalAppPanel';
-import { useIntegrationMutation } from './shared';
+import { secretRequired, useIntegrationMutation } from './shared';
 
 /** Serviço de arquivos com um aplicativo só dele, que pede apenas o Client ID e o Client Secret. */
 interface CloudApp {
@@ -93,7 +93,7 @@ function CloudAppModal({
       confirmLabel="Salvar"
       loading={m.isPending}
       onConfirm={() => m.mutate()}
-      disabled={!idOk || (!current.secretMasked && !clientSecret.trim())}
+      disabled={!idOk || (secretRequired(current, clientId) && !clientSecret.trim())}
     >
       <p className="muted m-0">{steps}</p>
       <DescriptionList
@@ -106,7 +106,7 @@ function CloudAppModal({
         invalidId={!idOk ? 'O Client ID só tem letras e números.' : null}
         secret={clientSecret}
         onSecret={setSecret}
-        secretSaved={!!current.secretMasked}
+        current={current}
         secretHint={secretHint}
       />
     </FormModal>

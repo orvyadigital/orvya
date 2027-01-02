@@ -25,6 +25,7 @@ abstract class CloudPlatform extends PersonalAppSettings
     public function save(array $input): array
     {
         [$cur, $typed] = $this->begin($input, ['clientSecret' => 'Informe o segredo do aplicativo.']);
+        $t = null;
         if (isset($typed['clientSecret']) && $input['enabled']) {
             $t = $this->check(['clientId' => $input['clientId'], 'clientSecret' => $typed['clientSecret']]);
             if (! $t['ok'] && ($t['code'] ?? null) === self::INVALID_CLIENT) {
@@ -32,7 +33,7 @@ abstract class CloudPlatform extends PersonalAppSettings
             }
         }
 
-        return $this->store($cur, $typed, $input['enabled'], $input, ['enabled' => $input['enabled']]);
+        return $this->store($cur, $typed, $input['enabled'], $input, ['enabled' => $input['enabled']], $t);
     }
 
     public function tokenRequest(array $c, array $body): Response

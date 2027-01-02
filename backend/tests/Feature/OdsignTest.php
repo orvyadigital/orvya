@@ -1060,9 +1060,13 @@ class OdsignTest extends TestCase
             ->assertJsonPath('error.details.fieldErrors.0.path', 'clientSecret');
         $view = $sa['client']->put('/superadmin/integrations/odsign', ['enabled' => true, 'clientId' => OdsignFake::CLIENT_ID, 'clientSecret' => OdsignFake::CLIENT_SECRET, 'eventsSecret' => OdsignFake::EVENTS_SECRET])->assertOk()
             ->assertJsonPath('source', 'db')->assertJsonPath('active', true)->assertJsonPath('redirectUri', OdsignPlatform::redirectUri())->assertJsonPath('eventsUrl', OdsignPlatform::eventsUrl());
+        $view->assertJsonPath('lastTest.ok', true);
         $this->assertStringNotContainsString(OdsignFake::CLIENT_SECRET, $view->getContent());
         $this->assertStringNotContainsString(OdsignFake::EVENTS_SECRET, $view->getContent());
         $sa['client']->post('/superadmin/integrations/odsign/test')->assertOk()->assertJsonPath('ok', true);
+        // O segredo guardado é do Client ID salvo com ele.
+        $sa['client']->put('/superadmin/integrations/odsign', ['clientId' => 'OutroClientIdDeTeste0123456789AB'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'clientSecret');
+        $sa['client']->put('/superadmin/integrations/odsign', ['clientId' => OdsignFake::CLIENT_ID])->assertOk()->assertJsonPath('lastTest.ok', true);
         $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('oauthAvailable', true);
         $this->assertSame('conectado', self::outcome($this->connect($o)));
         $item = collect($sa['client']->get('/superadmin/integrations/overview')->assertOk()->json('items'))->firstWhere('key', 'odsign');

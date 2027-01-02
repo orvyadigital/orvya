@@ -256,6 +256,7 @@ export class SearchApiService {
     if (kind === 'JUSBR') {
       const authMethod = input.authMethod ?? (current.config.authMethod === 'CERTIFICATE' ? 'CERTIFICATE' : 'PASSWORD');
       const certificate = readCertificateField(input.certificate, input.certificatePassword, 'certificate');
+      if (authMethod === 'PASSWORD') requireSecretsOfNewCpf(input, current.config.cpf, current.secrets, '');
       if (
         authMethod === 'PASSWORD' &&
         input.enabled !== false &&
@@ -292,6 +293,7 @@ export class SearchApiService {
       } else if (previous2 || sent2) {
         const method2 = input.authMethod2 ?? (previous2?.authMethod === 'CERTIFICATE' ? 'CERTIFICATE' : 'PASSWORD');
         const certificate2 = readCertificateField(input.certificate2, input.certificatePassword2, 'certificate2');
+        if (method2 === 'PASSWORD') requireSecretsOfNewCpf(input, previous2?.cpf, current.secrets, '2');
         if (
           method2 === 'PASSWORD' &&
           (!(input.cpf2 || previous2?.cpf) ||
@@ -500,6 +502,27 @@ function jusbrAccount2Config(config: Record<string, unknown>): Record<string, un
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
+}
+
+/** A senha e a chave guardadas são da conta de antes: com outro CPF, as dele vêm junto. */
+function requireSecretsOfNewCpf(
+  input: SearchApiSourceUpdate,
+  savedCpf: unknown,
+  saved: Record<string, string>,
+  suffix: '' | '2',
+) {
+  const cpf = input[`cpf${suffix}` as const];
+  if (!cpf || !savedCpf || cpf === String(savedCpf).replace(/\D/g, '')) return;
+  const missing = ([`password${suffix}`, `totpSecret${suffix}`] as const).filter(
+    (name) => saved[name] && !input[name]?.trim(),
+  );
+  if (missing.length)
+    throw Errors.validation(
+      missing.map((path) => ({
+        path,
+        message: `O CPF mudou: informe ${path.startsWith('password') ? 'a senha' : 'a chave'} dele.`,
+      })),
+    );
 }
 
 /** Lê o .pfx enviado num campo do painel (`certificate` ou `certificate2`), ou `null` sem arquivo. */

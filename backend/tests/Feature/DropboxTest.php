@@ -201,9 +201,15 @@ class DropboxTest extends TestCase
         $o['client']->get('/dropbox/status')->assertJson(['enabled' => false]);
         $sa->put('/superadmin/integrations/dropbox/enabled', ['enabled' => true])->assertStatus(422)->assertJsonPath('error.code', 'DROPBOX_NOT_CONFIGURED');
         $sa->put('/superadmin/integrations/dropbox', ['enabled' => true, 'clientId' => 'chavedoapp', 'clientSecret' => 'errado'])->assertStatus(422);
-        $saved = $sa->put('/superadmin/integrations/dropbox', ['enabled' => true, 'clientId' => 'chavedoapp', 'clientSecret' => 'segredo'])->assertOk()->assertJson(['source' => 'db', 'active' => true, 'secretMasked' => '••••redo']);
+        $saved = $sa->put('/superadmin/integrations/dropbox', ['enabled' => true, 'clientId' => 'chavedoapp', 'clientSecret' => 'segredo'])->assertOk()->assertJson(['source' => 'db', 'active' => true, 'secretMasked' => '••••redo', 'lastTest' => ['ok' => true]]);
         $this->assertStringNotContainsString('segredo', $saved->getContent());
         $sa->post('/superadmin/integrations/dropbox/test')->assertOk()->assertJson(['ok' => true]);
         $o['client']->get('/dropbox/status')->assertJson(['enabled' => true, 'connected' => false]);
+
+        // O segredo guardado é do Client ID salvo com ele, e o último teste, das credenciais que o fizeram.
+        $sa->put('/superadmin/integrations/dropbox', ['enabled' => true, 'clientId' => 'outrachave1'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'clientSecret');
+        $sa->put('/superadmin/integrations/dropbox', ['enabled' => true, 'clientId' => 'chavedoapp'])->assertOk()->assertJsonPath('lastTest.ok', true);
+        $sa->put('/superadmin/integrations/dropbox', ['enabled' => false, 'clientId' => 'outrachave1', 'clientSecret' => 'outro'])->assertOk()->assertJsonPath('lastTest', null);
+        $sa->del('/superadmin/integrations/dropbox')->assertOk();
     }
 }

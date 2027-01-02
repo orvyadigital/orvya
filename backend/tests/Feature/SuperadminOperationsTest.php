@@ -161,6 +161,37 @@ class SuperadminOperationsTest extends TestCase
         $this->assertSame($before, GlobalSetting::admin()->find('mail.smtp')?->getAttributes());
     }
 
+    public function test_smtp_de_outro_servidor_ou_usuario_pede_a_senha_dele(): void
+    {
+        config(['orvya.smtp.host' => null]);
+        $sa = $this->createSuperAdmin()['client'];
+        $settings = app(SettingsService::class);
+        $keys = ['mail.smtp', 'mail.smtp.lastTest'];
+        $before = GlobalSetting::admin()->whereIn('key', $keys)->get()->keyBy('key');
+        $input = ['host' => 'smtp.invalid', 'port' => 587, 'security' => 'STARTTLS', 'user' => 'envio', 'password' => null, 'fromName' => 'Teste', 'fromEmail' => 'envio@exemplo.com.br'];
+        $put = static fn (array $change) => $sa->put('/superadmin/integrations/smtp', $change + $input);
+        try {
+            $put(['password' => 'senha-de-teste'])->assertOk()->assertJsonPath('value.passwordSet', true);
+            $settings->set('mail.smtp.lastTest', ['ok' => true, 'at' => '2027-01-02T12:00:00Z']);
+            foreach ([['host' => 'outro.invalid'], ['user' => 'outra-conta']] as $change) {
+                $put($change)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'password');
+            }
+            $put(['fromName' => 'Outro nome'])->assertOk()->assertJsonPath('value.passwordSet', true);
+            $this->assertNotNull(GlobalSetting::admin()->find('mail.smtp.lastTest'));
+            // Servidor sem usuário não usa senha, e a do anterior não vai para ele.
+            $put(['host' => 'outro.invalid', 'user' => null])->assertOk()->assertJsonPath('value.passwordSet', false);
+            $this->assertNull(GlobalSetting::admin()->find('mail.smtp.lastTest'));
+        } finally {
+            foreach ($keys as $key) {
+                if (isset($before[$key])) {
+                    $settings->set($key, $before[$key]->value, $before[$key]->updatedBy);
+                } else {
+                    $settings->remove($key);
+                }
+            }
+        }
+    }
+
     public function test_signup_nao_regrava_a_regra_comercial_sem_acesso_a_area(): void
     {
         $platform = $this->createSuperAdmin('SUPER_ADMIN', ['PLATFORM'])['client'];

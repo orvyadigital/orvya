@@ -147,8 +147,8 @@ class OdsignPlatform
     }
 
     /**
-     * Salva as credenciais (segredos cifrados; vazios mantêm os salvos). Com um segredo novo e ligado, confere no ODSign
-     * antes de gravar.
+     * Salva as credenciais (segredos cifrados; vazios mantêm os salvos, que são do Client ID salvo com eles). Com um segredo
+     * novo, confere no ODSign antes de gravar.
      *
      * @param  array{clientId: string, clientSecret?: ?string, eventsSecret?: ?string}  $input
      */
@@ -164,6 +164,10 @@ class OdsignPlatform
         if (! $secret && empty($cur['clientSecretEnc'])) {
             throw Errors::field('clientSecret', 'Informe o Client Secret.');
         }
+        if (! $secret && ($cur['clientId'] ?? null) !== $input['clientId']) {
+            throw Errors::field('clientSecret', 'O Client ID mudou: informe o segredo dele.');
+        }
+        $t = null;
         if ($secret) {
             $t = $this->testCredentials(['clientId' => $input['clientId'], 'clientSecret' => $secret]);
             if (! $t['ok'] && ($t['code'] ?? null) === 'ODSIGN_INVALID_CLIENT') {
@@ -179,6 +183,9 @@ class OdsignPlatform
             'eventsLast4' => $events ? substr($events, -4) : ($cur['eventsLast4'] ?? null),
         ];
         $this->settings->set(self::SETTING_KEY, $value, Ctx::get()->userId);
+        if ($t) {
+            $this->saveTest($t);
+        }
         app(AuditService::class)->log(['action' => 'integration.update', 'entity' => 'GlobalSetting', 'entityId' => self::SETTING_KEY, 'tenantId' => null,
             'before' => ['enabled' => $cur['enabled'] ?? false, 'clientId' => $cur['clientId'] ?? null],
             'after' => ['enabled' => $value['enabled'], 'clientId' => $value['clientId']] + ($secret ? ['clientSecret' => '[REDACTED]'] : []) + ($events ? ['eventsSecret' => '[REDACTED]'] : [])]);
@@ -215,9 +222,15 @@ class OdsignPlatform
             return ['ok' => false, 'error' => 'Aplicativo do ODSign não configurado.', 'code' => 'ODSIGN_NOT_CONFIGURED'];
         }
         $r = $this->testCredentials($creds);
-        $this->settings->set(self::SETTING_KEY.'.lastTest', ['ok' => $r['ok'], 'at' => Carbon::now()->toIso8601String()] + ($r['ok'] ? [] : ['error' => $r['error'] ?? null]));
+        $this->saveTest($r);
 
         return $r;
+    }
+
+    /** @param array{ok: bool, error?: string, code?: string} $r */
+    private function saveTest(array $r): void
+    {
+        $this->settings->set(self::SETTING_KEY.'.lastTest', ['ok' => $r['ok'], 'at' => Carbon::now()->toIso8601String()] + ($r['ok'] ? [] : ['error' => $r['error'] ?? null]));
     }
 
     /**

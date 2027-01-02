@@ -36,6 +36,7 @@ use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\TenantLifecycleService;
 use App\Modules\WhatsApp\WhatsAppPlatform;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -285,8 +286,18 @@ class PlatformConfigService
         }
         $cur = (array) ($this->row('mail.smtp')?->value ?? []);
         $password = $input['password'] ?? null;
-        $value = ['host' => $input['host'], 'port' => $input['port'], 'security' => $input['security'], 'user' => $input['user'] ?? null, 'passwordEnc' => Js::truthy($password) ? Crypto::encrypt($password) : ($cur['passwordEnc'] ?? null), 'fromName' => $input['fromName'], 'fromEmail' => $input['fromEmail']];
+        $user = $input['user'] ?? null;
+        // A senha guardada é do servidor e do usuário salvos com ela.
+        $moved = ($cur['host'] ?? null) !== $input['host'] || ($cur['user'] ?? null) !== $user;
+        if ($moved && $user !== null && ! Js::truthy($password) && ! empty($cur['passwordEnc'])) {
+            throw Errors::field('password', 'O servidor ou o usuário mudou: informe a senha.');
+        }
+        $kept = $moved ? null : ($cur['passwordEnc'] ?? null);
+        $value = ['host' => $input['host'], 'port' => $input['port'], 'security' => $input['security'], 'user' => $user, 'passwordEnc' => Js::truthy($password) ? Crypto::encrypt($password) : $kept, 'fromName' => $input['fromName'], 'fromEmail' => $input['fromEmail']];
         $this->settings->set('mail.smtp', $value, Ctx::get()->userId);
+        if (Arr::except($value, 'fromName') != Arr::except($cur, 'fromName')) {
+            $this->settings->remove('mail.smtp.lastTest');
+        }
         $after = $value;
         if (Js::truthy($password)) {
             $after['password'] = '[REDACTED]';
@@ -358,6 +369,7 @@ class PlatformConfigService
             throw Errors::rule('STORAGE_TEST_FAILED', "Não foi possível gravar e ler no bucket: {$probe['error']}");
         }
         $this->settings->set(StorageService::STORAGE_SETTING_KEY, $candidate + ['secretAccessKeyEnc' => Crypto::encrypt($secret), 'secretLast4' => substr($secret, -4)], Ctx::get()->userId);
+        $this->settings->set(StorageService::STORAGE_SETTING_KEY.'.lastTest', ['ok' => true, 'at' => self::nowIso()]);
         $this->audit->log([
             'action' => 'integration.update', 'entity' => 'GlobalSetting', 'entityId' => StorageService::STORAGE_SETTING_KEY, 'tenantId' => null,
             'before' => $cur ? ['bucket' => $cur['bucket'] ?? null, 'region' => $cur['region'] ?? null, 'endpoint' => $cur['endpoint'] ?? null] : ['bucket' => config('orvya.s3.bucket'), 'endpoint' => config('orvya.s3.endpoint')],
@@ -377,6 +389,7 @@ class PlatformConfigService
             return $this->storageView();
         }
         $this->settings->remove(StorageService::STORAGE_SETTING_KEY);
+        $this->settings->remove(StorageService::STORAGE_SETTING_KEY.'.lastTest');
         $this->audit->log(['action' => 'integration.remove', 'entity' => 'GlobalSetting', 'entityId' => StorageService::STORAGE_SETTING_KEY, 'tenantId' => null, 'before' => ['bucket' => $cur['bucket'] ?? null, 'region' => $cur['region'] ?? null, 'endpoint' => $cur['endpoint'] ?? null], 'after' => ['bucket' => config('orvya.s3.bucket'), 'endpoint' => config('orvya.s3.endpoint')]]);
 
         return $this->storageView();
@@ -498,6 +511,10 @@ class PlatformConfigService
         if (! $secret && empty($cur['clientSecretEnc'])) {
             throw Errors::field('clientSecret', 'Informe o Client Secret.');
         }
+        if (! $secret && ($cur['clientId'] ?? null) !== $input['clientId']) {
+            throw Errors::field('clientSecret', 'O Client ID mudou: informe o segredo dele.');
+        }
+        $t = null;
         if ($secret && $input['enabled']) {
             $t = $this->google->testCredentials(['clientId' => $input['clientId'], 'clientSecret' => $secret]);
             if (! $t['ok'] && ($t['code'] ?? null) === 'GOOGLE_INVALID_CLIENT') {
@@ -507,6 +524,9 @@ class PlatformConfigService
         $key = GoogleOidcService::GOOGLE_SETTING_KEY;
         $value = ['enabled' => $input['enabled'], 'clientId' => $input['clientId'], 'clientSecretEnc' => $secret ? Crypto::encrypt($secret) : ($cur['clientSecretEnc'] ?? null), 'secretLast4' => $secret ? substr($secret, -4) : ($cur['secretLast4'] ?? null)];
         $this->settings->set($key, $value, Ctx::get()->userId);
+        if ($secret) {
+            $this->saveGoogleTest($t);
+        }
         $this->audit->log(['action' => 'integration.update', 'entity' => 'GlobalSetting', 'entityId' => $key, 'tenantId' => null, 'before' => ['enabled' => $cur['enabled'] ?? false, 'clientId' => $cur['clientId'] ?? null], 'after' => ['enabled' => $value['enabled'], 'clientId' => $value['clientId']] + ($secret ? ['clientSecret' => '[REDACTED]'] : [])]);
 
         return $this->googleView();
@@ -558,9 +578,20 @@ class PlatformConfigService
             return ['ok' => false, 'error' => 'Login com Google não configurado.', 'code' => 'GOOGLE_NOT_CONFIGURED'];
         }
         $r = $this->google->testCredentials($ids);
-        $this->settings->set(GoogleOidcService::GOOGLE_SETTING_KEY.'.lastTest', ['ok' => $r['ok'], 'at' => self::nowIso()] + ($r['ok'] ? [] : ['error' => $r['error'] ?? null]));
+        $this->saveGoogleTest($r);
 
         return $r;
+    }
+
+    /** @param array{ok: bool, error?: string, code?: string}|null $r null: as credenciais de agora não foram testadas */
+    private function saveGoogleTest(?array $r): void
+    {
+        $key = GoogleOidcService::GOOGLE_SETTING_KEY.'.lastTest';
+        if ($r === null) {
+            $this->settings->remove($key);
+        } else {
+            $this->settings->set($key, ['ok' => $r['ok'], 'at' => self::nowIso()] + ($r['ok'] ? [] : ['error' => $r['error'] ?? null]));
+        }
     }
 
     // ------------------------------------------------------------------ Asaas da plataforma

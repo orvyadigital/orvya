@@ -54,6 +54,7 @@ class DrivePlatform extends PersonalAppSettings
     public function save(array $input): array
     {
         [$cur, $typed] = $this->begin($input, ['clientSecret' => 'Informe o Client Secret.', 'apiKey' => 'Informe a chave de API.']);
+        $t = null;
         if (isset($typed['clientSecret']) && $input['enabled']) {
             $t = $this->check(['clientId' => $input['clientId'], 'clientSecret' => $typed['clientSecret']]);
             if (! $t['ok'] && ($t['code'] ?? null) === 'GOOGLE_INVALID_CLIENT') {
@@ -61,7 +62,7 @@ class DrivePlatform extends PersonalAppSettings
             }
         }
 
-        return $this->store($cur, $typed, $input['enabled'], $input, ['enabled' => $input['enabled']]);
+        return $this->store($cur, $typed, $input['enabled'], $input, ['enabled' => $input['enabled']], $t);
     }
 
     /** Troca de um código inventado: `invalid_grant` prova que o Google aceitou o cliente e o segredo. */

@@ -20,11 +20,11 @@ import {
   type Column,
   COLUMN_WIDTH,
 } from '@orvya/ui';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, reasonMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import { ErrorCard, TenantLink, type AdminPage } from '../../ui';
 import { ClientCredentialsFields } from './ClientCredentialsFields';
-import { useIntegrationMutation, type Integrations, type StorageView } from './shared';
+import { secretRequired, useIntegrationMutation, type Integrations, type StorageView } from './shared';
 
 const ACCOUNT_STATUS_LABEL: Record<string, string> = {
   ACTIVE: 'Ativo',
@@ -164,10 +164,13 @@ export function SmtpModal({ current, onClose }: { current: Integrations['smtp'];
       qc.invalidateQueries({ queryKey: ['sa'] });
       onClose();
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => toast.error(reasonMessage(e), { id }),
   });
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) =>
     setV((o) => ({ ...o, [k]: e.target.value }));
+  // A senha guardada é do servidor e do usuário salvos com ela.
+  const moved = v.host.trim() !== (current.host ?? '') || v.user.trim() !== (current.user ?? '');
+  const needsPassword = current.passwordSet && moved && !!v.user.trim();
   return (
     <FormModal
       open
@@ -176,7 +179,7 @@ export function SmtpModal({ current, onClose }: { current: Integrations['smtp'];
       confirmLabel="Salvar"
       loading={m.isPending}
       onConfirm={() => m.mutate()}
-      disabled={!v.host || !v.fromEmail}
+      disabled={!v.host || !v.fromEmail || (needsPassword && !v.password)}
     >
       <FormRow cols={3}>
         <Field label="Servidor" required htmlFor="sm-host">
@@ -209,8 +212,15 @@ export function SmtpModal({ current, onClose }: { current: Integrations['smtp'];
         </Field>
         <Field
           label="Senha"
+          required={needsPassword}
           htmlFor="sm-pass"
-          hint={current.passwordSet ? 'Deixe em branco para manter a atual.' : undefined}
+          hint={
+            needsPassword
+              ? 'O servidor ou o usuário mudou: informe a senha.'
+              : current.passwordSet && !moved
+                ? 'Deixe em branco para manter a atual.'
+                : undefined
+          }
         >
           <TextInput
             id="sm-pass"
@@ -361,7 +371,7 @@ export function GoogleModal({ current, onClose }: { current: Integrations['googl
       confirmLabel="Salvar"
       loading={m.isPending}
       onConfirm={() => m.mutate()}
-      disabled={!idOk || (!current.secretMasked && !clientSecret.trim())}
+      disabled={!idOk || (secretRequired(current, clientId) && !clientSecret.trim())}
     >
       <p className="muted m-0">
         No Google Cloud Console (APIs e serviços › Credenciais), crie um ID do cliente OAuth do tipo
@@ -390,7 +400,7 @@ export function GoogleModal({ current, onClose }: { current: Integrations['googl
         invalidId={!idOk ? 'O Client ID termina em .apps.googleusercontent.com.' : null}
         secret={clientSecret}
         onSecret={setSecret}
-        secretSaved={!!current.secretMasked}
+        current={current}
       />
     </FormModal>
   );
@@ -423,7 +433,7 @@ export function OdsignModal({ current, onClose }: { current: Integrations['odsig
       confirmLabel="Salvar"
       loading={m.isPending}
       onConfirm={() => m.mutate()}
-      disabled={!idOk || (!current.secretMasked && !clientSecret.trim())}
+      disabled={!idOk || (secretRequired(current, clientId) && !clientSecret.trim())}
     >
       <p className="muted m-0">
         No servidor do ODSign, a equipe cadastra o aplicativo Orvya com <code>php artisan oauth:client</code>,
@@ -443,16 +453,18 @@ export function OdsignModal({ current, onClose }: { current: Integrations['odsig
         invalidId={!idOk ? 'Copie o client_id exibido pelo php artisan oauth:client do ODSign.' : null}
         secret={clientSecret}
         onSecret={setSecret}
-        secretSaved={!!current.secretMasked}
+        current={current}
         secretHint="Começa com odcs_. Guardado cifrado; nunca é exibido novamente."
       />
       <Field
         label="Segredo dos eventos do aplicativo"
         htmlFor="ods-events"
         hint={
-          current.eventsSecretMasked
-            ? 'Deixe em branco para manter o atual.'
-            : 'Começa com whsec_. Confere a assinatura dos eventos em tempo real.'
+          !current.eventsSecretMasked
+            ? 'Começa com whsec_. Confere a assinatura dos eventos em tempo real.'
+            : clientId.trim() !== current.clientId
+              ? 'O Client ID mudou: informe também o segredo dos eventos dele.'
+              : 'Deixe em branco para manter o atual.'
         }
       >
         <TextInput

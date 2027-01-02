@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Core\Services\MicrosoftOidcService;
+use App\Core\Services\SettingsService;
+use App\Models\GlobalSetting;
 use App\Models\Membership;
 use App\Models\Session;
 use App\Models\TenantAttribution;
 use App\Models\User;
 use App\Modules\Auth\MicrosoftAuthService;
+use App\Modules\Drive\OneDrivePlatform;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -296,5 +299,29 @@ class MicrosoftAuthTest extends TestCase
         $r = $this->superAdmin()['agent']->post('/superadmin/integrations/microsoft/test')->assertOk();
         $this->assertSame([$ok, $code], [$r->json('ok'), $r->json('code')]);
         $this->assertStringNotContainsString('segredo-teste', $r->getContent());
+    }
+
+    public function test_painel_so_troca_o_client_id_com_o_segredo_dele(): void
+    {
+        config(['orvya.microsoft' => ['client_id' => null, 'client_secret' => null]]);
+        // `invalid_grant` no código inventado: a Microsoft aceitou as credenciais.
+        $this->failure = [['error' => 'invalid_grant', 'error_codes' => [70000]], 400];
+        $settings = app(SettingsService::class);
+        $testeDoOneDrive = OneDrivePlatform::SETTING_KEY.'.lastTest';
+        $sa = $this->createSuperAdmin()['client'];
+        [$um, $outro] = ['aaaaaaaa-2222-4333-8444-555555555555', 'bbbbbbbb-2222-4333-8444-555555555555'];
+        $salvar = static fn (string $id, ?string $segredo = null) => $sa->put('/superadmin/integrations/microsoft', ['enabled' => true, 'clientId' => $id, 'clientSecret' => $segredo]);
+        try {
+            $salvar($um, 'segredo-um')->assertOk()->assertJsonPath('lastTest.ok', true);
+            $settings->set($testeDoOneDrive, ['ok' => true, 'at' => '2027-01-02T12:00:00Z']);
+            $salvar($outro)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'clientSecret');
+            $salvar(strtoupper($um))->assertOk()->assertJsonPath('clientId', $um)->assertJsonPath('lastTest.ok', true);
+            $this->assertNotNull(GlobalSetting::admin()->find($testeDoOneDrive));
+            $salvar($outro, 'segredo-do-outro')->assertOk()->assertJsonPath('clientId', $outro);
+            $this->assertNull(GlobalSetting::admin()->find($testeDoOneDrive), 'o OneDrive usa o mesmo aplicativo');
+        } finally {
+            $sa->del('/superadmin/integrations/microsoft');
+            $settings->remove($testeDoOneDrive);
+        }
     }
 }

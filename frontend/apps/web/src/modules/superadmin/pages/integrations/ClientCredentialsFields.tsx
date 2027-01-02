@@ -1,6 +1,10 @@
 import { Field, TextInput } from '@orvya/ui';
+import { secretRequired } from './shared';
 
-/** Client ID e Client Secret de um aplicativo OAuth. O segredo salvo nunca volta: em branco, continua o mesmo. */
+/**
+ * Client ID e Client Secret de um aplicativo OAuth. O segredo salvo nunca volta: em branco, continua o mesmo, desde que o
+ * Client ID também continue.
+ */
 export function ClientCredentialsFields({
   idPrefix,
   clientId,
@@ -8,7 +12,7 @@ export function ClientCredentialsFields({
   invalidId,
   secret,
   onSecret,
-  secretSaved,
+  current,
   secretHint = 'Guardado cifrado; nunca é exibido novamente.',
 }: {
   idPrefix: string;
@@ -18,10 +22,15 @@ export function ClientCredentialsFields({
   invalidId: string | null;
   secret: string;
   onSecret: (value: string) => void;
-  secretSaved: boolean;
+  /** As credenciais salvas. */
+  current: { clientId: string | null; secretMasked: string | null };
   secretHint?: string;
 }) {
   const error = clientId ? invalidId : null;
+  const required = secretRequired(current, clientId);
+  const keep = required
+    ? 'O Client ID mudou: informe o segredo dele.'
+    : 'Deixe em branco para manter o atual.';
   return (
     <>
       <Field label="Client ID" required htmlFor={`${idPrefix}-id`} error={error}>
@@ -35,9 +44,9 @@ export function ClientCredentialsFields({
       </Field>
       <Field
         label="Client Secret"
-        required={!secretSaved}
+        required={required}
         htmlFor={`${idPrefix}-secret`}
-        hint={secretSaved ? 'Deixe em branco para manter o atual.' : secretHint}
+        hint={current.secretMasked ? keep : secretHint}
       >
         <TextInput
           id={`${idPrefix}-secret`}

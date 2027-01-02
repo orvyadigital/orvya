@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ApiError, api } from '@/lib/api';
 import { EmailIntegration } from './EmailPanels';
+import { SmtpModal } from './modals';
 
 vi.mock('@/lib/auth', () => ({
   useMe: () => ({
@@ -117,4 +118,46 @@ it('liberado o último endereço da página, a lista volta à anterior', async (
   fireEvent.click(screen.getByRole('button', { name: 'Liberar' }));
   expect(await screen.findByText('primeiro@example.test')).toBeTruthy();
   expect(screen.queryByText(/Nenhum endereço bloqueado/)).toBeNull();
+});
+
+it('SMTP: outro servidor pede a senha dele, e sem troca a senha fica em branco', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+  const client = new QueryClient();
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>
+          <SmtpModal
+            current={{
+              configured: true,
+              source: 'db',
+              host: 'smtp.example.test',
+              port: 587,
+              security: 'STARTTLS',
+              user: 'envio@example.test',
+              fromName: 'Orvya',
+              fromEmail: 'envio@example.test',
+              passwordSet: true,
+            }}
+            onClose={() => undefined}
+          />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const save = await screen.findByRole('button', { name: 'Salvar' });
+  expect(screen.getByText('Deixe em branco para manter a atual.')).toBeTruthy();
+  expect(save).toHaveProperty('disabled', false);
+  fireEvent.change(screen.getByLabelText(/^Servidor/), { target: { value: 'smtp.outro.test' } });
+  expect(screen.getByText('O servidor ou o usuário mudou: informe a senha.')).toBeTruthy();
+  expect(save).toHaveProperty('disabled', true);
+  fireEvent.change(screen.getByLabelText(/^Senha/), { target: { value: 'senha-nova' } });
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/superadmin/integrations/smtp',
+      expect.objectContaining({ host: 'smtp.outro.test', password: 'senha-nova' }),
+    ),
+  );
 });

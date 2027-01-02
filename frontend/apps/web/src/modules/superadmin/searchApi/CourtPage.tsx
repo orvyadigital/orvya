@@ -299,7 +299,7 @@ function Court({ slug }: { slug: string }) {
                       {
                         name: 'username',
                         label: 'Usuário ou CPF/CNPJ',
-                        hint: 'Em branco, mantém a identificação atual.',
+                        hint: 'Em branco, mantém o atual. Com outro, informe a senha e a chave dele.',
                       },
                       {
                         name: 'password',

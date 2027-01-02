@@ -226,6 +226,9 @@ class WhatsAppPlatform
             'tenantIds' => array_values(array_unique($input['tenantIds'])),
         ];
         $this->settings->set(self::KEY, $value, Ctx::get()->userId);
+        if ($secret !== null) {
+            $this->settings->set(self::KEY.'.lastTest', ['ok' => true, 'at' => Carbon::now()->toIso8601String()]);
+        }
         if (($cur['appId'] ?? null) !== $value['appId']) {
             // O endereço lido era o do aplicativo anterior.
             $this->settings->remove(self::KEY.'.webhook');

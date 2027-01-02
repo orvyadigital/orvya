@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@orvya/ui';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, reasonMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import type { GitHubConfig, IntegrationKey, IntegrationSummary } from './types';
 import { useTestAction } from '../../ui';
@@ -142,6 +142,12 @@ export const lastTestLabel = (last: { ok: boolean; at: string; error?: string } 
     'Nunca testado'
   );
 
+/** O segredo guardado é do Client ID salvo com ele: com outro, o segredo vem junto. */
+export const secretRequired = (
+  current: { clientId: string | null; secretMasked: string | null },
+  clientId: string,
+) => !current.secretMasked || clientId.trim() !== current.clientId;
+
 export const useIntegrationsOverview = () =>
   useQuery({
     queryKey: ['sa', 'integrations', 'overview'],
@@ -170,7 +176,7 @@ export function useIntegrationMutation(
       void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
       onDone?.();
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => toast.error(reasonMessage(e), { id }),
   });
 }
 

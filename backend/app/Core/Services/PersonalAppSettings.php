@@ -215,8 +215,8 @@ abstract class PersonalAppSettings
     }
 
     /**
-     * Começa a gravação das credenciais: o que está salvo e os segredos digitados (em branco, vale o salvo; sem nenhum, é
-     * erro com a mensagem do campo).
+     * Começa a gravação das credenciais: o que está salvo e os segredos digitados (em branco, vale o salvo, que é do Client ID
+     * salvo com ele; sem nenhum, é erro com a mensagem do campo).
      *
      * @param  array<string, mixed>  $input
      * @param  array<string, string>  $missing
@@ -233,6 +233,8 @@ abstract class PersonalAppSettings
                 $typed[$field] = $value;
             } elseif (empty($cur["{$field}Enc"])) {
                 throw Errors::field($field, $message);
+            } elseif ($field === 'clientSecret' && ($cur['clientId'] ?? null) !== $input['clientId']) {
+                throw Errors::field($field, 'O Client ID mudou: informe o segredo dele.');
             }
         }
 
@@ -240,20 +242,24 @@ abstract class PersonalAppSettings
     }
 
     /**
-     * Grava as credenciais, com os segredos cifrados.
+     * Grava as credenciais, com os segredos cifrados. Se elas mudaram, o último teste passa a ser o feito ao salvar, ou nenhum.
      *
      * @param  array<string, mixed>  $cur
      * @param  array<string, string>  $typed
      * @param  array<string, mixed>  $input
      * @param  array<string, mixed>  $audit
+     * @param  array{ok: bool, error?: string, code?: string}|null  $test
      */
-    protected function store(array $cur, array $typed, bool $enabled, array $input, array $audit): array
+    protected function store(array $cur, array $typed, bool $enabled, array $input, array $audit, ?array $test = null): array
     {
         $value = ['enabled' => $enabled] + Arr::only($input, array_keys(static::PLAIN));
         foreach (static::SECRETS as $field => [, $last4]) {
             $new = $typed[$field] ?? null;
             $value["{$field}Enc"] = $new !== null ? Crypto::encrypt($new) : $cur["{$field}Enc"];
             $value[$last4] = $new !== null ? substr($new, -4) : ($cur[$last4] ?? null);
+        }
+        if (isset($typed['clientSecret']) || ($cur['clientId'] ?? null) !== $input['clientId']) {
+            $this->saveTest($test);
         }
 
         return $this->write('integration.update', $cur, $value, $audit + ['clientId' => $input['clientId']] + array_fill_keys(array_keys($typed), '[REDACTED]'));
@@ -298,8 +304,19 @@ abstract class PersonalAppSettings
             return ['ok' => false, 'error' => static::NAME.' não configurado.', 'code' => static::NOT_CONFIGURED];
         }
         $r = $this->check($c);
-        $this->settings->set(static::SETTING_KEY.'.lastTest', Arr::only($r, ['ok', 'error']) + ['at' => Carbon::now()->toIso8601String()]);
+        $this->saveTest($r);
 
         return $r;
+    }
+
+    /** @param array{ok: bool, error?: string, code?: string}|null $r null: as credenciais de agora não foram testadas */
+    private function saveTest(?array $r): void
+    {
+        $key = static::SETTING_KEY.'.lastTest';
+        if ($r === null) {
+            $this->settings->remove($key);
+        } else {
+            $this->settings->set($key, Arr::only($r, ['ok', 'error']) + ['at' => Carbon::now()->toIso8601String()]);
+        }
     }
 }

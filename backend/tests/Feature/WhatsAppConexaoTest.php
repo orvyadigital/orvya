@@ -57,7 +57,7 @@ class WhatsAppConexaoTest extends TestCase
         Http::fake(['*/oauth/access_token*' => Http::response(['access_token' => 'token-do-aplicativo'])]);
         $sa = $this->createSuperAdmin();
         $body = ['appId' => self::APP_ID, 'configId' => self::CONFIG_ID, 'appSecret' => $this->appSecret, 'transcriptionKey' => 'sk-teste-abcd', 'release' => 'OFF', 'tenantIds' => []];
-        $r = $sa['client']->put('/superadmin/integrations/whatsapp', $body)->assertOk();
+        $r = $sa['client']->put('/superadmin/integrations/whatsapp', $body)->assertOk()->assertJsonPath('lastTest.ok', true);
         $this->assertStringNotContainsString($this->appSecret, (string) $r->getContent());
         $this->assertStringNotContainsString('sk-teste-abcd', (string) $r->getContent());
         $sa['client']->get('/superadmin/integrations')->assertOk()->assertJsonPath('whatsapp.configured', true)->assertJsonPath('whatsapp.secretMasked', '••••cdef')->assertJsonPath('whatsapp.transcriptionMasked', '••••abcd');

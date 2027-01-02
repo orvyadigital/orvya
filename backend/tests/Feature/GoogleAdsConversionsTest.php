@@ -236,6 +236,20 @@ class GoogleAdsConversionsTest extends TestCase
         $this->assertTrue($again->json('google.hasServiceAccount'));
     }
 
+    public function test_outro_cliente_oauth_pede_o_segredo_e_o_token_dele(): void
+    {
+        $sa = $this->createSuperAdmin()['client'];
+        $put = static fn (array $google) => $sa->put('/superadmin/integrations/ads-conversions', ['policyPublishedAt' => '2026-11-18', 'google' => $google + [
+            'enabled' => true, 'mode' => 'API', 'customerId' => self::CUSTOMER, 'authType' => 'OAUTH', 'oauthClientId' => 'cliente-a', 'actions' => self::ACTIONS,
+        ]]);
+        $secrets = ['oauthClientSecret' => 'segredo-de-teste', 'oauthRefreshToken' => 'token-de-teste'];
+        $put($secrets)->assertOk()->assertJsonPath('google.apiReady', true);
+        app(ConversionSettings::class)->saveGoogleTest(['ok' => true, 'at' => '2027-01-02T12:00:00Z']);
+        $put(['oauthClientId' => 'cliente-b'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'google.oauthClientSecret');
+        $put([])->assertOk()->assertJsonPath('google.lastTest.ok', true);
+        $put(['oauthClientId' => 'cliente-b'] + $secrets)->assertOk()->assertJsonPath('google.lastTest', null);
+    }
+
     public function test_espera_6_horas_do_clique_e_envia_com_o_token_da_conta_de_servico(): void
     {
         $this->googleApi();
