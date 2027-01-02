@@ -9,7 +9,7 @@ use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
 use App\Models\Matter;
 
-/** Apensos: vincula e desvincula o processo filho ao pai, barrando ciclos. */
+/** Apensos: vincula e desvincula o processo filho ao pai, barrando ciclos e a troca do pai sem desapensar. */
 class MatterAttachments
 {
     public function __construct(
@@ -35,6 +35,14 @@ class MatterAttachments
                 throw Errors::rule('MATTER_ATTACH_CYCLE', 'Este processo já está apensado a este.');
             }
             $cursor = Matter::query()->where('id', $cursor)->first(['parentMatterId'])?->parentMatterId;
+        }
+        $current = Js::truthy($child->parentMatterId) && $child->parentMatterId !== $parentId
+            ? Matter::query()->where('id', $child->parentMatterId)->whereNull('deletedAt')->first()
+            : null;
+        if ($current) {
+            throw Errors::rule('MATTER_ALREADY_ATTACHED', Permissions::canViewMatter(Ctx::member(), $current)
+                ? "Este processo já está apensado a “{$current->title}”. Desapense-o antes."
+                : 'Este processo já está apensado a um processo restrito. Peça a quem tem acesso a ele para desapensar.');
         }
         MatterRows::updateMatter($childId, ['parentMatterId' => $parentId]);
         $this->audit->log(['action' => 'matter.attach', 'entity' => 'Matter', 'entityId' => $childId, 'before' => ['parentMatterId' => $child->parentMatterId], 'after' => ['parentMatterId' => $parentId]]);

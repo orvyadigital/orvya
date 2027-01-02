@@ -388,6 +388,17 @@ class MattersTest extends TestCase
         $seen = collect($other['client']->post('/matters/search', ['status' => 'ALL'])->json('items'));
         $this->assertSame(0, $seen->firstWhere('id', $aId)['attachedCount']);
         $this->assertNull($seen->firstWhere('id', $m3['matter']['id'])['parentMatterId']);
+
+        // Já apensado, não troca de principal sem avisar; quem não vê o principal não fica sabendo qual é.
+        $title = Matter::admin()->find($bId)->title;
+        $refused = $c->post("/matters/$aId/attach", ['childId' => $m3['matter']['id']])->assertStatus(422)->assertJsonPath('error.code', 'MATTER_ALREADY_ATTACHED');
+        $this->assertStringContainsString($title, $refused->json('error.message'));
+        $own = ['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => 'Do colega', 'responsibleId' => $other['user']->id, 'createdById' => $other['user']->id];
+        $ownId = Matter::admin()->create($own)->id;
+        Matter::admin()->where('id', $m3['matter']['id'])->update(['responsibleId' => $other['user']->id]);
+        $refused = $other['client']->post("/matters/$ownId/attach", ['childId' => $m3['matter']['id']])->assertStatus(422);
+        $this->assertStringNotContainsString($title, $refused->json('error.message'));
+        $this->assertSame($bId, Matter::admin()->find($m3['matter']['id'])->parentMatterId);
     }
 
     public function test_marca_importante_segue_edicao_e_parte_nao_passa_a_contato_excluido(): void
