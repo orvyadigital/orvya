@@ -342,7 +342,7 @@ class IntegrationsOverviewService
         $v = app(ConversionSettings::class)->view();
         $google = 'Google Ads ('.($v['google']['mode'] === 'API' ? 'Data Manager API' : 'arquivo').')';
         $on = array_keys(array_filter([$google => $v['google']['enabled'], 'Meta' => $v['meta']['enabled'], 'Microsoft Ads' => $v['microsoft']['enabled']]));
-        $state = $on === [] || ! $v['policyPublishedAt'] ? 'off' : 'ok';
+        $state = $on === [] || ! $v['policyPublishedAt'] ? 'off' : 'active';
         $label = $state === 'off' ? 'Desligada' : 'Ligada';
 
         return self::item('ads-conversions', ...self::NAMES['ads-conversions'], state: $state, stateLabel: $label, detail: $on === [] ? 'Nenhuma plataforma ligada' : implode(', ', $on), source: 'db', sourceLabel: 'Painel', lastTest: null, testable: false, toggle: null);

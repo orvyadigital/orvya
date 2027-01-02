@@ -282,6 +282,10 @@ class MarketingTest extends TestCase
             $this->assertTrue($ok->json('meta.hasToken'));
             $this->assertStringNotContainsString('segredo', (string) $ok->getContent());
             $this->assertStringNotContainsString('senha-do-arquivo', (string) $ok->getContent());
+            // Em Integrações e no Painel, a conversão ligada aparece como ligada.
+            $this->assertSame('active', collect($sa['client']->get('/superadmin/integrations/overview')->assertOk()->json('items'))->firstWhere('key', 'ads-conversions')['state']);
+            $painel = $this->createSuperAdmin('SUPER_ADMIN', ['PLATFORM'])['client']->get('/superadmin/dashboard')->assertOk();
+            $this->assertSame('ok', collect($painel->json('integrations'))->firstWhere('key', 'ads-conversions')['status']);
         } finally {
             app(SettingsService::class)->set(ConversionSettings::KEY, []);
             app(SettingsService::class)->invalidate(ConversionSettings::KEY);
