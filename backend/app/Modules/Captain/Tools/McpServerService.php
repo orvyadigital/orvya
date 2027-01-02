@@ -226,7 +226,7 @@ class McpServerService
             }
             // Mudou o que a ferramenta faz ou recebe: o aval anterior não vale para a nova versão.
             $changed = $existing->description !== $data['description']
-                || json_encode($existing->inputSchema) !== json_encode($data['inputSchema'])
+                || json_encode(self::sorted($existing->inputSchema)) !== json_encode(self::sorted($data['inputSchema']))
                 || $existing->readOnly !== $data['readOnly'];
             $existing->update($changed ? [...$data, 'approved' => false] : $data);
         }
@@ -234,6 +234,22 @@ class McpServerService
         $server->update(['status' => 'ACTIVE', 'lastError' => null, 'lastCheckedAt' => Carbon::now()]);
 
         return [...self::view($server->refresh(), ...$this->counts($server->id)), 'items' => $this->tools($server->id)];
+    }
+
+    /** O esquema com as chaves em ordem, para comparar: o banco guarda as chaves em outra ordem, e `{}` chega como lista. */
+    private static function sorted(mixed $schema): mixed
+    {
+        if ($schema instanceof \stdClass) {
+            $schema = (array) $schema;
+        }
+        if (! is_array($schema)) {
+            return $schema;
+        }
+        if (! array_is_list($schema)) {
+            ksort($schema, SORT_STRING);
+        }
+
+        return array_map(self::sorted(...), $schema);
     }
 
     /** @return list<array<string, mixed>> */

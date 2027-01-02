@@ -600,6 +600,24 @@ class CaptainToolsTest extends TestCase
         $this->assertFalse($atual['readOnly']);
     }
 
+    public function test_reler_o_servidor_mantem_o_aval_da_ferramenta_que_nao_mudou(): void
+    {
+        [$t, $assistantId] = $this->office();
+        $schema = ['type' => 'object', 'properties' => ['nome' => ['type' => 'string', 'description' => 'Nome do cliente'], 'filtro' => (object) []], 'required' => ['nome', 'filtro']];
+        $answers = static fn (array $schema) => static fn ($request) => Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => $request->data()['method'] === 'initialize'
+            ? ['protocolVersion' => '2025-06-18']
+            : ['tools' => [['name' => 'buscar_cliente', 'description' => 'Busca um cliente.', 'inputSchema' => $schema]]]]);
+        Http::fake(['ferramenta.teste/mcp' => $answers($schema), 'ferramenta.teste/novo' => $answers([...$schema, 'required' => ['nome']])]);
+        $server = $t['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'Exemplo', 'url' => 'https://ferramenta.teste/mcp'])->assertStatus(201)->json();
+        $t['client']->patch('/captain/tools/mcp/tools/'.$server['items'][0]['id'], ['approved' => true])->assertOk();
+
+        $t['client']->post('/captain/tools/mcp/'.$server['id'].'/refresh', [])->assertOk()->assertJsonPath('status', 'ACTIVE')->assertJsonPath('approvedTools', 1);
+
+        // Um parâmetro a menos já é outra ferramenta.
+        CaptainMcpServer::query()->where('id', $server['id'])->update(['url' => 'https://ferramenta.teste/novo']);
+        $t['client']->post('/captain/tools/mcp/'.$server['id'].'/refresh', [])->assertOk()->assertJsonPath('status', 'ACTIVE')->assertJsonPath('approvedTools', 0);
+    }
+
     public function test_resposta_vazia_do_servidor_nao_apaga_as_ferramentas(): void
     {
         [$t, $assistantId] = $this->office();
