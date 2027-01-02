@@ -386,7 +386,7 @@ class ConnectionService
             $this->limits->whatsappLock($c->tenantId);
             $row = WhatsAppConnection::query()->where('id', $c->id)->lockForUpdate()->first(['id', 'status']) ?? throw Errors::notFound('Número não encontrado.');
             if ($row->status !== 'DISCONNECTED') {
-                throw Errors::conflict('WHATSAPP_CONNECTED', 'Desconecte o número antes de excluir a caixa de entrada.');
+                throw Errors::conflict('WHATSAPP_CONNECTED', 'Desconecte o número antes de excluir as conversas.');
             }
             $conversations = WhatsAppConversation::query()->where('connectionId', $c->id)->pluck('id')->all();
             $q = WhatsAppMessage::query()->whereIn('conversationId', WhatsAppConversation::query()->where('connectionId', $c->id)->select('id'));

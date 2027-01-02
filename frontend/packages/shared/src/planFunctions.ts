@@ -94,9 +94,8 @@ export const PLAN_FUNCTION_GROUPS: PlanFunctionGroup[] = [
     functions: [
       {
         key: 'whatsapp',
-        label: 'WhatsApp na Caixa de entrada',
-        description:
-          'Conversas do WhatsApp do escritório na Caixa de entrada, com o limite de números do plano.',
+        label: 'Conversas pelo WhatsApp',
+        description: 'Conversas do WhatsApp do escritório no Orvya, com o limite de números do plano.',
       },
     ],
   },

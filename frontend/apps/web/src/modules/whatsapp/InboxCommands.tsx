@@ -287,7 +287,7 @@ export function InboxCommandsProvider({
       {children}
       {dialog?.kind === 'commands' && (
         <Palette
-          title="Comandos da caixa de entrada"
+          title="Comandos das conversas"
           placeholder="Procurar um comando ou uma conversa"
           options={(term) => [
             ...match(actions(), term),

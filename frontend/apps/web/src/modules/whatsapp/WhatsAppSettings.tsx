@@ -181,7 +181,7 @@ function ConnectionCard({
   });
   const erase = useMutation({
     mutationFn: () => api.del(`/whatsapp/connections/${c.id}/inbox`),
-    onSuccess: () => toast.success('Caixa de entrada excluída.'),
+    onSuccess: () => toast.success('Conversas excluídas.'),
     onError: (e) => toast.error(errorMessage(e)),
     // Também na falha: outra pessoa pode ter excluído ou conectado o número antes.
     onSettled: () => qc.invalidateQueries({ queryKey: keys.all }),
@@ -222,19 +222,19 @@ function ConnectionCard({
           {live && <span className="sr-only">{status}</span>}
           {!live && (
             <CircleIconButton
-              label={`Excluir caixa de entrada de ${c.name}`}
-              title="Excluir caixa de entrada"
+              label={`Excluir conversas de ${c.name}`}
+              title="Excluir conversas"
               size="icon-xs"
               className="text-destructive!"
               loading={erase.isPending}
               onClick={async () => {
                 if (
                   await confirm({
-                    title: `Excluir a caixa de entrada de ${c.name}?`,
+                    title: `Excluir as conversas de ${c.name}?`,
                     message: `Todas as conversas de ${c.displayPhone} são apagadas do Orvya para todo o escritório, com as mensagens e os arquivos. Os contatos e os processos continuam${phone ? ', e no celular nada muda' : ''}.`,
                     warning: 'Não dá para desfazer nem recuperar as conversas depois.',
                     typeToConfirm: 'EXCLUIR',
-                    confirmLabel: 'Excluir caixa de entrada',
+                    confirmLabel: 'Excluir conversas',
                     danger: true,
                   })
                 )
