@@ -127,9 +127,9 @@ function Where() {
   );
 }
 
-function open(path: string, get: (path: string, query?: unknown) => unknown) {
+function open(path: string, get: (path: string, query?: unknown) => unknown, status: object = STATUS) {
   vi.spyOn(api, 'get').mockImplementation(async (p: string, q?: unknown) => {
-    if (p === '/captain/status') return STATUS as never;
+    if (p === '/captain/status') return status as never;
     if (p === '/captain/chat/config') return CONFIG as never;
     const value = get(p, q);
     if (value instanceof Error) throw value;
@@ -381,6 +381,37 @@ it('abre a conversa guardada, salva a minuta nos documentos, refaz a última res
   fireEvent.click(within(dialog).getByRole('button', { name: 'Excluir' }));
   await waitFor(() => expect(del).toHaveBeenCalledWith('/captain/chats/c1'));
   await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain'));
+});
+
+it('com os créditos no fim, a alteração já pedida ainda pode ser autorizada', async () => {
+  const messages = [
+    msg({ id: 'm-u', role: 'USER', content: 'Crie o prazo da contestação' }),
+    msg({
+      id: 'm-a',
+      parts: [
+        {
+          type: 'tool',
+          name: 'criar_atividade',
+          label: 'Preparando a alteração',
+          summary: null,
+          approval: { state: 'requested', runId: 'r1', callId: 't1', title: 'Criar prazo', changes: [] },
+        },
+      ],
+    }),
+  ];
+  const get = (p: string) =>
+    p === '/captain/chats' ? [chat()] : p === '/captain/chats/c1' ? { chat: chat(), messages } : undefined;
+  const allow = async () => (await screen.findByRole('button', { name: 'Pode fazer' })) as HTMLButtonElement;
+  const spent = { ...STATUS, canUse: false, reason: 'Os créditos do Orvya IA deste mês acabaram.' };
+
+  open('/app/captain/c1', get, { ...spent, canDecide: true });
+  expect(await screen.findByText(spent.reason)).toBeTruthy();
+  expect((await allow()).disabled).toBe(false);
+  cleanup();
+  // Quem o escritório não deixa usar também não autoriza.
+  open('/app/captain/c1', get, { ...spent, canDecide: false });
+  expect(await screen.findByText(spent.reason)).toBeTruthy();
+  expect((await allow()).disabled).toBe(true);
 });
 
 it('renomeia a conversa aberta pela lista ou pelo cabeçalho, com um campo só e já focado', async () => {

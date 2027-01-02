@@ -38,6 +38,8 @@ export interface CaptainStatus {
   chatgptEnabled?: boolean;
   ready?: boolean;
   canUse?: boolean;
+  /** Pode autorizar uma alteração já pedida: o fim dos créditos não impede. */
+  canDecide?: boolean;
   features?: Record<CaptainFeature, boolean>;
   credits?: CaptainCredits;
   /** A triagem automática das publicações parou até o mês seguinte: acabou a parte dos créditos que ela pode usar. */
@@ -161,7 +163,14 @@ export function useCaptainFeature(feature: CaptainFeature) {
   const q = useCaptainStatus();
   const s = q.data;
   const visible = !!s?.available && !!s.features?.[feature];
-  return { visible, usable: visible && !!s?.ready && !!s?.canUse, reason: s?.reason ?? null, status: s };
+  const ready = visible && !!s?.ready;
+  return {
+    visible,
+    usable: ready && !!s?.canUse,
+    canDecide: ready && !!(s?.canDecide ?? s?.canUse),
+    reason: s?.reason ?? null,
+    status: s,
+  };
 }
 
 /**

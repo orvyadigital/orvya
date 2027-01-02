@@ -1348,7 +1348,7 @@ export default function CaptainChat({
                     skill={skillOf(n)}
                     onAsk={!answering && feature.usable ? ask : undefined}
                     onRegenerate={!answering && feature.usable ? regenerate : undefined}
-                    onDecide={!answering && feature.usable ? (d) => decide(message.id, d) : undefined}
+                    onDecide={!answering && feature.canDecide ? (d) => decide(message.id, d) : undefined}
                   />
                 )}
               </Fragment>

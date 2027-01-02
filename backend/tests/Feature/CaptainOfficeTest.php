@@ -567,6 +567,10 @@ class CaptainOfficeTest extends TestCase
         $this->assertEquals([0, true, true, false], [$status->json('credits.left'), $status->json('credits.low'), $status->json('credits.blocked'), $status->json('canUse')]);
         $this->assertStringContainsString('créditos do Orvya IA deste mês acabaram', (string) $status->json('reason'));
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'd'])->assertStatus(402);
+        // A alteração já pedida ainda pode ser autorizada, menos por quem o escritório não deixa usar.
+        $this->assertTrue($status->json('canDecide'));
+        $t['client']->put('/captain/account', ['members' => 'ADMINS'])->assertOk();
+        $this->assertFalse($this->addMember($t['tenant']->id, 'SUPERVISED_LAWYER')['client']->get('/captain/status')->assertOk()->json('canDecide'));
 
         // O custo real vira crédito pelo câmbio, com a margem, dividido pelo valor do crédito.
         $sa['client']->put('/superadmin/captain/offices/policy', ['defaultCredits' => 1000, 'credit' => ['valueCents' => 1, 'marginPct' => 0, 'usdBrl' => 5, 'minPerQuestion' => 0]])->assertOk();

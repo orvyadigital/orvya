@@ -202,6 +202,8 @@ class OfficeAccountService
             'chatgptEnabled' => $this->chatgpt->available(),
             'ready' => $ready || $personal,
             'canUse' => $allowed && ! $credits['blocked'],
+            // Autorizar o que já foi pedido não cobra de novo: o fim dos créditos não impede.
+            'canDecide' => $allowed,
             'features' => self::features($a),
             'credits' => $credits,
             'triagePaused' => $ready && $this->triagePaused($tenantId, $a),
