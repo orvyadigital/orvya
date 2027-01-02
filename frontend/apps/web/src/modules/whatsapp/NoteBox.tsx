@@ -64,7 +64,7 @@ export function NoteBox({ conversationId: id, active }: { conversationId: string
           <Inserters
             box="note"
             pinned={['emoji']}
-            items={[
+            more={[
               {
                 key: 'emoji',
                 label: 'Emojis',

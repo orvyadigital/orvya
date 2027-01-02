@@ -89,7 +89,7 @@ A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`
 
 **Visualizador** (`MediaViewer.tsx`): foto, vídeo, PDF e Word abrem na tela inteira, com responder, encaminhar, ir para a mensagem e baixar. As setas passam pelas fotos e vídeos já carregados na conversa. O que não tem prévia é baixado. O PDF de até 5 MB mostra o alto da primeira página no balão.
 
-**Caixa de texto** (`Composer.tsx`, `.wa-foot` em `whatsapp.css`): o campo em cima e, embaixo, o + ("Mais opções") com os comandos (Ctrl+K) e todas as inserções, e as que a pessoa fixou (`Inserters.tsx`; o alfinete fixa e tira, e a escolha fica no navegador), o microfone e o enviar, com as opções de enviar e fechar e de enviar e adiar. Essas duas só agem depois de a mensagem sair. O cartão em volta troca entre a resposta e a nota interna sem perder o que foi escrito em cada uma.
+**Caixa de texto** (`Composer.tsx`, `.wa-foot` em `whatsapp.css`): o campo em cima e, embaixo, o + ("Adicionar") com os anexos, os botões que a pessoa fixou e o "…" ("Mais ações") com os comandos (Ctrl+K) e o resto (`Inserters.tsx`; o alfinete fixa e tira, e a escolha fica no navegador), o microfone e o enviar, com as opções de enviar e fechar e de enviar e adiar. Essas duas só agem depois de a mensagem sair. O cartão em volta troca entre a resposta e a nota interna sem perder o que foi escrito em cada uma.
 
 **Enviar arquivos** (`SendStage.tsx`): anexar, colar ou arrastar para qualquer ponto da conversa abre a tela que a cobre abaixo do cabeçalho. Cada arquivo sai em uma mensagem, com a própria legenda; o texto que estava na caixa vira a do primeiro. Descartar pede confirmação e mantém esse texto.
 

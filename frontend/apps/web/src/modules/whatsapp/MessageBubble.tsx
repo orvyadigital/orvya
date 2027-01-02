@@ -7,7 +7,7 @@ import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { canViewDocument } from '@/components/document-viewer';
 import { api, errorMessage } from '@/lib/api';
 import { keys, type Message } from './api';
-import { AttachIcon } from './AttachIcon';
+import { AudioIcon } from './AudioIcon';
 import { AudioPlayer } from './AudioPlayer';
 import { Bubble } from './Bubble';
 import { ContactAvatar, NameAvatar, type AvatarOf } from './ContactAvatar';
@@ -423,7 +423,7 @@ export function MessageBubble({
   const avatar =
     message.type === 'audio' ? (
       <span className="wa-audio-file">
-        <AttachIcon name="audio" />
+        <AudioIcon />
       </span>
     ) : !mine ? (
       <ContactAvatar conversation={author ?? contact} size="audio" />

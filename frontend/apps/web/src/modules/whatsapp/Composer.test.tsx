@@ -104,20 +104,21 @@ async function setup(canSuggest = false, stage?: HTMLElement, onSentThen = vi.fn
 }
 
 /** O menu do Radix abre no pointerdown, que o jsdom não completa: pelo teclado, é o mesmo caminho. */
-const openMore = () =>
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Mais opções' }), { key: 'Enter' });
+const openMenu = (name: 'Adicionar' | 'Mais ações') =>
+  fireEvent.keyDown(screen.getByRole('button', { name }), { key: 'Enter' });
 
 it('as ferramentas ficam embaixo do campo e, à direita, o enviar; com texto, a voz espera', async () => {
   const { type } = await setup(true);
   const button = (name: string) => screen.getByRole('button', { name });
   const area = (name: string) =>
     button(name).closest('[data-composer-area]')?.getAttribute('data-composer-area');
-  for (const name of ['Emojis', 'Anexar arquivo', 'Sugerir resposta', 'Mais opções'])
+  for (const name of ['Adicionar', 'Emojis', 'Documento', 'Sugerir resposta', 'Mais ações'])
     expect(area(name)).toBe('tools');
   for (const name of ['Gravar mensagem de voz', 'Enviar']) expect(area(name)).toBe('submit');
-  // O + vem sempre primeiro.
+  // O + vem sempre primeiro, e o "…", por último.
   const tools = document.querySelectorAll('[data-composer-area="tools"] button');
-  expect(tools[0]).toBe(button('Mais opções'));
+  expect(tools[0]).toBe(button('Adicionar'));
+  expect(tools[tools.length - 1]).toBe(button('Mais ações'));
   expect(button('Enviar').hasAttribute('disabled')).toBe(true);
   type('Olá');
   expect(button('Enviar').hasAttribute('disabled')).toBe(false);
@@ -324,28 +325,25 @@ it('o botão do Orvya IA some quando a pessoa começa a digitar e volta com a ca
 
 it('as dicas dos botões são as do app, não as do navegador', async () => {
   await setup(true);
-  for (const name of ['Anexar arquivo', 'Emojis', 'Sugerir resposta', 'Gravar mensagem de voz'])
+  for (const name of ['Documento', 'Emojis', 'Sugerir resposta', 'Gravar mensagem de voz'])
     expect(screen.getByRole('button', { name }).hasAttribute('title')).toBe(false);
   fireEvent.focus(screen.getByRole('button', { name: 'Emojis' }));
   expect((await screen.findByRole('tooltip')).textContent).toContain('Emojis');
 });
 
-it('o Mais opções traz todas as inserções, e o alfinete põe e tira cada uma da barra', async () => {
+it('o Adicionar traz os anexos, o Mais ações, o resto, e o alfinete põe e tira cada uma da barra', async () => {
   await setup();
   for (const name of ['Comandos', 'Resposta rápida'])
     expect(screen.queryByRole('button', { name })).toBeNull();
-  openMore();
-  await screen.findByRole('menuitem', { name: 'Anexar arquivo' });
-  expect(screen.getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'))).toEqual([
-    'Comandos',
-    'Resposta rápida',
-    'Emojis',
-    'Anexar arquivo',
-    'Fotos e vídeos',
-    'Áudio',
-    'Documento do Orvya',
-    'Enviar modelo',
-  ]);
+  const options = () => screen.getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'));
+  openMenu('Adicionar');
+  await screen.findByRole('menuitem', { name: 'Documento' });
+  expect(options()).toEqual(['Documento', 'Documento do Orvya', 'Fotos e vídeos', 'Áudio']);
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  openMenu('Mais ações');
+  await screen.findByRole('menuitem', { name: 'Comandos' });
+  expect(options()).toEqual(['Comandos', 'Resposta rápida', 'Emojis', 'Enviar modelo']);
   const pin = (name: string) => screen.getByRole('button', { name, hidden: true });
   fireEvent.click(pin('Fixar Resposta rápida na barra'));
   fireEvent.click(pin('Tirar Emojis da barra'));
@@ -361,7 +359,7 @@ it('o Mais opções traz todas as inserções, e o alfinete põe e tira cada uma
   ]);
 });
 
-it('anexa um documento do Orvya pelo Mais opções e manda o texto junto, sem passar o arquivo pelo navegador', async () => {
+it('anexa um documento do Orvya pelo Adicionar e manda o texto junto, sem passar o arquivo pelo navegador', async () => {
   const doc = (id: string, description: string, extra = {}) => ({
     id,
     description,
@@ -381,7 +379,7 @@ it('anexa um documento do Orvya pelo Mais opções e manda o texto junto, sem pa
       : REPLIES) as never);
   const { type, post, sent } = await setup();
   type('Segue a procuração');
-  openMore();
+  openMenu('Adicionar');
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Documento do Orvya' }));
   // O link não tem arquivo para enviar.
   const link = await screen.findByRole('checkbox', { name: 'Selecionar Pasta na nuvem' });

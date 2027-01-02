@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Icon, IconButton } from '@orvya/ui';
+import { Icon, IconButton, SYMBOL_PATHS } from '@orvya/ui';
+import type { IconName } from '@orvya/ui/icons';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,7 +10,8 @@ import {
 import { PinIcon } from '@/components/PinIcon';
 import { useInboxCommands } from './InboxCommands';
 
-/** O que a caixa sabe pôr na mensagem ou na nota: um botão na barra, quando fixado, e uma opção do "Mais opções", sempre. */
+/** O que a caixa sabe pôr na mensagem ou na nota: um botão na barra, quando fixado, e uma opção
+ *  do "Adicionar" ou do "Mais ações", sempre. */
 export interface Inserter {
   key: string;
   label: string;
@@ -21,18 +23,24 @@ export interface Inserter {
   expanded?: boolean;
   /** Falta conectar a conta: o clique leva até lá. */
   locked?: boolean;
-  /** Onde o painel se prende: no botão fixado ou, sem ele, no "Mais opções". */
+  /** Onde o painel se prende: no botão fixado ou, sem ele, no botão da lista. */
   anchor?: RefObject<HTMLSpanElement | null>;
 }
 
-/** Desenhos que o catálogo não tem: o marcador (resposta rápida) e as barras do som (áudio). */
+/** Desenhos que o catálogo não tem: o marcador (resposta rápida), as barras do som (áudio) e o símbolo do Orvya. */
 const GLYPHS = {
   bookmark: 'M7 3h10a2 2 0 0 1 2 2v16l-7-3-7 3V5a2 2 0 0 1 2-2z',
   sound: 'M3 10h2v4H3zM7 6h2v12H7zM11 3h2v18h-2zM15 7h2v10h-2zM19 10h2v4h-2z',
+  orvya: SYMBOL_PATHS.join(''),
 };
 export const Glyph = ({ name }: { name: keyof typeof GLYPHS }) => (
   <span aria-hidden data-symbol={name} className="app-icon">
-    <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
+    <svg
+      viewBox={name === 'orvya' ? '-228 -217 2595 2600' : '0 0 24 24'}
+      fill="currentColor"
+      fillRule="evenodd"
+      focusable="false"
+    >
       <path d={GLYPHS[name]} />
     </svg>
   </span>
@@ -60,97 +68,120 @@ function usePins(storageKey: string, initial: readonly string[]) {
   return [pins, toggle] as const;
 }
 
+/** Lista de um botão da barra. Na linha sob o mouse, o alfinete põe ou tira a opção da barra. */
+function InserterMenu({
+  label,
+  icon,
+  items,
+  pins,
+  onPin,
+}: {
+  label: string;
+  icon: IconName;
+  items: Inserter[];
+  pins: readonly string[];
+  onPin: (key: string) => void;
+}) {
+  /** A opção escolhida corre depois de o menu sair: o foco é do que ela abre. */
+  const chosen = useRef<(() => void) | null>(null);
+  const loose = items.find((item) => item.anchor && !pins.includes(item.key));
+  if (!items.length) return null;
+  return (
+    <span ref={loose?.anchor} className="inline-flex">
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <IconButton label={label} size="icon-xs" className="no-fill wa-mini-button">
+            <Icon name={icon} />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          side="top"
+          collisionPadding={8}
+          className="wa-attach wa-inserters"
+          onCloseAutoFocus={(e) => {
+            const run = chosen.current;
+            chosen.current = null;
+            if (!run) return;
+            e.preventDefault();
+            run();
+          }}
+        >
+          {items.map((item) => {
+            const on = pins.includes(item.key);
+            const pinLabel = on ? `Tirar ${item.label} da barra` : `Fixar ${item.label} na barra`;
+            return (
+              <DropdownMenuItem
+                key={item.key}
+                aria-label={item.label}
+                aria-description={`${on ? 'Fixado na barra' : 'Fora da barra'}. A seta para a direita muda.`}
+                disabled={item.disabled}
+                onSelect={() => {
+                  chosen.current = item.run;
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'ArrowRight') return;
+                  e.preventDefault();
+                  onPin(item.key);
+                }}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+                {item.locked && <Icon name="lock" aria-label="Bloqueado" className="size-3!" />}
+                {/* O clique no alfinete não escolhe a opção nem fecha o menu. */}
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={pinLabel}
+                  title={pinLabel}
+                  aria-pressed={on}
+                  className="wa-pin-toggle"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onPointerUp={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onPin(item.key);
+                  }}
+                >
+                  <PinIcon pinned={on} />
+                </button>
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </span>
+  );
+}
+
 /**
- * Ferramentas da caixa: primeiro o + ("Mais opções"), com os comandos (Ctrl+K) e todas as inserções; depois, os botões fixados.
- * Na lista, o alfinete, que aparece com o mouse, põe ou tira cada um da barra.
+ * Ferramentas da caixa: primeiro o + ("Adicionar"), com o que vai anexado; depois, os botões fixados e, por último, o "…" ("Mais
+ * ações"), com os comandos (Ctrl+K) e o resto.
  */
 export function Inserters({
   box,
-  items: inserters,
+  add = [],
+  more,
   pinned,
 }: {
   /** A caixa a que os fixados pertencem. */
   box: 'reply' | 'note';
-  items: Inserter[];
+  /** Anexos; sem nenhum (a nota interna), o + não aparece. */
+  add?: Inserter[];
+  more: Inserter[];
   /** Fixados enquanto a pessoa não escolher. */
   pinned: readonly string[];
 }) {
   const commands = useInboxCommands();
-  const items: Inserter[] = [
-    { key: 'commands', label: 'Comandos', icon: <Icon name="bolt" />, run: commands.open },
-    ...inserters,
-  ];
   const [pins, toggle] = usePins(`orvya.whatsapp.pins.${box}`, pinned);
-  /** A opção escolhida corre depois de o menu sair: o foco é do que ela abre. */
-  const chosen = useRef<(() => void) | null>(null);
-  const loose = items.find((item) => item.anchor && !pins.includes(item.key));
+  const actions: Inserter[] = [
+    { key: 'commands', label: 'Comandos', icon: <Icon name="bolt" />, run: commands.open },
+    ...more,
+  ];
   return (
     <>
-      <span ref={loose?.anchor} className="inline-flex">
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <IconButton label="Mais opções" size="icon-xs" className="no-fill wa-mini-button">
-              <Icon name="plus" />
-            </IconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            side="top"
-            collisionPadding={8}
-            className="wa-attach wa-inserters"
-            onCloseAutoFocus={(e) => {
-              const run = chosen.current;
-              chosen.current = null;
-              if (!run) return;
-              e.preventDefault();
-              run();
-            }}
-          >
-            {items.map((item) => {
-              const on = pins.includes(item.key);
-              const pinLabel = on ? `Tirar ${item.label} da barra` : `Fixar ${item.label} na barra`;
-              return (
-                <DropdownMenuItem
-                  key={item.key}
-                  aria-label={item.label}
-                  aria-description={`${on ? 'Fixado na barra' : 'Fora da barra'}. A seta para a direita muda.`}
-                  disabled={item.disabled}
-                  onSelect={() => {
-                    chosen.current = item.run;
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key !== 'ArrowRight') return;
-                    e.preventDefault();
-                    toggle(item.key);
-                  }}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                  {item.locked && <Icon name="lock" aria-label="Bloqueado" className="size-3!" />}
-                  {/* O clique no alfinete não escolhe a opção nem fecha o menu. */}
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    aria-label={pinLabel}
-                    title={pinLabel}
-                    aria-pressed={on}
-                    className="wa-pin-toggle"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onPointerUp={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggle(item.key);
-                    }}
-                  >
-                    <PinIcon pinned={on} />
-                  </button>
-                </DropdownMenuItem>
-              );
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </span>
-      {items
+      <InserterMenu label="Adicionar" icon="plus" items={add} pins={pins} onPin={toggle} />
+      {[...add, ...actions]
         .filter((item) => pins.includes(item.key))
         .map((item) => (
           <span key={item.key} ref={item.anchor} className="inline-flex">
@@ -167,6 +198,7 @@ export function Inserters({
             </IconButton>
           </span>
         ))}
+      <InserterMenu label="Mais ações" icon="ellipsis-h" items={actions} pins={pins} onPin={toggle} />
     </>
   );
 }

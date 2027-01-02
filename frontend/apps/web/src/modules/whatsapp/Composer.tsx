@@ -34,7 +34,6 @@ import {
 import { api, errorMessage } from '@/lib/api';
 import { AssistantLogo } from '@/modules/captain/brand';
 import type { ConversationDetail, Message, QuickReply } from './api';
-import { AttachIcon } from './AttachIcon';
 import { AudioPlayer } from './AudioPlayer';
 import { getDraft, setDraft, watchDraft } from './drafts';
 import { EmojiPicker } from './EmojiPicker';
@@ -382,42 +381,47 @@ function Box({
   const sources = useFileSources();
   const pickFrom = (source: (typeof sources)[number]) =>
     void source.pick({ multiple: true }).then((picked) => picked.length && attachments.add(picked));
-  const addOptions: MenuItem[] = [
+  const adders: Inserter[] = [
     {
+      key: 'attach',
       label: 'Documento',
-      icon: <AttachIcon name="document" />,
+      icon: <Icon name="paperclip" />,
       disabled: full,
-      onClick: attachments.openFileDialog,
+      run: attachments.openFileDialog,
     },
     {
-      label: 'Fotos e vídeos',
-      icon: <AttachIcon name="media" />,
-      disabled: full,
-      onClick: pick('image/*,video/*'),
-    },
-    {
-      label: 'Áudio',
-      icon: <AttachIcon name="audio" />,
-      disabled: full,
-      onClick: pick('audio/*'),
-    },
-    { separator: true },
-    {
+      key: 'document',
       label: 'Documento do Orvya',
-      icon: <AttachIcon name="orvya" />,
+      icon: <Glyph name="orvya" />,
       disabled: full,
-      onClick: () => setPickingDocuments(true),
+      run: () => setPickingDocuments(true),
     },
     ...sources.map((source) => ({
-      label: source.label,
+      key: `source:${source.label}`,
+      label: `Documento do ${source.label}`,
       icon: source.icon,
       locked: source.locked,
       disabled: full,
-      onClick: () => pickFrom(source),
+      run: () => pickFrom(source),
     })),
+    {
+      key: 'media',
+      label: 'Fotos e vídeos',
+      icon: <Icon name="image" />,
+      disabled: full,
+      run: pick('image/*,video/*'),
+    },
+    { key: 'audio', label: 'Áudio', icon: <Glyph name="sound" />, disabled: full, run: pick('audio/*') },
   ];
-
-  const inserters: Inserter[] = [
+  /** As mesmas opções no + da tela de envio. */
+  const addOptions: MenuItem[] = adders.map(({ label, icon, locked, disabled, run }) => ({
+    label,
+    icon,
+    locked,
+    disabled,
+    onClick: run,
+  }));
+  const actions: Inserter[] = [
     { key: 'replies', label: 'Resposta rápida', icon: <Glyph name="bookmark" />, run: quick.open },
     {
       key: 'emoji',
@@ -427,36 +431,6 @@ function Box({
       expanded: emoji,
       run: () => setEmoji((v) => !v),
     },
-    {
-      key: 'attach',
-      label: 'Anexar arquivo',
-      icon: <Icon name="paperclip" />,
-      disabled: full,
-      run: attachments.openFileDialog,
-    },
-    {
-      key: 'media',
-      label: 'Fotos e vídeos',
-      icon: <Icon name="image" />,
-      disabled: full,
-      run: pick('image/*,video/*'),
-    },
-    { key: 'audio', label: 'Áudio', icon: <Glyph name="sound" />, disabled: full, run: pick('audio/*') },
-    {
-      key: 'document',
-      label: 'Documento do Orvya',
-      icon: <Icon name="file-alt" />,
-      disabled: full,
-      run: () => setPickingDocuments(true),
-    },
-    ...sources.map((source) => ({
-      key: `source:${source.label}`,
-      label: source.label,
-      icon: source.icon,
-      locked: source.locked,
-      disabled: full,
-      run: () => pickFrom(source),
-    })),
     // Só com a caixa vazia: a sugestão é a mensagem inteira.
     ...(canSuggest && (!text.trim() || suggest.isPending)
       ? [
@@ -658,7 +632,7 @@ function Box({
           </div>
         </PromptInputBody>
         <PromptInputTools data-composer-area="tools">
-          <Inserters box="reply" pinned={PINNED} items={inserters} />
+          <Inserters box="reply" pinned={PINNED} add={adders} more={actions} />
         </PromptInputTools>
         <div data-composer-area="submit" className="flex items-center gap-1">
           {/* A voz vai sozinha: com texto na caixa, o microfone espera. */}
