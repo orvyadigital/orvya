@@ -139,6 +139,14 @@ it('um dígito a mais no telefone do DDD 55 é ignorado, e o DDI colado continua
   expect(masks.phone('(55) 45 3333-4444')).toBe('(45) 3333-4444');
 });
 
+it('o telefone digitado com o 55 do país na frente não perde algarismos', () => {
+  const type = (text: string) => [...text].reduce((value, digit) => masks.phone(value + digit), '');
+  expect(type('5545999998888')).toBe('(45) 99999-8888');
+  expect(type('554533334444')).toBe('(45) 3333-4444');
+  expect(type('55999998888')).toBe('(55) 99999-8888');
+  expect(type('559999988881')).toBe('(55) 99999-8888');
+});
+
 it('CNPJ alfanumérico: aceita letras, passa a maiúsculas e só dígitos no fim', () => {
   expect(masks.cnpj('12abc34501de35')).toBe('12.ABC.345/01DE-35');
   expect(masks.cnpj('12.abc.345/01de-3x')).toBe('12.ABC.345/01DE-3');

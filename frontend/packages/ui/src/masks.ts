@@ -47,12 +47,13 @@ function documentInText(v: string, ...patterns: RegExp[]) {
 }
 
 /**
- * Telefone colado com DDI (+55) ou prefixo de operadora (0): fica só DDD + número, com 8 ou 9 dígitos. No formato que o
- * campo escreveu, "(55) 99999-99991", o 55 é o DDD, e o dígito a mais sobra no fim, como nos outros.
+ * Telefone colado ou digitado com DDI (+55) ou prefixo de operadora (0): fica só DDD + número, com 8 ou 9 dígitos. No
+ * celular que o campo escreveu, "(55) 99999-99991", o 55 é o DDD, e o dígito a mais sobra no fim, como nos outros. Já em
+ * "(55) 45999-99888" não há celular começado em 4: o 55 digitado na frente é o do país.
  */
 function phoneDigits(v: string) {
   const d = digits(v).replace(/^0+/, '');
-  const typed = /^\d?\(\d{2,3}\)\d? \d{4,6}-\d{4,}$/.test(v);
+  const typed = /^\d?\(\d{2,3}\)\d? 9\d{3,5}-\d{4,}$/.test(v);
   return d.length > 11 && d.startsWith('55') && !typed ? d.slice(2) : d;
 }
 
