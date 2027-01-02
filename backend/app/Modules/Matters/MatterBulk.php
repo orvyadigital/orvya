@@ -5,6 +5,7 @@ namespace App\Modules\Matters;
 use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Core\Context\RequestCtx;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
@@ -153,8 +154,12 @@ class MatterBulk
                 $this->applyBulk($data['action'], $id, $data['params']);
                 $done++;
             } catch (Throwable $e) {
+                // Só o erro de regra foi escrito para a pessoa; o inesperado vai para o registro.
+                if (! $e instanceof AppError) {
+                    report($e);
+                }
                 $title = Matter::query()->where('id', $id)->value('title');
-                $errors[] = ['id' => $id] + ($title !== null ? ['title' => $title] : []) + ['message' => $e->getMessage()];
+                $errors[] = ['id' => $id] + ($title !== null ? ['title' => $title] : []) + ['message' => $e instanceof AppError ? $e->getMessage() : Errors::GENERIC_ERROR_MESSAGE];
             }
             try {
                 $job?->updateProgress((int) floor((($i + 1) / $total) * 100 + 0.5));

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\AppError;
+use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
 use App\Core\Shared\Matters;
 use App\Core\Shared\Validators;
@@ -34,11 +35,13 @@ use App\Models\StakeholderRole;
 use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\Tenant;
+use App\Modules\Matters\MatterWrites;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
+use RuntimeException;
 use Tests\TestCase;
 
 /** Porte de apps/api/test/matters.api.test.ts e dos casos de processos em list-bulk-actions, isolation, review e office-authorization. */
@@ -549,6 +552,18 @@ class MattersTest extends TestCase
         $this->assertSame([0, 1], [$out['done'], $out['failed']]);
         $this->assertSame($id, $out['errors'][0]['id']);
         $this->assertSame('ACTIVE', $c->get("/matters/$id")->json('status'));
+    }
+
+    public function test_lote_nao_devolve_o_texto_interno_de_uma_falha_inesperada(): void
+    {
+        $this->partialMock(MatterWrites::class, static fn ($m) => $m->shouldReceive('setImportant')->andThrow(new RuntimeException('SQLSTATE[40P01]: deadlock detected')));
+        $t = $this->createTenantWithOwner();
+        $m = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => 'Lote', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $jobs = $this->app->make(JobsService::class);
+        $jobId = $t['client']->post('/matters/bulk', ['action' => 'MARK_IMPORTANT', 'ids' => [$m->id]])->assertStatus(202)->json('jobId');
+        $out = $jobs->runNow('matters.bulk', $jobs->find($jobId)['data']);
+        $jobs->forget($jobId);
+        $this->assertSame([Errors::GENERIC_ERROR_MESSAGE], array_column($out['errors'], 'message'));
     }
 
     public function test_job_revalida_vinculo_e_ids_no_consumo(): void
