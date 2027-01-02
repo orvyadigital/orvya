@@ -220,14 +220,14 @@ export function People({
   const typed = isPhone(q) ? q : '';
   return (
     <>
-      <div className="px-3">
+      <div className="px-3 pt-3">
         <SearchBox
           value={q}
           onCommit={onSearch}
           autoFocus
           inputLabel="Pesquisar contato ou telefone"
           placeholder="Pesquisar nome ou número"
-          className="h-9 w-full [&_[data-field-frame]]:h-9 [&_input]:text-[13px]"
+          className="h-8 w-full [&_[data-field-frame]]:h-8 [&_input]:text-[13px]"
         />
       </div>
       {number}
@@ -271,7 +271,7 @@ export function People({
           <ErrorCard error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
           <div className="px-2 pt-2">
-            <Skeleton count={8} height={56} />
+            <Skeleton count={8} height={44} />
           </div>
         ) : !entries.length ? (
           !typed && (
@@ -358,7 +358,7 @@ function Dialpad({
   };
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-2.5">
-      <form className="px-3" onSubmit={submit}>
+      <form className="px-3 pt-3" onSubmit={submit}>
         <input
           type="tel"
           autoFocus
@@ -452,7 +452,7 @@ function PhoneRow({
 
 export const Face = ({ id, name }: { id: string; name: string | null }) => (
   <ContactAvatar
-    size="list"
+    size="small"
     conversation={{ id, contact: null, profileName: name, isGroup: false, photoAt: null }}
   />
 );

@@ -10,10 +10,9 @@ import { useMedia, useSeen } from './useMedia';
 const SIZE = {
   /** Nas caixas. */
   mini: { box: 'size-4', text: 'text-[10px]', icon: 'size-2.5!' },
-  /** Na lista e ao lado do balão. */
+  /** Nas listas, de conversas ou de pessoas, e ao lado do balão. */
   small: { box: 'size-6', text: 'text-sm', icon: 'size-3.5!' },
   header: { box: 'size-8', text: 'text-base', icon: 'size-4.5!' },
-  list: { box: 'size-10', text: 'text-lg', icon: 'size-5!' },
   card: { box: 'size-12', text: 'text-xl', icon: 'size-6!' },
   audio: { box: 'size-[55px]', text: 'text-2xl', icon: 'size-7!' },
   profile: { box: 'size-20', text: 'text-4xl', icon: 'size-9!' },

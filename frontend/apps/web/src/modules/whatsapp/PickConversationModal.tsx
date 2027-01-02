@@ -74,7 +74,7 @@ export function PickConversationModal({
         {failed ? (
           <ErrorCard error={failed.error} onRetry={() => void failed.refetch()} />
         ) : loading ? (
-          <Skeleton count={6} height={56} />
+          <Skeleton count={6} height={44} />
         ) : (
           <>
             {items.length > 0 && (
@@ -89,7 +89,7 @@ export function PickConversationModal({
                         disabled={waiting}
                         onClick={() => onPick(c)}
                       >
-                        <ContactAvatar size="list" conversation={c} />
+                        <ContactAvatar size="small" conversation={c} />
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="wa-new-name">{c.name}</span>
                           <span className="wa-new-detail">

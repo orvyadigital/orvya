@@ -118,7 +118,7 @@ export function MediaViewer({
       onClose={onClose}
       title={
         <span className="flex min-w-0 items-center gap-3">
-          <ContactAvatar conversation={conversation} size="list" />
+          <ContactAvatar conversation={conversation} />
           <span className="flex min-w-0 flex-col font-normal">
             <span className="truncate text-sm leading-5 font-medium">
               {who}

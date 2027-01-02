@@ -60,7 +60,7 @@ function List({ title, status, people }: { title: string; status: 'READ' | 'DELI
       {people.length ? (
         <ul className="m-0 list-none p-0">
           {people.map((p) => (
-            <li key={p.id} className="flex min-h-14 items-center gap-2.5 px-2 py-1.5">
+            <li key={p.id} className="flex min-h-11 items-center gap-2.5 px-2 py-1.5">
               <Face id={p.id} name={p.name} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="wa-new-name">{p.name}</span>

@@ -362,7 +362,7 @@ function Requests({ id }: { id: string }) {
     <Block title={items.length === 1 ? '1 pedido para entrar' : `${items.length} pedidos para entrar`}>
       <ul className="m-0 list-none px-3 py-0">
         {items.map((r) => (
-          <li key={r.id} className="flex min-h-14 items-center gap-2.5 px-2 py-1.5">
+          <li key={r.id} className="flex min-h-11 items-center gap-2.5 px-2 py-1.5">
             <Face id={r.id} name={r.name} />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="wa-new-name">{r.name}</span>
@@ -469,7 +469,7 @@ function Members({
             onCommit={setQ}
             inputLabel="Pesquisar membro"
             placeholder="Pesquisar membro"
-            className="h-9 w-full [&_[data-field-frame]]:h-9 [&_input]:text-[13px]"
+            className="h-8 w-full [&_[data-field-frame]]:h-8 [&_input]:text-[13px]"
           />
         </div>
       )}
@@ -487,7 +487,7 @@ function Members({
         {shown.map((p) => {
           const items = p.me ? [] : menu(p).filter((i) => !i.hidden);
           return (
-            <li key={p.id} className="flex min-h-14 items-center gap-2.5 rounded-control-md px-2 py-1.5">
+            <li key={p.id} className="flex min-h-11 items-center gap-2.5 rounded-control-md px-2 py-1.5">
               <Face id={p.id} name={p.me ? null : p.name} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="wa-new-name">{p.name}</span>

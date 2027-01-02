@@ -153,17 +153,17 @@
 
 /*
  * Nova conversa (NewConversationPanel.tsx), no lugar da lista: o layout do WhatsApp Business Web com as medidas da lista de
- * conversas (29/12/2026, pedido do dono): linhas de 56 px, foto de 40 px, nome de 14 px e detalhe de 13 px. Mudou lá
+ * conversas (29/12/2026, pedido do dono): linhas de 44 px, foto de 24 px, nome de 14 px e detalhe de 13 px. Mudou lá
  * (ConversationList.tsx)? Mude aqui.
  */
 .wa-new-row {
   display: flex;
   width: 100%;
   min-width: 0;
-  min-height: 56px;
+  min-height: 44px;
   align-items: center;
   gap: 10px;
-  padding: 6px 8px;
+  padding: 4px 8px;
   border: 0;
   border-radius: var(--identity-radius-control);
   background-color: transparent;
@@ -194,15 +194,19 @@
 }
 .wa-new-badge {
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: 24px;
+  height: 24px;
   flex: none;
   place-items: center;
   border-radius: 50%;
   background-color: var(--captain-button);
   color: var(--captain-on-button);
 }
-:is(.wa-new-badge, .wa-new-key) > .app-icon {
+/* No mesmo tamanho dos avatares da lista. */
+.wa-new-badge > .app-icon {
+  --icon-size: 14px;
+}
+.wa-new-key > .app-icon {
   /* O desenho sai com 20 px: a partir de 20, a moldura tem 4 px de margem (icons.css). */
   --icon-size: 24px;
 }
@@ -217,7 +221,7 @@
 /* O telefone digitado: a altura e a letra da pesquisa. */
 .wa-new-phone {
   width: 100%;
-  height: 36px;
+  height: 32px;
   padding: 0 12px;
   border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent);
   border-radius: var(--identity-radius-control);

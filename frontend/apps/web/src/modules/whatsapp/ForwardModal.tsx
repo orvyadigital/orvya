@@ -111,7 +111,7 @@ export function ForwardModal({
         {list.isError ? (
           <ErrorCard error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
-          <Skeleton count={6} height={56} />
+          <Skeleton count={6} height={44} />
         ) : !items.length ? (
           <EmptyState compact filtered={!!q} title="Nenhuma conversa encontrada" />
         ) : (
@@ -123,7 +123,7 @@ export function ForwardModal({
                 <li key={c.id}>
                   <label
                     className={cn(
-                      'flex min-h-14 min-w-0 items-center gap-2.5 rounded-control-md px-2 py-1.5',
+                      'flex min-h-11 min-w-0 items-center gap-2.5 rounded-control-md px-2 py-1.5',
                       reason ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-action-hover',
                     )}
                   >
@@ -133,7 +133,7 @@ export function ForwardModal({
                       aria-label={c.name}
                       onCheckedChange={() => toggle(c)}
                     />
-                    <ContactAvatar conversation={c} />
+                    <ContactAvatar conversation={c} size="small" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm">{c.name}</span>
                       <span className="block truncate text-xs text-muted-foreground">

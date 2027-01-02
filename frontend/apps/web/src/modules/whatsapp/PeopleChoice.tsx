@@ -26,7 +26,7 @@ export function ChosenPeople({ people }: { people: ReturnType<typeof usePeopleCh
     <div
       role="group"
       aria-label="Pessoas escolhidas"
-      className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto px-3 pb-2"
+      className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto px-3 pt-3"
     >
       {people.list.map((p) => {
         const name = p.contact?.name ?? p.phone;

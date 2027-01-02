@@ -139,7 +139,7 @@ export function ConversationList({
             onCommit={(q) => onState({ q })}
             inputLabel="Procurar conversa"
             placeholder="Nome ou telefone"
-            className="h-9 min-w-0 flex-1 [&_[data-field-frame]]:h-9 [&_input]:text-[13px]"
+            className="h-8 min-w-0 flex-1 [&_[data-field-frame]]:h-8 [&_input]:text-[13px]"
           />
         ) : (
           <h2 className="wa-title">{titleOf(state, summary)}</h2>
