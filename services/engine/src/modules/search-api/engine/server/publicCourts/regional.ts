@@ -252,7 +252,8 @@ export function parseRegionalHtml(
   const occurrences = new Map<string, number>();
   for (const { cells } of tableRows(html)) {
     const index = cells.findIndex((cell) => /^\d{2}\/\d{2}\/\d{4}/.test(htmlText(cell)));
-    if (index < 0) continue;
+    // Rótulo e valor da capa ("Data de distribuição" e a data), já lidos acima, não são andamento.
+    if (index < 0 || (index === 1 && cells.length === 2)) continue;
     const at = brDateTime(htmlText(cells[index]));
     const description = htmlText(cells[index + 1] ?? '');
     if (!at || !description) {

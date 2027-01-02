@@ -94,6 +94,22 @@ describe('parsers judiciais adaptados do repositório original', () => {
       ['Caio', 'Interessada', 'THIRD'],
     ]);
   });
+  it('TJSE: a data de distribuição da capa não conta como andamento ilegível', () => {
+    const line = (...cells: string[]) => `<tr>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`;
+    const read = (movements: string) =>
+      parseRegionalHtml(
+        `<table>${line('Processo:', '1000123-06.2022.8.26.0100')}${line('Classe:', 'Execução')}${line('Data de distribuição:', '10/05/2026')}</table><table>${movements}</table>`,
+        '10001230620228260100',
+        { court: 'TJSE' },
+      );
+    const process = read(line('24/05/2026 10:00', 'Conclusos') + line('10/05/2026 09:00', 'Distribuído'));
+    expect(process.movements.map((movement) => movement.description)).toEqual(['Conclusos', 'Distribuído']);
+    expect(process).toMatchObject({ filedAt: '2026-05-10', movementsComplete: true, partialReason: null });
+    // Andamento sem o texto continua contando.
+    expect(read(line('24/05/2026', 'Conclusos') + line('23/05/2026', ''))).toMatchObject({
+      movementsComplete: false, partialReason: '1 andamento sem data ou texto',
+    });
+  });
   it('preserva sequência, segundos e autoria dos atos do Projudi', () => {
     const p = parseProjudiDetail(fixture('projudi-detail-sintetico.html'), '00350000620258160021');
     expect(p.movements.length).toBeGreaterThan(0);
