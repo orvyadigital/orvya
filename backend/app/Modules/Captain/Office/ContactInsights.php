@@ -85,7 +85,7 @@ class ContactInsights
     {
         $contact = $this->contact($contactId);
         $data = $this->gather($contact);
-        $r = $this->account->run('matters', 'contact', OfficeTasks::COMMON."\n\n".self::PROMPT, [['role' => 'user', 'content' => implode("\n", $data['lines'])]], maxTokens: 4000);
+        $r = $this->account->run('matters', 'contact', OfficeTasks::COMMON."\n\n".self::PROMPT, [['role' => 'user', 'content' => implode("\n", $data['lines'])]], maxTokens: 8000);
         $topics = [];
         foreach ((array) (OfficeTasks::json($r['text'])['topicos'] ?? []) as $t) {
             if (! is_array($t)) {
