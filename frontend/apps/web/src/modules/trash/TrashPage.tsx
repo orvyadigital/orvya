@@ -6,8 +6,9 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
 import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
+import { invalidateActivities } from '@/modules/activities/api';
 
-export type TrashType = 'CONTACT' | 'MATTER' | 'CONSULTATION' | 'DOCUMENT';
+export type TrashType = 'CONTACT' | 'MATTER' | 'CONSULTATION' | 'DOCUMENT' | 'ACTIVITY';
 interface TrashItem {
   id: string;
   type: TrashType;
@@ -24,8 +25,10 @@ const TABS: { key: TrashType; label: string }[] = [
   { key: 'MATTER', label: 'Processos' },
   { key: 'CONSULTATION', label: 'Atendimentos' },
   { key: 'DOCUMENT', label: 'Documentos' },
+  { key: 'ACTIVITY', label: 'Atividades' },
 ];
-const LIST_KEY: Record<TrashType, string> = {
+/** A atividade fica de fora: aparece em muitas telas (`invalidateActivities`). */
+const LIST_KEY: Record<Exclude<TrashType, 'ACTIVITY'>, string> = {
   CONTACT: 'contacts',
   MATTER: 'matters',
   CONSULTATION: 'consultations',
@@ -33,8 +36,8 @@ const LIST_KEY: Record<TrashType, string> = {
 };
 
 /**
- * Lixeira de contatos, processos, atendimentos e documentos: o que foi excluído nos últimos 30 dias, com "Restaurar". Depois de 30
- * dias, a rotina diária apaga de vez.
+ * Lixeira de contatos, processos, atendimentos, documentos e atividades: o que foi excluído nos últimos 30 dias, com "Restaurar".
+ * Depois de 30 dias, a rotina diária apaga de vez.
  */
 export default function TrashPage() {
   const toast = useToast();
@@ -61,7 +64,8 @@ export default function TrashPage() {
     onMutate: () => toast.loading('Restaurando…'),
     onSuccess: (out, item, id) => {
       void qc.invalidateQueries({ queryKey: ['trash'] });
-      void qc.invalidateQueries({ queryKey: [LIST_KEY[item.type]] });
+      if (item.type === 'ACTIVITY') invalidateActivities(qc);
+      else void qc.invalidateQueries({ queryKey: [LIST_KEY[item.type]] });
       toast.success(
         out.wasMonitored
           ? `"${item.title}" foi restaurado. Vincule de novo ao tribunal na ficha para voltar a monitorar.`
@@ -75,7 +79,7 @@ export default function TrashPage() {
     <>
       <PageHeader
         title="Lixeira"
-        subtitle="Contatos, processos, atendimentos e documentos excluídos ficam aqui por 30 dias. Depois, são apagados de vez."
+        subtitle="Contatos, processos, atendimentos, documentos e atividades que foram excluídos ficam aqui por 30 dias. Depois, são apagados de vez."
       />
       {/* Tipo de registro numa lista suspensa, no formato dos filtros com lista (desde 16/12/2026; antes, abas). */}
       <Dropdown

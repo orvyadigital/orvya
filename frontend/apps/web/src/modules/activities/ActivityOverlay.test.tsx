@@ -183,6 +183,20 @@ it('trocar a modalidade que apaga o link da sala também pede; sem nada a apagar
   expect(screen.queryByRole('dialog', { name: /^Mudar para/ })).toBeNull();
 });
 
+it('excluir pela janela oferece "Desfazer" no aviso, que vale com a janela já fechada', async () => {
+  const del = vi.spyOn(api, 'del').mockResolvedValue({ deleted: 1 } as never);
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  await openWindow(hearing);
+  fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Excluir mesmo assim' }));
+  await waitFor(() => expect(del).toHaveBeenCalledWith('/activities/h1'));
+  const removed = within(await toastOf('A atividade foi excluída.'));
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/app/workspace'));
+  fireEvent.click(removed.getByRole('button', { name: 'Desfazer' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/activities/h1/restore'));
+  await toastOf('A atividade foi restaurada.');
+});
+
 const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
 async function openEvent(put: ReturnType<typeof vi.fn>, allDay = false) {
   vi.spyOn(api, 'put').mockImplementation(put as never);

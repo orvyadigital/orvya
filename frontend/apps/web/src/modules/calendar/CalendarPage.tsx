@@ -16,7 +16,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES } from '@orvya/shared';
 import {
@@ -30,6 +30,7 @@ import {
   PageHeader,
   PeriodNav,
   Popover,
+  RowMenu,
   Skeleton,
   Segmented,
   nextWeekdayIso,
@@ -172,6 +173,7 @@ export default function CalendarPage() {
   const me = useMe();
   const perms = usePerms();
   const quickAdd = useQuickAdd();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
@@ -796,6 +798,16 @@ export default function CalendarPage() {
                 align="end"
                 trigger={(tp) => <AddActionButton text="Adicionar atividade" {...tp} />}
                 items={addItems}
+              />
+              <RowMenu
+                label="Mais ações das atividades"
+                items={[
+                  {
+                    label: 'Lixeira',
+                    icon: <Icon name="trash-alt" />,
+                    onClick: () => navigate('/app/trash?type=ACTIVITY'),
+                  },
+                ]}
               />
             </div>
           )

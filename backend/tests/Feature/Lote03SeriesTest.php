@@ -162,6 +162,18 @@ class Lote03SeriesTest extends TestCase
         $this->assertSame(1, $this->runLater(7));
     }
 
+    public function test_pela_lixeira_a_primeira_que_saiu_tambem_traz_as_demais(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $this->series($c, $user->id);
+        $rows = $this->open();
+        $c->del("/activities/{$rows[1]->id}?scope=following")->assertOk();
+        $this->assertCount(count($rows) - 1, $c->get('/trash?type=ACTIVITY')->assertOk()->json());
+        $c->post("/trash/ACTIVITY/{$rows[1]->id}/restore")->assertOk();
+        $this->assertSame(self::days($rows), self::days($this->open()));
+        $this->assertSame([], $c->get('/trash?type=ACTIVITY')->json());
+    }
+
     public function test_esta_e_as_proximas_so_alcanca_o_que_a_pessoa_ve_e_edita(): void
     {
         ['client' => $c, 'user' => $owner] = $this->office();

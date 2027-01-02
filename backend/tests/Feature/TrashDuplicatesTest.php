@@ -104,6 +104,44 @@ class TrashDuplicatesTest extends TestCase
         $t['client']->get('/trash?type=NOPE')->assertStatus(422);
     }
 
+    public function test_lixeira_de_atividades_mostra_o_que_a_pessoa_pode_excluir_e_restaura(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        $lawyer = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $intern = $this->addMember($tenantId, 'COLLABORATOR');
+        $activity = static fn (string $type, string $title, string $by, array $extra = []) => Activity::admin()->create($extra + ['tenantId' => $tenantId, 'type' => $type, 'title' => $title, 'dueDate' => '2027-02-10', 'responsibleId' => $by, 'createdById' => $by]);
+        $deadline = $activity('DEADLINE', 'Contestação', $u);
+        $t['client']->del("/activities/{$deadline->id}")->assertOk();
+
+        $page = $t['client']->get('/trash?type=ACTIVITY&limit=30')->assertOk()->json();
+        $this->assertSame(1, $page['total']);
+        $this->assertSame([[$deadline->id, 'ACTIVITY', 'Contestação', 'Prazo de 10/02/2027', $t['user']->name]], array_map(static fn (array $i) => [$i['id'], $i['type'], $i['title'], $i['subtitle'], $i['deletedByName']], $page['items']));
+
+        // Quem não coordena só vê o que criou; o colaborador, nem o prazo e a audiência que tenha criado.
+        $own = $activity('TASK', 'Ligar', $lawyer['user']->id, ['dueDate' => null, 'deletedAt' => Carbon::now()]);
+        $activity('HEARING', 'Instrução', $intern['user']->id, ['deletedAt' => Carbon::now()]);
+        $this->assertSame([[$own->id, 'Tarefa']], array_map(static fn (array $i) => [$i['id'], $i['subtitle']], $lawyer['client']->get('/trash?type=ACTIVITY')->assertOk()->json()));
+        $this->assertSame([], $intern['client']->get('/trash?type=ACTIVITY')->assertOk()->json());
+        $lawyer['client']->post("/trash/ACTIVITY/{$deadline->id}/restore")->assertStatus(404);
+
+        // O prazo que foi para a lixeira com o processo volta com ele; o que passou de 30 dias não volta mais.
+        $m = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'LAWSUIT', 'title' => 'Ação de cobrança', 'responsibleId' => $u, 'createdById' => $u, 'visibility' => 'PUBLIC']);
+        $along = $activity('DEADLINE', 'Réplica', $u, ['matterId' => $m->id]);
+        $t['client']->del("/matters/{$m->id}")->assertStatus(204);
+        $old = $activity('TASK', 'Antiga', $u, ['deletedAt' => Carbon::now()->subDays(31)]);
+        $seen = array_column($t['client']->get('/trash?type=ACTIVITY')->assertOk()->json(), 'title');
+        $this->assertSame([], array_intersect(['Réplica', 'Antiga'], $seen));
+        foreach ([$along, $old] as $hidden) {
+            $t['client']->post("/trash/ACTIVITY/{$hidden->id}/restore")->assertStatus(404);
+        }
+
+        $t['client']->post("/trash/ACTIVITY/{$deadline->id}/restore")->assertOk()->assertExactJson(['id' => $deadline->id, 'type' => 'ACTIVITY']);
+        $t['client']->get("/activities/{$deadline->id}")->assertOk();
+        $this->assertNotContains($deadline->id, array_column($t['client']->get('/trash?type=ACTIVITY')->json(), 'id'));
+    }
+
     public function test_processo_volta_com_partes_andamentos_e_vinculos(): void
     {
         $t = $this->createTenantWithOwner();

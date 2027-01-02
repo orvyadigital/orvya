@@ -7,9 +7,11 @@ use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\StorageService;
+use App\Core\Shared\Enums;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
 use App\Core\Support\Pagination;
+use App\Core\Support\Reports;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
 use App\Models\AuditLog;
@@ -37,6 +39,7 @@ use App\Models\RecordFollower;
 use App\Models\RgpsCalculation;
 use App\Models\User;
 use App\Models\WhatsAppConversation;
+use App\Modules\Activities\ActivitiesService;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Matters\MatterAccess;
 use App\Modules\Matters\MatterRows;
@@ -48,15 +51,16 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Lixeira de 30 dias de contatos, processos, atendimentos e documentos. Excluir é exclusão lógica (`deletedAt`); a lixeira mostra o
- * que a pessoa pode excluir e restaura. O processo volta com partes, andamentos, instâncias e demandas, e reata os
+ * Lixeira de 30 dias de contatos, processos, atendimentos, documentos e atividades. Excluir é exclusão lógica (`deletedAt`); a lixeira
+ * mostra o que a pessoa pode excluir e restaura. O processo volta com partes, andamentos, instâncias e demandas, e reata os
  * prazos, audiências, tarefas, atendimentos, documentos e honorários que a exclusão soltou. A rotina diária apaga de
  * vez o que passou de 30 dias. Documentos entraram em 23/12/2026: vão e voltam sozinhos, e na saída o arquivo também é
- * apagado do armazenamento.
+ * apagado do armazenamento. As atividades voltam e saem de vez pelas regras delas (`ActivitiesService::restore` e a rotina
+ * `activities.trash.purge`).
  */
 class TrashService
 {
-    public const TYPES = ['CONTACT', 'MATTER', 'CONSULTATION', 'DOCUMENT'];
+    public const TYPES = ['CONTACT', 'MATTER', 'CONSULTATION', 'DOCUMENT', 'ACTIVITY'];
 
     public const DAYS = 30;
 
@@ -67,9 +71,9 @@ class TrashService
     public const DOCUMENTS_SINCE = '2026-12-23T00:00:00Z';
 
     /** Prefixo das ações auditadas de cada tipo. */
-    private const ACTION = ['CONTACT' => 'contact', 'MATTER' => 'matter', 'CONSULTATION' => 'consultation', 'DOCUMENT' => 'document'];
+    private const ACTION = ['CONTACT' => 'contact', 'MATTER' => 'matter', 'CONSULTATION' => 'consultation', 'DOCUMENT' => 'document', 'ACTIVITY' => 'activity'];
 
-    private const ENTITY = ['CONTACT' => 'Contact', 'MATTER' => 'Matter', 'CONSULTATION' => 'Consultation', 'DOCUMENT' => 'Document'];
+    private const ENTITY = ['CONTACT' => 'Contact', 'MATTER' => 'Matter', 'CONSULTATION' => 'Consultation', 'DOCUMENT' => 'Document', 'ACTIVITY' => 'Activity'];
 
     /** Lote de leitura da rotina. */
     private const BATCH = 500;
@@ -77,7 +81,13 @@ class TrashService
     /** Itens por tipo na lista sem paginação. */
     private const SHOWN = 200;
 
-    public function __construct(private AuditService $audit, private StorageService $storage, private PlanLimitsService $limits, private MatterAccess $matters) {}
+    public function __construct(
+        private AuditService $audit,
+        private StorageService $storage,
+        private PlanLimitsService $limits,
+        private MatterAccess $matters,
+        private ActivitiesService $activities,
+    ) {}
 
     private static function since(): Carbon
     {
@@ -86,7 +96,8 @@ class TrashService
 
     /**
      * Registros na lixeira (até 30 dias) de um tipo que a pessoa vê e pode excluir (é quem restaura): quem não coordena,
-     * só os que criou; processo e atendimento, só os que via antes da exclusão.
+     * só os que criou; processo, atendimento e atividade, só os que via antes da exclusão. A atividade que foi com o
+     * processo fica de fora: volta com ele.
      */
     private function deleted(string $type): Builder
     {
@@ -96,6 +107,7 @@ class TrashService
         $model = match ($type) {
             'CONTACT' => Contact::class,
             'MATTER' => Matter::class,
+            'ACTIVITY' => Activity::class,
             default => Consultation::class,
         };
         $member = Ctx::member();
@@ -103,7 +115,10 @@ class TrashService
         return $model::query()->whereNotNull('deletedAt')->where('deletedAt', '>=', self::since())
             ->when($member->profile !== 'COORDINATOR', static fn ($q) => $q->where('createdById', $member->userId))
             ->when($type === 'MATTER', fn ($q) => $q->where($this->matters->visibilityWhere($member)))
-            ->when($type === 'CONSULTATION', static fn ($q) => $q->where(ActivityUtils::visibleConsultationWhere($member)));
+            ->when($type === 'CONSULTATION', static fn ($q) => $q->where(ActivityUtils::visibleConsultationWhere($member)))
+            ->when($type === 'ACTIVITY', static fn ($q) => $q->where(ActivityUtils::visibleActivityWhere($member))
+                // Prazo e audiência o colaborador não exclui, nem os que criou (Permissions::canDeleteActivity).
+                ->when($member->profile === 'COLLABORATOR', static fn ($w) => $w->whereNotIn('type', ['DEADLINE', 'HEARING'])));
     }
 
     /** Documentos: quem podia excluir (criou, responde por ele ou edita os dos outros) é quem restaura. */
@@ -136,13 +151,15 @@ class TrashService
             'type' => $type,
             'title' => (string) match ($type) {
                 'CONTACT' => $row->name,
-                'MATTER' => $row->title,
+                'MATTER', 'ACTIVITY' => $row->title,
                 'DOCUMENT' => $row->description,
                 default => $row->subject,
             },
             'subtitle' => match ($type) {
                 'MATTER' => $row->cnjNumber,
                 'DOCUMENT' => $row->fileName ?? $row->url,
+                // "Prazo de 10/02/2027": há muitas com o mesmo título, e as de uma série só diferem na data.
+                'ACTIVITY' => Enums::ACTIVITY_TYPE_LABEL[$row->type].($row->dueDate ? ' de '.Reports::fmtDate($row->dueDate) : ''),
                 default => null,
             },
             'deletedAt' => $row->deletedAt->copy()->utc()->format('Y-m-d\TH:i:s.v\Z'),
@@ -160,6 +177,12 @@ class TrashService
         $row = $this->deleted($type)->where('id', $id)->first();
         if (! $row) {
             throw Errors::notFound('Registro não encontrado na lixeira.');
+        }
+        // A primeira de "esta e as próximas" traz as que saíram com ela, e a série volta ao fim que tinha.
+        if ($type === 'ACTIVITY') {
+            $this->activities->restore($id);
+
+            return ['id' => $id, 'type' => $type];
         }
         $deletedAt = $row->deletedAt;
         $out = ['id' => $id, 'type' => $type];

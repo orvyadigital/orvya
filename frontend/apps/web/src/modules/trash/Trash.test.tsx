@@ -122,6 +122,28 @@ it('documento excluído aparece na lixeira e volta para a lista de documentos', 
   await waitFor(() => expect(post).toHaveBeenCalledWith('/trash/DOCUMENT/d1/restore'));
 });
 
+it('atividade excluída aparece na lixeira, com o tipo e a data, e volta para as listas', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue([
+    {
+      id: 'a1',
+      type: 'ACTIVITY',
+      title: 'Contestação',
+      subtitle: 'Prazo de 10/02/2027',
+      deletedAt: '2026-12-10T12:00:00.000Z',
+      purgeAt: '2027-01-09T12:00:00.000Z',
+      deletedByName: 'Ana',
+    },
+  ] as never);
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  renderAt(<TrashPage />, '/app/trash?type=ACTIVITY');
+  expect(await screen.findByRole('button', { name: 'Tipo de registro: Atividades' })).toBeTruthy();
+  const list = await screen.findByRole('list', { name: 'Itens na lixeira' });
+  expect(list.textContent).toContain('Prazo de 10/02/2027');
+  fireEvent.click(screen.getByRole('button', { name: 'Restaurar Contestação' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/trash/ACTIVITY/a1/restore'));
+  expect(await screen.findByText('"Contestação" foi restaurado.')).toBeTruthy();
+});
+
 it('documento excluído antes da lixeira não promete a data em que será apagado', async () => {
   vi.spyOn(api, 'get').mockResolvedValue([
     {

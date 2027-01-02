@@ -244,6 +244,15 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
       await api.del(`/activities/${a.id}`);
       toast.success(a.type === 'TASK' ? 'A tarefa foi excluída.' : 'A atividade foi excluída.', {
         id: toastId,
+        action: {
+          label: 'Desfazer',
+          onClick: () =>
+            run.mutate({
+              fn: () => api.post(`/activities/${a.id}/restore`),
+              loading: 'Restaurando atividade…',
+              done: 'A atividade foi restaurada.',
+            }),
+        },
       });
       refresh();
       closeOrAdvance();

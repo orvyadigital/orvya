@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
@@ -18,6 +18,11 @@ afterEach(() => {
   clients.splice(0).forEach((client) => client.clear());
   vi.restoreAllMocks();
 });
+
+function Where() {
+  const loc = useLocation();
+  return <output data-testid="where">{loc.pathname + loc.search}</output>;
+}
 
 function open(
   query: string,
@@ -55,6 +60,7 @@ function open(
       <MemoryRouter initialEntries={[`/app/calendar?${query}`]}>
         <FeedbackProvider>
           <CalendarPage />
+          <Where />
         </FeedbackProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -191,6 +197,13 @@ it.each([4, 5, 7])(
     );
   },
 );
+
+it('a lixeira das atividades abre pelo cabeçalho', async () => {
+  open('view=week&date=2026-11-03');
+  fireEvent.click(await screen.findByRole('button', { name: 'Mais ações das atividades' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Lixeira' }));
+  expect(screen.getByTestId('where').textContent).toBe('/app/trash?type=ACTIVITY');
+});
 
 it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lado', async () => {
   open('view=week&date=2026-11-03', 'OPEN', 2);
