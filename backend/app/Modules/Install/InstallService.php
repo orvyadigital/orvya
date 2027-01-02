@@ -18,6 +18,7 @@ use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
+use App\Core\Support\Network;
 use App\Core\Validation\Undefined;
 use App\Core\Validation\ZodError;
 use App\Models\GlobalSetting;
@@ -108,7 +109,7 @@ class InstallService
     public function verifyToken(Request $req, string $token): array
     {
         $this->assertPending();
-        $this->rate->hit('install:verify:'.$req->ip(), 5, 900);
+        $this->rate->hit('install:verify:'.Network::origin((string) $req->ip()), 5, 900);
         $s = InstallationState::admin()->find(1);
         if (! $s?->installTokenHash || ! Crypto::safeEqual($s->installTokenHash, Crypto::sha256(Js::trim($token)))) {
             throw Errors::field('token', 'Token inválido. Consulte o log do container `api`.');
