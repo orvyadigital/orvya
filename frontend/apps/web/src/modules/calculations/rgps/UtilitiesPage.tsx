@@ -55,6 +55,7 @@ import {
   type TcPeriod,
 } from '@orvya/shared/calc/rgps/simulators';
 import { isValidLocalDate } from '@orvya/shared/calc/engine/local-date';
+import { UPLOAD_MAX_TOTAL_BYTES } from '@orvya/shared';
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage, fileErrorMessage } from '@/lib/api';
@@ -1103,6 +1104,8 @@ function RmaSimulator() {
 
 // ------------------------------------------------------------------ segmentador de PDF
 
+const SPLIT_MAX_MB = UPLOAD_MAX_TOTAL_BYTES / 1024 / 1024;
+
 function PdfSplitter() {
   const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
@@ -1136,7 +1139,7 @@ function PdfSplitter() {
     }
   };
   return (
-    <Card title="Segmentador PDF" meta="O arquivo não é enviado à Fábrica.">
+    <Card title="Segmentador PDF" meta={`PDF de até ${SPLIT_MAX_MB} MB. O arquivo não é enviado à Fábrica.`}>
       <FormStack>
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -1147,8 +1150,11 @@ function PdfSplitter() {
             tabIndex={-1}
             aria-hidden
             onChange={(e) => {
-              setFile(e.target.files?.[0] ?? null);
+              const picked = e.target.files?.[0] ?? null;
               e.target.value = '';
+              if (picked && picked.size > UPLOAD_MAX_TOTAL_BYTES)
+                toast.error(`O PDF passa de ${SPLIT_MAX_MB} MB.`);
+              else setFile(picked);
             }}
           />
           <Button

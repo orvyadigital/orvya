@@ -634,6 +634,16 @@ describe('segmentador de PDF', () => {
     await press('Gerar segmentos');
     expect(await screen.findByText('O motivo da recusa.')).toBeTruthy();
   });
+
+  it('o PDF acima do limite é recusado ao ser escolhido', async () => {
+    show('/app/calculos/rgps/utilidades?ferramenta=segmentador');
+    const picker = (await button('Selecionar PDF')).parentElement!.querySelector('input')!;
+    const file = new File(['x'], 'grande.pdf');
+    Object.defineProperty(file, 'size', { value: 30 * 1024 * 1024 });
+    fireEvent.change(picker, { target: { files: [file] } });
+    expect(await screen.findByText('O PDF passa de 29 MB.')).toBeTruthy();
+    expect(screen.queryByText(/grande\.pdf/)).toBeNull();
+  });
 });
 
 describe('acompanhamento da leitura', () => {
