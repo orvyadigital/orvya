@@ -239,7 +239,7 @@ class TenantsAdminController extends Controller
     {
         $f = $this->t->downloadExport($exportId);
 
-        return Http::sendFile($f['buffer'], $f['name'], 'application/zip');
+        return Http::streamFile($f['chunks'], $f['size'], $f['name'], 'application/zip');
     }
 
     #[RequirePlatform('platform.tenants.delete')]

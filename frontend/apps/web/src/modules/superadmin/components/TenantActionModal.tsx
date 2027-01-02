@@ -171,8 +171,17 @@ export function useExportTracker(tenantId: string): TrackExport {
               ? `Exportando dados do escritório… ${row.progressPct}%`
               : 'Exportando dados do escritório…',
         };
-      return row.status === 'DONE'
-        ? { tone: 'success', message: 'Exportação concluída. O arquivo está disponível na aba Exportações.' }
+      if (row.status === 'DONE')
+        return {
+          tone: 'success',
+          message: 'Exportação concluída. O arquivo está disponível na aba Exportações.',
+        };
+      return row.status === 'DONE_WITH_ERRORS'
+        ? {
+            tone: 'warning',
+            message:
+              'A exportação ficou incompleta: parte dos arquivos não pôde ser lida. Veja na aba Exportações.',
+          }
         : { tone: 'error', message: 'Não foi possível concluir a exportação. Consulte a aba Exportações.' };
     },
     whenLeaving: 'Exportação em andamento. Você receberá um e-mail quando terminar.',
@@ -762,11 +771,18 @@ function SimpleModal({
     >
       <p className="m-0">{cfg.text}</p>
       {kind === 'export' && (
-        <Checkbox
-          label="Incluir arquivos (documentos/anexos)"
-          checked={includeFiles}
-          onCheckedChange={(checked) => setIncludeFiles(checked === true)}
-        />
+        <>
+          <Checkbox
+            label="Incluir arquivos (documentos/anexos)"
+            checked={includeFiles}
+            onCheckedChange={(checked) => setIncludeFiles(checked === true)}
+          />
+          {!includeFiles && (
+            <p className="muted m-0">
+              Sem os arquivos, a cópia não traz os documentos e não serve para excluir o escritório.
+            </p>
+          )}
+        </>
       )}
     </FormModal>
   );
@@ -847,7 +863,7 @@ function DeleteModal({
       </p>
       {recentExport ? (
         <div className="row">
-          <span>Exportação disponível de {date(recentExport.finishedAt)}</span>
+          <span>Exportação completa, com os arquivos, de {date(recentExport.finishedAt)}</span>
           <Button
             variant="link"
             onClick={() =>
@@ -868,6 +884,9 @@ function DeleteModal({
         </div>
       ) : (
         <div className="stack-sm">
+          <p className="muted m-0">
+            Não há exportação completa, com os arquivos, feita nos últimos 7 dias e ainda disponível.
+          </p>
           <div>
             <Button variant="outline" size="sm" loading={exp.isPending} onClick={() => exp.mutate()}>
               Exportar antes

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
+use App\Core\Services\StorageService;
 use App\Core\Shared\Notices;
 use App\Models\AuditLog;
 use App\Models\GlobalSetting;
@@ -14,6 +15,7 @@ use App\Models\Session;
 use App\Models\WebhookEvent;
 use App\Modules\Superadmin\RetentionService;
 use App\Modules\Superadmin\ZipBuilder;
+use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -276,5 +278,75 @@ class SuperadminOperationsTest extends TestCase
         $this->assertSame('conteúdo', $archive->getFromName('data/a.txt'));
         $archive->close();
         unlink($path);
+    }
+
+    public function test_zip_em_fluxo_passa_dos_limites_do_formato_comum(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'zip');
+        $file = fopen($path, 'wb');
+        $zip = new ZipBuilder(static function (string $bytes) use ($file) {
+            fwrite($file, $bytes);
+        });
+        // O campo comum da quantidade vai até 65.535.
+        for ($i = 0; $i <= 65535; $i++) {
+            $zip->add("files/$i.txt", ['conteúdo ', (string) $i]);
+        }
+        $zip->finish();
+        fclose($file);
+        $archive = new \ZipArchive;
+        $this->assertTrue($archive->open($path) === true);
+        $this->assertSame(65536, $archive->numFiles);
+        $this->assertSame('conteúdo 65535', $archive->getFromName('files/65535.txt'));
+        $archive->close();
+        unlink($path);
+
+        // Com mais de 4 GB, o campo comum fica em 0xFFFFFFFF e o valor vai nos de 64 bits.
+        $big = 5 * 1024 ** 3;
+        $local = ZipBuilder::localHeader('a', 0, $big - 1, $big);
+        $this->assertSame(['packed' => 0xFFFFFFFF, 'size' => 0xFFFFFFFF], unpack('Vpacked/Vsize', substr($local, 18, 8)));
+        $this->assertSame(['size' => $big, 'packed' => $big - 1], unpack('Psize/Ppacked', substr($local, -16)));
+        $central = ZipBuilder::centralHeader('a', 0, 10, 20, $big);
+        $this->assertSame(['offset' => 0xFFFFFFFF], unpack('Voffset', substr($central, 42, 4)));
+        $this->assertSame(['size' => 20, 'packed' => 10, 'offset' => $big], unpack('Psize/Ppacked/Poffset', substr($central, -24)));
+        $end = ZipBuilder::endRecords(3, 200, $big);
+        $this->assertSame(['entries' => 3, 'size' => 200, 'offset' => $big], unpack('Pentries/Psize/Poffset', substr($end, 32, 24)));
+        $this->assertSame(['record' => $big + 200], unpack('Precord', substr($end, 64, 8)));
+        $this->assertSame(22, strlen(ZipBuilder::endRecords(3, 200, 300)));
+    }
+
+    public function test_envio_em_partes_grava_o_arquivo_inteiro_ou_nada(): void
+    {
+        $storage = app(StorageService::class);
+        $storage->ensureBucket();
+        $key = 'platform/testes/'.self::uid().'.bin';
+        $block = random_bytes(1024 * 1024);
+        try {
+            // 17 MB: uma parte cheia e o resto, lidos de volta em três faixas.
+            $size = $storage->upload($key, 'application/octet-stream', static function (Closure $write) use ($block) {
+                for ($i = 0; $i < 17; $i++) {
+                    $write($block);
+                }
+            });
+            $this->assertSame([17 * strlen($block), $size], [$size, $storage->size($key)]);
+            $chunks = iterator_to_array($storage->chunks($key, $size), false);
+            $this->assertCount(3, $chunks);
+            $this->assertTrue(implode('', $chunks) === str_repeat($block, 17));
+            unset($chunks);
+
+            try {
+                $storage->upload("$key.parcial", 'application/octet-stream', static function (Closure $write) use ($block) {
+                    $write(str_repeat($block, 17));
+                    throw new \RuntimeException('interrompido');
+                });
+                $this->fail('a falha deveria chegar a quem enviou');
+            } catch (\RuntimeException $e) {
+                $this->assertSame('interrompido', $e->getMessage());
+            }
+            $this->assertNull($storage->find("$key.parcial"));
+            ['client' => $s3, 'bucket' => $bucket] = $storage->target();
+            $this->assertSame([], $s3->listMultipartUploads(['Bucket' => $bucket, 'Prefix' => "$key.parcial"])['Uploads'] ?? []);
+        } finally {
+            $storage->remove($key);
+        }
     }
 }

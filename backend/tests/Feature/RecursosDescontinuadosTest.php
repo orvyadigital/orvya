@@ -213,7 +213,7 @@ class RecursosDescontinuadosTest extends TestCase
             $this->assertSame(202, $r->status(), $r->getContent());
             $this->assertTrue(app(JobsService::class)->runNow('tenants.export', ['exportId' => $r->json('id'), '__tenantId' => $id, '__userId' => $sa['user']->id])['ok']);
             $file = tempnam(sys_get_temp_dir(), 'exp');
-            file_put_contents($file, $sa['client']->get('/superadmin/exports/'.$r->json('id').'/download')->baseResponse->getContent());
+            file_put_contents($file, $sa['client']->get('/superadmin/exports/'.$r->json('id').'/download')->streamedContent());
             $zip = new ZipArchive;
             $this->assertTrue($zip->open($file) === true);
             $cert = (string) $zip->getFromName('data/arquivo_descontinuado/DigitalCertificate.jsonl');

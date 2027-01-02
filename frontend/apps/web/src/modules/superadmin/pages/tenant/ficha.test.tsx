@@ -224,6 +224,40 @@ it('lê também o CEP gravado com o nome antigo e o manda no campo certo', async
   });
 });
 
+it('a exportação sem parte dos arquivos aparece como incompleta, com o motivo e o ZIP para baixar', async () => {
+  const { get } = open(office('A'));
+  const read = get.getMockImplementation()!;
+  const error =
+    '2 arquivos não puderam ser lidos e ficaram de fora. A lista está no manifest.json, dentro do ZIP.';
+  get.mockImplementation((path: string) =>
+    path === '/superadmin/tenants/A/exports'
+      ? Promise.resolve([
+          {
+            id: 'zip',
+            status: 'DONE_WITH_ERRORS',
+            progressPct: 100,
+            sizeBytes: '2048',
+            includeFiles: true,
+            requestedBy: null,
+            createdAt: '2026-12-01T12:00:00Z',
+            finishedAt: '2026-12-01T12:05:00Z',
+            expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+            error,
+          },
+        ] as never)
+      : read(path),
+  );
+  vi.spyOn(api, 'post').mockResolvedValue({ id: 'zip' } as never);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Exportações' }));
+  await screen.findByText('Incompleta');
+  expect(screen.getByText(error)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Baixar' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Solicitar exportação' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Exportar dados do escritório?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Solicitar exportação' }));
+  await screen.findByText(/^A exportação ficou incompleta/);
+});
+
 const today = todayIso();
 /** Escritório do plano de 1.500 processos com 1.200 monitorados. */
 const busy = (over: Partial<TenantDetail> = {}) =>

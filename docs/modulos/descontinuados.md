@@ -25,7 +25,7 @@ A IA de hoje é o **Orvya IA** (módulo `Captain`), com tabelas e código própr
 
 - O papel do app (`orvya_app`) não enxerga o esquema; o administrativo só lê e apaga.
 - A rotina `discontinuedArchive.notice` avisa uma vez os administradores de cada escritório com dados guardados, por e-mail e no sino, e registra o prazo de 90 dias em `AvisoEscritorio`.
-- Dentro do prazo, um administrador pede a exportação ao suporte, e o Super Admin a gera na conta do escritório. O ZIP sai sem segredos e sem os arquivos dos certificados A1.
+- Dentro do prazo, um administrador pede a exportação ao suporte, e o Super Admin a gera na conta do escritório. O ZIP sai sem segredos e sem os arquivos dos certificados A1. Se algum arquivo do escritório não puder ser lido, a exportação termina como **Incompleta**, e o `manifest.json` lista o que faltou (`missingFiles`).
 - A exclusão definitiva de um escritório apaga também as linhas dele no arquivo.
 
 ## Expurgo

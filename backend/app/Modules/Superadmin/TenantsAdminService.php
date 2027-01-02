@@ -5,6 +5,7 @@ namespace App\Modules\Superadmin;
 use App\Core\Context\Ctx;
 use App\Core\Context\RequestCtx;
 use App\Core\Database\Db;
+use App\Core\Database\Model;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
@@ -44,9 +45,13 @@ use App\Modules\Subscription\TenantLifecycleService;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\Tenants\TenantProvisioningService;
 use App\Modules\Tenants\TenantsService;
+use Aws\Exception\AwsException;
+use Closure;
+use Generator;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Psr\Http\Message\StreamInterface;
 use Throwable;
 
 /** Gestão de escritórios pelo Super Admin. Toda mutação usa o papel admin e gera AuditLog. */
@@ -58,10 +63,13 @@ class TenantsAdminService
 
     private const SECRET_FIELD = '/(Enc|Hash|passwordHash)$/D';
 
-    // Maior que o timeout do job longo: montar ou subir um ZIP pode levar todo o restante do job sem heartbeat.
+    // Maior que o timeout do job longo: a exportação que ainda roda nunca é encerrada por falta de sinal.
     private const EXPORT_LEASE_MIN = 60;
 
-    private const EXPORT_PAGE = 1000;
+    private const EXPORT_PAGE = 250;
+
+    /** Situações com arquivo para baixar. Na segunda, parte dos arquivos do escritório não pôde ser lida. */
+    private const EXPORT_READY = ['DONE', 'DONE_WITH_ERRORS'];
 
     public function __construct(
         private AuditService $audit,
@@ -876,11 +884,12 @@ class TenantsAdminService
         })->values()->all();
     }
 
+    /** Cópia que dispensa a confirmação "sem exportação prévia": completa, com os arquivos e ainda disponível para baixar. */
     private function recentDownloadableExport(string $tenantId): ?TenantExport
     {
         $now = Carbon::now();
 
-        return TenantExport::admin()->where('tenantId', $tenantId)->where('status', 'DONE')->whereNotNull('fileKey')
+        return TenantExport::admin()->where('tenantId', $tenantId)->where('status', 'DONE')->where('includeFiles', true)->whereNotNull('fileKey')
             ->where('finishedAt', '>=', $now->copy()->subDays(7))->where('expiresAt', '>=', $now)->latest('finishedAt')->first();
     }
 
@@ -899,7 +908,7 @@ class TenantsAdminService
             }
             $this->assertNoPendingExport($id);
             if (! $t->deletedAt && ! $input['skipExport'] && ! $this->recentDownloadableExport($id)) {
-                throw new AppError(428, 'EXPORT_REQUIRED', 'Exporte os dados antes de excluir ou marque "Excluir sem exportação prévia".');
+                throw new AppError(428, 'EXPORT_REQUIRED', 'Faça uma exportação completa, com os arquivos, antes de excluir ou marque "Excluir sem exportação prévia".');
             }
             $purgeScheduledAt = Carbon::now();
             SessionService::revokeSessions(Session::admin()->where('tenantId', $id)->whereNull('revokedAt'));
@@ -1101,7 +1110,10 @@ class TenantsAdminService
         })->values()->all();
     }
 
-    /** Gera o ZIP (manifest.json + data/<Modelo>.jsonl + files/); campos *Enc/*Hash omitidos. */
+    /**
+     * Gera o ZIP (manifest.json + data/<Modelo>.jsonl + files/), com os campos *Enc/*Hash omitidos. Ele segue em partes para o
+     * armazenamento conforme é escrito: pode não caber na memória nem no disco do contêiner.
+     */
     public function runExport(string $exportId, ?array $expected = null): array
     {
         $requested = TenantExport::admin()->find($exportId);
@@ -1120,54 +1132,21 @@ class TenantsAdminService
         $exp = TenantExport::admin()->findOrFail($exportId);
         $tenant = $this->find($exp->tenantId);
         try {
-            $zip = new ZipBuilder;
-            $models = array_values(array_diff($this->tenantModels(), ['Session']));
-            $counts = [];
-            foreach ($models as $i => $model) {
-                $lines = $this->exportLines($model, $exp->tenantId);
-                $counts[$model] = count($lines);
-                if ($lines) {
-                    $zip->add("data/$model.jsonl", implode("\n", $lines)."\n");
-                }
-                TenantExport::admin()->where('id', $exportId)->update(['progressPct' => (int) round((($i + 1) / count($models)) * ($exp->includeFiles ? 70 : 95)), 'heartbeatAt' => Carbon::now()]);
-            }
-            // Registros preservados de recursos descontinuados (assinatura digital, certificados A1, intimações).
-            foreach (app(DiscontinuedArchiveService::class)->exportLines($exp->tenantId) as $table => $lines) {
-                $counts[DiscontinuedArchiveService::SCHEMA.".$table"] = count($lines);
-                $zip->add('data/'.DiscontinuedArchiveService::SCHEMA."/$table.jsonl", implode("\n", $lines)."\n");
-            }
-            $files = 0;
-            if ($exp->includeFiles) {
-                $token = null;
-                do {
-                    try {
-                        $r = $this->storage->list("tenants/{$exp->tenantId}/", $token);
-                    } catch (Throwable) {
-                        $r = null;
-                    }
-                    TenantExport::admin()->where('id', $exportId)->update(['heartbeatAt' => Carbon::now()]);
-                    foreach ($r['items'] ?? [] as $o) {
-                        // Certificado A1 cifrado com a chave da plataforma: o escritório mantém o arquivo original.
-                        if (str_starts_with($o['key'], "tenants/{$exp->tenantId}/certificates/")) {
-                            continue;
-                        }
-                        try {
-                            $zip->add("files/{$o['key']}", $this->storage->getBuffer($o['key']));
-                            $files++;
-                        } catch (Throwable) {
-                            // Objeto removido durante a exportação.
-                        }
-                    }
-                    $token = $r['next'] ?? null;
-                } while ($token);
-            }
             $exportDays = $this->exportDays();
-            $zip->add('manifest.json', json_encode(['tenantId' => $tenant->id, 'tenantName' => $tenant->name, 'exportedAt' => Carbon::now()->utc()->format('Y-m-d\TH:i:s.v\Z'), 'schemaVersion' => '2026.10', 'counts' => Js::obj($counts), 'files' => $files, 'tenant' => $tenant->toArray()], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-            $buf = $zip->toBuffer();
             $key = "exports/{$exp->tenantId}/$exportId.zip";
-            $this->storage->put($key, $buf, 'application/zip');
+            $counts = [];
+            $files = 0;
+            $missing = [];
+            $size = $this->storage->upload($key, 'application/zip', function (Closure $write) use ($exp, $tenant, &$counts, &$files, &$missing) {
+                $zip = new ZipBuilder($write);
+                $counts = $this->exportRecords($zip, $exp);
+                [$files, $missing] = $exp->includeFiles ? $this->exportFiles($zip, $exp) : [0, []];
+                $zip->add('manifest.json', json_encode(['tenantId' => $tenant->id, 'tenantName' => $tenant->name, 'exportedAt' => Carbon::now()->utc()->format('Y-m-d\TH:i:s.v\Z'), 'schemaVersion' => '2026.10', 'counts' => Js::obj($counts), 'files' => $files, 'includeFiles' => $exp->includeFiles, 'missingFiles' => $missing, 'tenant' => $tenant->toArray()], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+                $zip->finish();
+            });
+            $notice = $missing ? self::missingNotice(count($missing)) : null;
             $finishedAt = Carbon::now();
-            $finished = TenantExport::admin()->where('id', $exportId)->where('status', 'RUNNING')->update(['status' => 'DONE', 'progressPct' => 100, 'fileKey' => $key, 'sizeBytes' => (string) strlen($buf), 'finishedAt' => $finishedAt, 'expiresAt' => $finishedAt->copy()->addDays($exportDays)]);
+            $finished = TenantExport::admin()->where('id', $exportId)->where('status', 'RUNNING')->update(['status' => $missing ? 'DONE_WITH_ERRORS' : 'DONE', 'progressPct' => 100, 'fileKey' => $key, 'sizeBytes' => (string) $size, 'error' => $notice, 'finishedAt' => $finishedAt, 'expiresAt' => $finishedAt->copy()->addDays($exportDays)]);
             if (! $finished) {
                 try {
                     $this->storage->remove($key);
@@ -1181,30 +1160,123 @@ class TenantsAdminService
             $ctx->userId = $requester->id;
             $ctx->platformRole = $requester->platformRole;
             $ctx->tenantId = $exp->tenantId;
-            Ctx::run($ctx, function () use ($exportId, $exp, $counts, $files, $buf, $requester, $tenant, $exportDays) {
-                $this->audit->log(['action' => 'export.done', 'entity' => 'TenantExport', 'entityId' => $exportId, 'tenantId' => $exp->tenantId, 'after' => ['counts' => Js::obj($counts), 'files' => $files, 'sizeBytes' => strlen($buf)]]);
-                $this->mail->send(['tenantId' => $exp->tenantId, 'to' => $requester->email, 'template' => 'export.done', 'subject' => 'Sua exportação está pronta — Orvya', 'html' => MailTemplates::mailTemplate('export.done', 'Exportação concluída', '<p>A exportação solicitada para o escritório <strong>'.MailTemplates::escapeHtml($tenant->name)."</strong> está pronta.</p><p>O arquivo ficará disponível por <strong>{$exportDays} dias</strong>. Acesse o painel com sua conta autorizada para conferir a data de expiração e realizar o download.</p>", ['label' => 'Acessar exportação', 'url' => config('orvya.app_url')."/superadmin/tenants/{$tenant->id}/exports"])]);
+            Ctx::run($ctx, function () use ($exportId, $exp, $counts, $files, $missing, $notice, $size, $requester, $tenant, $exportDays) {
+                $this->audit->log(['action' => 'export.done', 'entity' => 'TenantExport', 'entityId' => $exportId, 'tenantId' => $exp->tenantId, 'after' => ['counts' => Js::obj($counts), 'files' => $files, 'missingFiles' => count($missing), 'sizeBytes' => $size]]);
+                $office = '<strong>'.MailTemplates::escapeHtml($tenant->name).'</strong>';
+                $text = $notice
+                    ? "<p>A exportação solicitada para o escritório $office ficou incompleta. $notice</p><p>Antes de excluir o escritório, solicite outra: só a cópia completa, com os arquivos, serve para a exclusão.</p>"
+                    : "<p>A exportação solicitada para o escritório $office está pronta.</p>";
+                $this->mail->send([
+                    'tenantId' => $exp->tenantId, 'to' => $requester->email, 'template' => 'export.done',
+                    'subject' => ($notice ? 'Sua exportação ficou incompleta' : 'Sua exportação está pronta').' — Orvya',
+                    'html' => MailTemplates::mailTemplate('export.done', $notice ? 'Exportação incompleta' : 'Exportação concluída', $text."<p>O arquivo ficará disponível por <strong>{$exportDays} dias</strong>. Acesse o painel com sua conta autorizada para conferir a data de expiração e realizar o download.</p>", ['label' => 'Acessar exportação', 'url' => config('orvya.app_url')."/superadmin/tenants/{$tenant->id}/exports"], $notice ? ['preheader' => 'Parte dos arquivos do escritório ficou fora da exportação.'] : []),
+                ]);
             });
 
-            return ['ok' => true, 'counts' => $counts];
+            return ['ok' => true, 'counts' => $counts, 'missingFiles' => count($missing)];
         } catch (Throwable $e) {
-            TenantExport::admin()->where('id', $exportId)->where('status', 'RUNNING')->update(['status' => 'FAILED', 'error' => mb_substr($e->getMessage(), 0, 1000), 'finishedAt' => Carbon::now()]);
+            // O erro do armazenamento traz endereço e código técnico: a tela mostra só o que a pessoa pode fazer.
+            $error = $e instanceof AwsException ? 'O armazenamento de arquivos falhou durante a exportação. Solicite uma nova em alguns minutos.' : $e->getMessage();
+            TenantExport::admin()->where('id', $exportId)->where('status', 'RUNNING')->update(['status' => 'FAILED', 'error' => mb_substr($error, 0, 1000), 'finishedAt' => Carbon::now()]);
             throw $e;
         }
     }
 
-    /** Página por chave primária: `offset` sem ordem repetia ou omitia linhas. @return list<string> */
-    private function exportLines(string $table, string $tenantId): array
+    private static function missingNotice(int $count): string
+    {
+        return ($count === 1 ? '1 arquivo não pôde ser lido e ficou' : "$count arquivos não puderam ser lidos e ficaram").' de fora. A lista está no manifest.json, dentro do ZIP.';
+    }
+
+    /** Tabelas do escritório em data/<Modelo>.jsonl. @return array<string, int> linhas de cada uma */
+    private function exportRecords(ZipBuilder $zip, TenantExport $exp): array
+    {
+        $models = array_values(array_diff($this->tenantModels(), ['Session']));
+        $counts = [];
+        foreach ($models as $i => $model) {
+            $lines = $this->exportLines($model, $exp->tenantId);
+            if ($lines->valid()) {
+                $zip->add("data/$model.jsonl", $lines);
+            }
+            $counts[$model] = $lines->getReturn();
+            TenantExport::admin()->where('id', $exp->id)->update(['progressPct' => (int) round((($i + 1) / count($models)) * ($exp->includeFiles ? 70 : 95)), 'heartbeatAt' => Carbon::now()]);
+        }
+        // Registros preservados de recursos descontinuados (assinatura digital, certificados A1, intimações).
+        app(DiscontinuedArchiveService::class)->exportLines($exp->tenantId, static function (string $table, Generator $lines) use ($zip, &$counts) {
+            if ($lines->valid()) {
+                $zip->add('data/'.DiscontinuedArchiveService::SCHEMA."/$table.jsonl", $lines);
+                $counts[DiscontinuedArchiveService::SCHEMA.".$table"] = $lines->getReturn();
+            }
+        });
+
+        return $counts;
+    }
+
+    /**
+     * Arquivos do escritório em files/<chave>. O que não puder ser lido fica de fora do ZIP e entra na lista do que faltou.
+     * Sem a listagem, ou com o armazenamento fora do ar, não há como saber o que faltou: a exportação falha.
+     *
+     * @return array{0: int, 1: list<string>} arquivos incluídos e chaves dos que faltaram
+     */
+    private function exportFiles(ZipBuilder $zip, TenantExport $exp): array
+    {
+        $files = 0;
+        $missing = [];
+        $token = null;
+        do {
+            $page = $this->storage->list("tenants/{$exp->tenantId}/", $token);
+            TenantExport::admin()->where('id', $exp->id)->update(['heartbeatAt' => Carbon::now()]);
+            foreach ($page['items'] as ['key' => $key]) {
+                // Certificado A1 cifrado com a chave da plataforma: o escritório mantém o arquivo original.
+                if (str_starts_with($key, "tenants/{$exp->tenantId}/certificates/")) {
+                    continue;
+                }
+                try {
+                    $file = $this->storage->find($key);
+                } catch (Throwable $e) {
+                    if (! $this->storage->ping()) {
+                        throw $e;
+                    }
+                    Log::warning("Arquivo fora da exportação {$exp->id}: {$e->getMessage()}");
+                    $missing[] = $key;
+
+                    continue;
+                }
+                // Sem ele, o arquivo foi removido durante a exportação.
+                if ($file) {
+                    $zip->add("files/$key", self::pieces($file['body']));
+                    $files++;
+                }
+            }
+            $token = $page['next'];
+        } while ($token);
+
+        return [$files, $missing];
+    }
+
+    /** @return Generator<int, string> */
+    private static function pieces(StreamInterface $body): Generator
+    {
+        while (! $body->eof()) {
+            yield $body->read(1048576);
+        }
+        $body->close();
+    }
+
+    /**
+     * Linhas JSON da tabela, lidas em páginas conforme o ZIP avança; o retorno é o total. A página é por chave primária:
+     * `offset` sem ordem repetia ou omitia linhas.
+     *
+     * @return Generator<int, string, mixed, int>
+     */
+    private function exportLines(string $table, string $tenantId): Generator
     {
         $class = 'App\\Models\\'.$table;
         $keys = self::exportKeys($table);
-        $lines = [];
+        $total = 0;
         $last = null;
-        while (true) {
-            $query = class_exists($class) ? $class::admin() : null;
-            if (! $query) {
-                return [];
-            }
+        do {
+            // Tabela sem model (de uma versão mais nova, depois de voltar atrás): a exclusão também a apaga, então sai como está.
+            $query = class_exists($class) ? $class::admin() : Db::admin()->table($table);
             $query->where('tenantId', $tenantId);
             if ($last) {
                 $query->where(static function ($x) use ($keys, $last) {
@@ -1223,38 +1295,52 @@ class TenantsAdminService
             }
             $rows = $query->limit(self::EXPORT_PAGE)->get();
             foreach ($rows as $row) {
-                $line = array_filter($row->toArray(), static fn ($k) => ! preg_match(self::SECRET_FIELD, (string) $k), ARRAY_FILTER_USE_KEY);
-                $lines[] = json_encode($line, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+                $last = $row instanceof Model ? $row->getAttributes() : (array) $row;
+                $line = array_filter($row instanceof Model ? $row->toArray() : $last, static fn ($k) => ! preg_match(self::SECRET_FIELD, (string) $k), ARRAY_FILTER_USE_KEY);
+                $total++;
+                yield json_encode($line, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)."\n";
             }
-            if ($rows->count() < self::EXPORT_PAGE) {
-                return $lines;
-            }
-            $last = $rows->last()->getAttributes();
-        }
+        } while ($rows->count() === self::EXPORT_PAGE);
+
+        return $total;
     }
 
+    /** @return array{chunks: Generator<int, string>, size: int, name: string} */
     public function downloadExport(string $exportId): array
     {
         $e = TenantExport::admin()->find($exportId);
-        if (! $e || $e->status !== 'DONE' || ! $e->fileKey) {
+        if (! $e || ! in_array($e->status, self::EXPORT_READY, true) || ! $e->fileKey) {
             throw Errors::notFound('Exportação não encontrada.');
         }
         if ($e->expiresAt && $e->expiresAt->lt(Carbon::now())) {
             throw new AppError(410, 'EXPORT_EXPIRED', 'A exportação expirou. Solicite uma nova.');
         }
         $t = $this->find($e->tenantId);
+        $size = $this->storage->size($e->fileKey);
+        if ($size === null) {
+            throw Errors::notFound('O arquivo desta exportação não está mais no armazenamento. Solicite uma nova.');
+        }
         $this->audit->log(['action' => 'export.download', 'entity' => 'TenantExport', 'entityId' => $exportId, 'tenantId' => $e->tenantId]);
 
-        return ['buffer' => $this->storage->getBuffer($e->fileKey), 'name' => "orvya-export-{$t->slug}-".$e->createdAt->utc()->format('Y-m-d').'.zip'];
+        return ['chunks' => $this->storage->chunks($e->fileKey, $size), 'size' => $size, 'name' => "orvya-export-{$t->slug}-".$e->createdAt->utc()->format('Y-m-d').'.zip'];
     }
 
     public function cleanupExports(): array
     {
         $stale = Carbon::now()->subMinutes(self::EXPORT_LEASE_MIN);
-        $interrupted = TenantExport::admin()->where(static function ($w) use ($stale) {
+        $stalled = TenantExport::admin()->where(static function ($w) use ($stale) {
             $w->where(static fn ($x) => $x->where('status', 'RUNNING')->where(static fn ($y) => $y->where('heartbeatAt', '<', $stale)->orWhere(static fn ($z) => $z->whereNull('heartbeatAt')->where('createdAt', '<', $stale))))
                 ->orWhere(static fn ($x) => $x->where('status', 'QUEUED')->where('createdAt', '<', Carbon::now()->subHour()));
-        })->update(['status' => 'FAILED', 'error' => 'Exportação interrompida. Solicite uma nova.', 'finishedAt' => Carbon::now()]);
+        })->get(['id', 'tenantId', 'status']);
+        $interrupted = 0;
+        foreach ($stalled as $e) {
+            $interrupted += TenantExport::admin()->where('id', $e->id)->where('status', $e->status)->update(['status' => 'FAILED', 'error' => 'Exportação interrompida. Solicite uma nova.', 'finishedAt' => Carbon::now()]);
+            try {
+                $this->storage->discardUploads("exports/{$e->tenantId}/{$e->id}.zip");
+            } catch (Throwable) {
+                Log::warning("Partes da exportação interrompida {$e->id} continuam no armazenamento.");
+            }
+        }
         $expired = TenantExport::admin()->where('expiresAt', '<', Carbon::now())->whereNotNull('fileKey')->get();
         $removed = 0;
         foreach ($expired as $e) {

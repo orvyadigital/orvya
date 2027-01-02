@@ -4,6 +4,8 @@ namespace App\Core\Services;
 
 use Aws\S3\Exception\S3Exception;
 use Aws\S3\S3Client;
+use Closure;
+use Generator;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Psr\Http\Message\StreamInterface;
@@ -16,6 +18,11 @@ use Throwable;
 class StorageService
 {
     public const STORAGE_SETTING_KEY = 'storage.s3';
+
+    /** O S3 aceita até 10.000 partes por envio: com 16 MB, um arquivo de até 160 GB. */
+    private const UPLOAD_PART = 16 * 1024 * 1024;
+
+    private const READ_RANGE = 8 * 1024 * 1024;
 
     /** @var array{client: S3Client, bucket: string, source: string}|null */
     private ?array $localTarget = null;
@@ -104,6 +111,62 @@ class StorageService
         return ['key' => $key, 'size' => strlen($body)];
     }
 
+    /**
+     * Envio em partes, para o arquivo que não cabe na memória: `$produce` escreve os bytes, na ordem, pela função que
+     * recebe. Se algo falhar antes do fim, o envio é desfeito e nada fica gravado.
+     *
+     * @param  Closure(Closure(string): void): void  $produce
+     * @return int tamanho do arquivo
+     */
+    public function upload(string $key, string $contentType, Closure $produce): int
+    {
+        $t = $this->target();
+        $object = ['Bucket' => $t['bucket'], 'Key' => $key];
+        // O algoritmo de conferência declarado aqui passa a ser exigido em cada parte e no fechamento.
+        $upload = $object + ['UploadId' => $t['client']->createMultipartUpload($object + ['ContentType' => $contentType, 'ChecksumAlgorithm' => 'CRC32'])['UploadId']];
+        $parts = [];
+        $pending = '';
+        $size = 0;
+        $send = static function (string $body) use ($t, $upload, &$parts): void {
+            $part = ['PartNumber' => count($parts) + 1, 'ChecksumCRC32' => base64_encode(hash('crc32b', $body, true))];
+            $parts[] = $part + ['ETag' => $t['client']->uploadPart($upload + $part + ['Body' => $body])['ETag']];
+        };
+        try {
+            $produce(static function (string $bytes) use ($send, &$pending, &$size): void {
+                $pending .= $bytes;
+                $size += strlen($bytes);
+                while (strlen($pending) >= self::UPLOAD_PART) {
+                    $send(substr($pending, 0, self::UPLOAD_PART));
+                    $pending = substr($pending, self::UPLOAD_PART);
+                }
+            });
+            if ($pending !== '' || $parts === []) {
+                $send($pending);
+            }
+            $t['client']->completeMultipartUpload($upload + ['MultipartUpload' => ['Parts' => $parts]]);
+        } catch (Throwable $e) {
+            try {
+                $t['client']->abortMultipartUpload($upload);
+            } catch (Throwable) {
+                Log::warning("Envio em partes não desfeito: $key.");
+            }
+            throw $e;
+        }
+
+        return $size;
+    }
+
+    /** Descarta as partes de um envio que morreu sem concluir nem desistir (processo encerrado no meio). */
+    public function discardUploads(string $key): void
+    {
+        $t = $this->target();
+        foreach ($t['client']->listMultipartUploads(['Bucket' => $t['bucket'], 'Prefix' => $key])['Uploads'] ?? [] as $u) {
+            if ($u['Key'] === $key) {
+                $t['client']->abortMultipartUpload(['Bucket' => $t['bucket'], 'Key' => $key, 'UploadId' => $u['UploadId']]);
+            }
+        }
+    }
+
     /** @return array{body: StreamInterface, contentType: ?string, size: ?int} */
     public function get(string $key, ?array $from = null): array
     {
@@ -113,9 +176,36 @@ class StorageService
         return ['body' => $r['Body'], 'contentType' => $r['ContentType'] ?? null, 'size' => isset($r['ContentLength']) ? (int) $r['ContentLength'] : null];
     }
 
+    /** Como `get`, ou null quando o objeto não existe. @return array{body: StreamInterface, contentType: ?string, size: ?int}|null */
+    public function find(string $key, ?array $from = null): ?array
+    {
+        try {
+            return $this->get($key, $from);
+        } catch (S3Exception $e) {
+            if ($e->getStatusCode() === 404) {
+                return null;
+            }
+            throw $e;
+        }
+    }
+
     public function getBuffer(string $key, ?array $from = null): string
     {
         return (string) $this->get($key, $from)['body'];
+    }
+
+    /**
+     * O objeto em pedaços, um pedido para cada um: o arquivo grande não passa inteiro pela memória nem pelo disco daqui.
+     *
+     * @return Generator<int, string>
+     */
+    public function chunks(string $key, int $size): Generator
+    {
+        $t = $this->target();
+        for ($from = 0; $from < $size; $from += self::READ_RANGE) {
+            $to = min($from + self::READ_RANGE, $size) - 1;
+            yield (string) $t['client']->getObject(['Bucket' => $t['bucket'], 'Key' => $key, 'Range' => "bytes=$from-$to"])['Body'];
+        }
     }
 
     /** Tamanho do objeto, ou null quando ele não existe. */

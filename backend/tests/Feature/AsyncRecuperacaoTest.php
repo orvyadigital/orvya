@@ -103,8 +103,16 @@ class AsyncRecuperacaoTest extends TestCase
         $key = "exports/{$tenant->id}/".Str::uuid().'.zip';
         $storage->put($key, 'zip sintético', 'application/zip');
         $expired = $export(['status' => 'READY', 'fileKey' => $key, 'expiresAt' => $now->copy()->subMinute(), 'createdAt' => $now->copy()->subDay()]);
+        // O ZIP que o worker encerrado deixou pela metade, ainda em partes.
+        ['client' => $s3, 'bucket' => $bucket] = $storage->target();
+        $half = "exports/{$tenant->id}/{$deadWorker->id}.zip";
+        $s3->createMultipartUpload(['Bucket' => $bucket, 'Key' => $half]);
+        $pending = static fn () => count($s3->listMultipartUploads(['Bucket' => $bucket, 'Prefix' => $half])['Uploads'] ?? []);
+        $this->assertSame(1, $pending());
 
         $result = app(TenantsAdminService::class)->cleanupExports();
+
+        $this->assertSame(0, $pending());
 
         $this->assertGreaterThanOrEqual(3, $result['interrupted']);
         $this->assertGreaterThanOrEqual(1, $result['removed']);

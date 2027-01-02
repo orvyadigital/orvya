@@ -11,6 +11,7 @@ use App\Models\TenantExport;
 use App\Models\User;
 use App\Modules\Alerts\AlertsService;
 use Closure;
+use Generator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -34,6 +35,9 @@ class DiscontinuedArchiveService
     private const SECRET_FIELD = '/(Enc|Hash|passwordHash)$/D';
 
     private const PAGE = 1000;
+
+    /** Nas tabelas com imagem, cada linha pode ter alguns MB. */
+    private const IMAGE_PAGE = 10;
 
     public function __construct(private MailService $mail, private AlertsService $alerts) {}
 
@@ -238,41 +242,41 @@ class DiscontinuedArchiveService
     }
 
     /**
-     * Linhas JSON do escritório em cada tabela do arquivo, para a exportação completa (sem campos `*Enc`/`*Hash`;
-     * imagens em base64).
+     * Entrega a `$each` o nome e as linhas JSON do escritório em cada tabela do arquivo, para a exportação completa (sem
+     * campos `*Enc`/`*Hash`; imagens em base64). As linhas são lidas conforme `$each` avança; o retorno delas é o total.
      *
-     * @return array<string, list<string>>
+     * @param  Closure(string, Generator<int, string, mixed, int>): void  $each
      */
-    public function exportLines(string $tenantId): array
+    public function exportLines(string $tenantId, Closure $each): void
     {
-        return self::withSharedPurgeLock(fn () => $this->readExportLines($tenantId));
+        self::withSharedPurgeLock(function () use ($tenantId, $each) {
+            foreach ($this->tenantTables() as $table) {
+                $each($table, $this->readExportLines($table, $tenantId));
+            }
+        });
     }
 
-    /** @return array<string, list<string>> */
-    private function readExportLines(string $tenantId): array
+    /** @return Generator<int, string, mixed, int> */
+    private function readExportLines(string $table, string $tenantId): Generator
     {
-        $out = [];
-        foreach ($this->tenantTables() as $table) {
-            $columns = Db::admin()->select('SELECT column_name AS name, data_type AS type FROM information_schema.columns WHERE table_schema = ? AND table_name = ?', [self::SCHEMA, $table]);
-            $names = array_column($columns, 'name');
-            $binary = array_column(array_filter($columns, static fn ($c) => $c->type === 'bytea'), 'name');
-            $json = 'to_jsonb(t)'.($binary ? ' || jsonb_build_object('.implode(', ', array_map(static fn ($c) => "'$c', encode(t.\"$c\", 'base64')", $binary)).')' : '');
-            $key = in_array('id', $names, true) ? 'id' : 'tenantId';
-            $lines = [];
-            $last = null;
-            do {
-                $rows = Db::admin()->select("SELECT $json AS j, t.\"$key\" AS k FROM ".self::SCHEMA.".\"$table\" t WHERE t.\"tenantId\" = ?".($last !== null ? " AND t.\"$key\" > ?" : '')." ORDER BY t.\"$key\" LIMIT ".self::PAGE, $last !== null ? [$tenantId, $last] : [$tenantId]);
-                foreach ($rows as $r) {
-                    $row = array_filter((array) json_decode($r->j, true), static fn ($k) => ! preg_match(self::SECRET_FIELD, (string) $k), ARRAY_FILTER_USE_KEY);
-                    $lines[] = json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
-                    $last = $r->k;
-                }
-            } while (count($rows) === self::PAGE);
-            if ($lines !== []) {
-                $out[$table] = $lines;
+        $columns = Db::admin()->select('SELECT column_name AS name, data_type AS type FROM information_schema.columns WHERE table_schema = ? AND table_name = ?', [self::SCHEMA, $table]);
+        $names = array_column($columns, 'name');
+        $binary = array_column(array_filter($columns, static fn ($c) => $c->type === 'bytea'), 'name');
+        $json = 'to_jsonb(t)'.($binary ? ' || jsonb_build_object('.implode(', ', array_map(static fn ($c) => "'$c', encode(t.\"$c\", 'base64')", $binary)).')' : '');
+        $key = in_array('id', $names, true) ? 'id' : 'tenantId';
+        $page = $binary ? self::IMAGE_PAGE : self::PAGE;
+        $total = 0;
+        $last = null;
+        do {
+            $rows = Db::admin()->select("SELECT $json AS j, t.\"$key\" AS k FROM ".self::SCHEMA.".\"$table\" t WHERE t.\"tenantId\" = ?".($last !== null ? " AND t.\"$key\" > ?" : '')." ORDER BY t.\"$key\" LIMIT $page", $last !== null ? [$tenantId, $last] : [$tenantId]);
+            foreach ($rows as $r) {
+                $row = array_filter((array) json_decode($r->j, true), static fn ($k) => ! preg_match(self::SECRET_FIELD, (string) $k), ARRAY_FILTER_USE_KEY);
+                $last = $r->k;
+                $total++;
+                yield json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)."\n";
             }
-        }
+        } while (count($rows) === $page);
 
-        return $out;
+        return $total;
     }
 }

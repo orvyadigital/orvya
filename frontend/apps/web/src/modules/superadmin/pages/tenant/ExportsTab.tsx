@@ -18,6 +18,9 @@ interface ExportRow {
   error: string | null;
 }
 
+/** Situações com arquivo para baixar; na segunda, parte dos arquivos do escritório não pôde ser lida. */
+const READY = ['DONE', 'DONE_WITH_ERRORS'];
+
 export function ExportsTab({ t, onRequest }: { t: TenantDetail; onRequest: () => void }) {
   const perms = useSaPerms();
   const toast = useToast();
@@ -47,7 +50,12 @@ export function ExportsTab({ t, onRequest }: { t: TenantDetail; onRequest: () =>
       width: COLUMN_WIDTH.status,
       render: (e) => (
         <span>
-          <StatusBadge status={e.status} kind="generic" /> {e.status === 'RUNNING' ? `${e.progressPct}%` : ''}
+          <StatusBadge
+            status={e.status}
+            kind="generic"
+            label={e.status === 'DONE_WITH_ERRORS' ? 'Incompleta' : undefined}
+          />{' '}
+          {e.status === 'RUNNING' ? `${e.progressPct}%` : ''}
           {e.error ? <span className="muted"> {e.error}</span> : null}
         </span>
       ),
@@ -91,7 +99,9 @@ export function ExportsTab({ t, onRequest }: { t: TenantDetail; onRequest: () =>
           rows={q.data}
           rowKey={(e) => e.id}
           actions={(e) =>
-            perms.canWrite && e.status === 'DONE' && (!e.expiresAt || new Date(e.expiresAt) > new Date()) ? (
+            perms.canWrite &&
+            READY.includes(e.status) &&
+            (!e.expiresAt || new Date(e.expiresAt) > new Date()) ? (
               <Button
                 variant="link"
                 size="sm"

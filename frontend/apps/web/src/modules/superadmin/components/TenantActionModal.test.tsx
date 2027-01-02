@@ -99,8 +99,21 @@ it('oferece uma nova exportação quando o ZIP exibido vence', () => {
   } as TenantDetail;
   renderModal('delete', tenant);
   expect(screen.queryByRole('button', { name: 'Baixar' })).toBeNull();
+  expect(screen.getByText(/^Não há exportação completa, com os arquivos,/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Exportar antes' })).toBeTruthy();
   expect(screen.getByRole('checkbox', { name: 'Excluir sem exportação prévia' })).toBeTruthy();
+});
+
+it('avisa que a exportação sem os arquivos não serve para excluir o escritório', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({});
+  renderModal('export', { id: 'office', name: 'Silva Advocacia', recentExport: null } as TenantDetail);
+  expect(screen.queryByText(/não serve para excluir o escritório/)).toBeNull();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Incluir arquivos (documentos/anexos)' }));
+  expect(screen.getByText(/não serve para excluir o escritório/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Solicitar exportação' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/superadmin/tenants/office/exports', { includeFiles: false }),
+  );
 });
 
 it('edita os dados do escritório na gaveta e mostra o erro do identificador já usado', async () => {

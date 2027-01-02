@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SessionService;
+use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
 use App\Core\Support\Crypto;
 use App\Models\AuditLog;
@@ -290,17 +291,21 @@ class SuperadminTest extends TestCase
         ['tenant' => $tenant] = $this->createTenantWithOwner();
         $path = "/superadmin/tenants/{$tenant->id}";
         $now = Carbon::now();
-        $expired = TenantExport::admin()->create(['tenantId' => $tenant->id, 'requestedById' => $admin->id,
-            'status' => 'DONE', 'finishedAt' => $now->copy()->subDays(2), 'expiresAt' => $now->copy()->subDay(), 'fileKey' => "exports/{$tenant->id}/expired.zip"]);
-        $client->get($path)->assertOk()->assertJsonPath('recentExport', null);
-        $client->del($path, ['confirmName' => $tenant->name, 'reason' => 'Encerramento definitivo do contrato', 'skipExport' => false])
-            ->assertStatus(428)->assertJsonPath('error.code', 'EXPORT_REQUIRED');
-        $this->assertNull($tenant->fresh()->deletedAt);
+        $export = TenantExport::admin()->create(['tenantId' => $tenant->id, 'requestedById' => $admin->id, 'includeFiles' => true,
+            'status' => 'DONE', 'finishedAt' => $now->copy()->subDays(2), 'expiresAt' => $now->copy()->subDay(), 'fileKey' => "exports/{$tenant->id}/copia.zip"]);
+        // Vencida, sem os arquivos ou com parte deles de fora: nenhuma dispensa a confirmação.
+        foreach ([[], ['expiresAt' => $now->copy()->addDay(), 'includeFiles' => false], ['includeFiles' => true, 'status' => 'DONE_WITH_ERRORS']] as $change) {
+            $export->update($change);
+            $client->get($path)->assertOk()->assertJsonPath('recentExport', null);
+            $client->del($path, ['confirmName' => $tenant->name, 'reason' => 'Encerramento definitivo do contrato', 'skipExport' => false])
+                ->assertStatus(428)->assertJsonPath('error.code', 'EXPORT_REQUIRED');
+            $this->assertNull($tenant->fresh()->deletedAt);
+        }
 
-        $expired->update(['expiresAt' => $now->copy()->addDay()]);
+        $export->update(['status' => 'DONE']);
         $failed = TenantExport::admin()->create(['tenantId' => $tenant->id, 'requestedById' => $admin->id, 'status' => 'FAILED']);
         $failed->update(['createdAt' => $now->copy()->addSecond()]);
-        $client->get($path)->assertOk()->assertJsonPath('lastExport.id', $failed->id)->assertJsonPath('recentExport.id', $expired->id);
+        $client->get($path)->assertOk()->assertJsonPath('lastExport.id', $failed->id)->assertJsonPath('recentExport.id', $export->id);
     }
 
     public function test_exportacao_zip_sem_segredos_e_purge(): void
@@ -309,7 +314,7 @@ class SuperadminTest extends TestCase
         $t = $this->createTenantWithOwner();
         $id = $t['tenant']->id;
         FinancialCategory::admin()->create(['tenantId' => $id, 'name' => 'Categoria '.self::uid(), 'color' => '#336699']);
-        $r = $sa['client']->post("/superadmin/tenants/$id/exports", ['includeFiles' => false]);
+        $r = $sa['client']->post("/superadmin/tenants/$id/exports", ['includeFiles' => true]);
         $this->assertSame(202, $r->status(), $r->getContent());
         $this->assertSame(409, $sa['client']->post("/superadmin/tenants/$id/exports", ['includeFiles' => false])->status());
         $exportId = $r->json('id');
@@ -317,7 +322,8 @@ class SuperadminTest extends TestCase
         $this->assertTrue(app(JobsService::class)->runNow('tenants.export', ['exportId' => $exportId, '__tenantId' => $id, '__userId' => $sa['user']->id])['ok']);
         $dl = $sa['client']->get("/superadmin/exports/$exportId/download");
         $this->assertSame(200, $dl->getStatusCode());
-        $zip = $dl->baseResponse->getContent();
+        $zip = $dl->streamedContent();
+        $this->assertSame((string) strlen($zip), $dl->headers->get('Content-Length'));
         $this->assertSame('PK', substr($zip, 0, 2));
         $this->assertStringContainsString('manifest.json', $zip);
         $this->assertStringContainsString('data/FinancialCategory.jsonl', $zip);
@@ -327,6 +333,79 @@ class SuperadminTest extends TestCase
         $this->assertSame([], app(StorageService::class)->list("exports/$id/")['items']);
         $this->assertSame(1, AuditLog::admin()->where('tenantId', $id)->where('action', 'tenant.purge')->count());
         $this->assertSame(0, FinancialCategory::admin()->where('tenantId', $id)->count());
+    }
+
+    public function test_exportacao_sem_parte_dos_arquivos_termina_incompleta_e_nao_libera_a_exclusao(): void
+    {
+        $sa = $this->createSuperAdmin();
+        ['tenant' => $tenant] = $this->createTenantWithOwner();
+        $path = "/superadmin/tenants/{$tenant->id}";
+        $storage = new class(app(SettingsService::class)) extends StorageService
+        {
+            public ?string $unreadable = null;
+
+            public bool $listFails = false;
+
+            public function get(string $key, ?array $from = null): array
+            {
+                return $key === $this->unreadable ? throw new \RuntimeException('leitura interrompida') : parent::get($key, $from);
+            }
+
+            public function list(string $prefix, ?string $token = null, ?array $at = null): array
+            {
+                return $this->listFails ? throw new \RuntimeException('listagem interrompida') : parent::list($prefix, $token, $at);
+            }
+        };
+        $this->app->instance(StorageService::class, $storage);
+        $folder = "tenants/{$tenant->id}/documents";
+        $storage->put("$folder/a.txt", 'conteúdo', 'text/plain');
+        $storage->put("$folder/b.txt", 'ilegível', 'text/plain');
+        $storage->unreadable = "$folder/b.txt";
+        $run = function () use ($sa, $tenant, $path): string {
+            $id = $sa['client']->post("$path/exports", ['includeFiles' => true])->assertAccepted()->json('id');
+            app(JobsService::class)->runNow('tenants.export', ['exportId' => $id, '__tenantId' => $tenant->id, '__userId' => $sa['user']->id]);
+
+            return $id;
+        };
+        try {
+            $id = $run();
+            $notice = '1 arquivo não pôde ser lido e ficou de fora. A lista está no manifest.json, dentro do ZIP.';
+            $sa['client']->get("$path/exports")->assertOk()->assertJsonPath('0.status', 'DONE_WITH_ERRORS')->assertJsonPath('0.error', $notice);
+            $this->assertTrue(OutboundMessage::admin()->where('tenantId', $tenant->id)->where('subject', 'Sua exportação ficou incompleta — Orvya')->exists());
+
+            $file = tempnam(sys_get_temp_dir(), 'exp');
+            file_put_contents($file, $sa['client']->get("/superadmin/exports/$id/download")->assertOk()->streamedContent());
+            $zip = new \ZipArchive;
+            $this->assertTrue($zip->open($file) === true);
+            $manifest = json_decode((string) $zip->getFromName('manifest.json'), true);
+            $this->assertSame([1, true, ["$folder/b.txt"]], [$manifest['files'], $manifest['includeFiles'], $manifest['missingFiles']]);
+            $this->assertSame('conteúdo', $zip->getFromName("files/$folder/a.txt"));
+            $zip->close();
+            unlink($file);
+
+            $sa['client']->get($path)->assertOk()->assertJsonPath('recentExport', null);
+            $sa['client']->del($path, ['confirmName' => $tenant->name, 'reason' => 'Encerramento definitivo do contrato', 'skipExport' => false])
+                ->assertStatus(428)->assertJsonPath('error.code', 'EXPORT_REQUIRED');
+
+            // Sem a lista dos arquivos não há como saber o que faltou: a exportação falha, e nada dela fica guardado.
+            $storage->listFails = true;
+            try {
+                $run();
+                $this->fail('a exportação deveria falhar');
+            } catch (\RuntimeException $e) {
+                $this->assertSame('listagem interrompida', $e->getMessage());
+            }
+            $storage->listFails = false;
+            $sa['client']->get("$path/exports")->assertOk()->assertJsonPath('0.status', 'FAILED')->assertJsonPath('0.sizeBytes', null);
+            $this->assertSame(["exports/{$tenant->id}/$id.zip"], array_column($storage->list("exports/{$tenant->id}/")['items'], 'key'));
+        } finally {
+            $storage->listFails = false;
+            foreach (["tenants/{$tenant->id}/", "exports/{$tenant->id}/"] as $prefix) {
+                foreach ($storage->list($prefix)['items'] as $item) {
+                    $storage->remove($item['key']);
+                }
+            }
+        }
     }
 
     public function test_csv_bom_separador_e_filtro(): void
