@@ -3,6 +3,7 @@
 namespace App\Modules\Alerts;
 
 use App\Core\Context\Ctx;
+use App\Core\Context\MemberCtx;
 use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
@@ -14,6 +15,7 @@ use App\Models\Alert;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\PushDevice;
+use App\Models\TeamMember;
 use App\Models\UserPreference;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -266,14 +268,22 @@ class PushService
             ->orderBy('createdAt')->orderBy('id')->get(['id', 'token', 'environment', 'platform', 'sessionId']);
     }
 
-    /** Não lidas somando os escritórios em que a pessoa tem vínculo ativo, menos `$except`: o número do ícone do app. */
+    /**
+     * Não lidas somando os escritórios em que a pessoa tem vínculo ativo, menos `$except`: o número do ícone do app. Em cada um
+     * conta o que a lista mostra lá: o aviso de um registro que ela não vê mais não aparece, e ninguém conseguiria lê-lo.
+     */
     public function unreadCount(string $userId, ?string $except = null): int
     {
-        $tenants = Membership::admin()->where('userId', $userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
+        $memberships = Membership::admin()->where('userId', $userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
             ->when($except, static fn ($q) => $q->where('tenantId', '!=', $except))
-            ->whereHas('tenant', static fn ($t) => $t->whereNull('deletedAt'))->pluck('tenantId')->all();
+            ->whereHas('tenant', static fn ($t) => $t->whereNull('deletedAt'))->get();
+        $teams = TeamMember::admin()->where('userId', $userId)->whereIn('tenantId', $memberships->pluck('tenantId'))->get(['tenantId', 'teamId'])->groupBy('tenantId');
 
-        return $tenants === [] ? 0 : Alert::admin()->where('userId', $userId)->whereIn('tenantId', $tenants)->whereNull('readAt')->count();
+        return (int) $memberships->sum(static fn (Membership $m): int => Ctx::runAsTenant(
+            $m->tenantId,
+            static fn () => Alert::query()->where(AlertsInboxService::accessibleWhere())->whereNull('readAt')->count(),
+            ['userId' => $userId, 'member' => MemberCtx::from($m, ($teams[$m->tenantId] ?? collect())->pluck('teamId')->all())],
+        ));
     }
 
     /**

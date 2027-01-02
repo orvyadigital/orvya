@@ -12,6 +12,7 @@ use App\Models\Alert;
 use App\Models\Bill;
 use App\Models\Contact;
 use App\Models\LawsuitMonitor;
+use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\OutboundMessage;
 use App\Models\Session;
@@ -72,7 +73,7 @@ class AlertsTest extends TestCase
     public function test_contagem_traz_as_nao_lidas_dos_outros_escritorios_da_pessoa(): void
     {
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
-        ['tenant' => $second] = $this->createTenantWithOwner();
+        ['tenant' => $second, 'user' => $owner] = $this->createTenantWithOwner();
         foreach ([[$tenant->id, null], [$second->id, null], [$second->id, null], [$second->id, Carbon::now()]] as [$tenantId, $readAt]) {
             Alert::admin()->create(['tenantId' => $tenantId, 'userId' => $user->id, 'category' => 'OTHER', 'title' => 'Aviso', 'readAt' => $readAt]);
         }
@@ -81,6 +82,12 @@ class AlertsTest extends TestCase
         $this->assertSame([1, 0], [$counts()['unread'], $counts()['otherOffices']]);
         Membership::admin()->create(['tenantId' => $second->id, 'userId' => $user->id, 'profile' => 'COLLABORATOR', 'status' => 'ACTIVE', 'acceptedAt' => Carbon::now()]);
         $this->assertSame([1, 2], [$counts()['unread'], $counts()['otherOffices']]);
+        // O aviso do processo que a pessoa não vê mais não aparece na lista de lá: contado, o número nunca zeraria.
+        $private = Matter::admin()->create(['tenantId' => $second->id, 'type' => 'LAWSUIT', 'title' => 'Privado', 'createdById' => $owner->id, 'responsibleId' => $owner->id, 'visibility' => 'PRIVATE']);
+        Alert::admin()->create(['tenantId' => $second->id, 'userId' => $user->id, 'category' => 'OTHER', 'title' => 'Aviso', 'matterId' => $private->id]);
+        $this->assertSame(2, $counts()['otherOffices']);
+        $private->update(['visibility' => 'PUBLIC']);
+        $this->assertSame(3, $counts()['otherOffices']);
         Session::admin()->where('userId', $user->id)->update(['impersonatedBy' => $this->createSuperAdmin()['user']->id, 'impersonationMode' => 'READ_ONLY', 'impersonationReason' => 'Chamado',
             'impersonationEndsAt' => Carbon::now()->addHour()]);
         $this->assertSame([1, 0], [$counts()['unread'], $counts()['otherOffices']]);

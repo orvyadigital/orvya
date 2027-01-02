@@ -61,7 +61,7 @@ class AlertsInboxService
      * O acesso pode ter sido revogado depois da entrega: lista, contadores e ações usam a mesma regra. O banco confere aviso a
      * aviso, porque os avisos não são apagados, e buscar os ids de todos ficaria mais lento a cada mês.
      */
-    private function accessibleWhere(): Closure
+    public static function accessibleWhere(): Closure
     {
         return static function ($q) {
             $q->where('userId', Ctx::userId());
@@ -110,7 +110,7 @@ class AlertsInboxService
     public function list(array $q): array
     {
         $offset = Pagination::decodeCursor($q['cursor'] ?? null);
-        $where = $this->accessibleWhere();
+        $where = self::accessibleWhere();
         $filtered = static function ($query) use ($where, $q) {
             $query->where($where)->where(self::inTrash(! empty($q['trashed'])));
             if (! empty($q['category'])) {
@@ -136,7 +136,7 @@ class AlertsInboxService
 
     public function counts(): array
     {
-        $accessible = $this->accessibleWhere();
+        $accessible = self::accessibleWhere();
         $where = static fn ($q) => $q->where($accessible)->where(self::inTrash(false))->whereNull('readAt');
         $groups = Alert::query()->where($where)->select('category', Database::raw('count(*) as n'))->groupBy('category')->toBase()->get();
         $important = Alert::query()->where($where)->where('important', true)->count();
@@ -170,7 +170,7 @@ class AlertsInboxService
     public function readAll(array $b): array
     {
         $now = Carbon::now();
-        $count = Alert::query()->where($this->accessibleWhere())->where(self::inTrash(false))->whereNull('readAt')->where('createdAt', '<=', $now)->where(self::bulkScope($b))->update(['readAt' => $now]);
+        $count = Alert::query()->where(self::accessibleWhere())->where(self::inTrash(false))->whereNull('readAt')->where('createdAt', '<=', $now)->where(self::bulkScope($b))->update(['readAt' => $now]);
         $this->events->publish(Ctx::userId(), 'alert.read', []);
 
         return ['updated' => $count];
@@ -179,7 +179,7 @@ class AlertsInboxService
     /** @param array{category?: string, important?: bool} $b */
     public function unreadAll(array $b): array
     {
-        $count = Alert::query()->where($this->accessibleWhere())->where(self::inTrash(false))->whereNotNull('readAt')->where(self::bulkScope($b))->update(['readAt' => null]);
+        $count = Alert::query()->where(self::accessibleWhere())->where(self::inTrash(false))->whereNotNull('readAt')->where(self::bulkScope($b))->update(['readAt' => null]);
         $this->events->publish(Ctx::userId(), 'alert.updated', []);
 
         return ['updated' => $count];
@@ -199,7 +199,7 @@ class AlertsInboxService
             throw Errors::field('items', 'Escolha as notificações ou a aba inteira.');
         }
         $at = static fn (string $value) => Carbon::parse($value)->utc();
-        $query = Alert::query()->where($this->accessibleWhere())->where(self::inTrash($b['action'] === 'RESTORE'));
+        $query = Alert::query()->where(self::accessibleWhere())->where(self::inTrash($b['action'] === 'RESTORE'));
         if ($items !== null) {
             $query->where(static function ($q) use ($items, $at) {
                 foreach ($items as $item) {
