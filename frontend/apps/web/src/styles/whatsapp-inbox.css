@@ -330,13 +330,17 @@
 .wa-box-card {
   --field: transparent;
   --field-active: transparent;
-  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+  border: 1px solid var(--identity-composer-line);
   border-radius: 16px;
   background-color: var(--background);
-  box-shadow: 0 1px 4px color-mix(in srgb, black 14%, transparent);
 }
+/* Em uso: a linha escurece e o cartão ganha a sombra, para baixo. */
 .wa-box-card:focus-within {
-  border-color: color-mix(in srgb, var(--foreground) 24%, transparent);
+  border-color: var(--identity-composer-line-active);
+  box-shadow: 0 4px 8px -1px color-mix(in srgb, black 14%, transparent);
+}
+:root.dark .wa-box-card:not(:focus-within) {
+  border-color: var(--border);
 }
 .wa-box-card[data-mode='note'] {
   background-color: var(--warning-soft);
