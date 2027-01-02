@@ -69,6 +69,25 @@ it('abre pelo teclado o resultado da pesquisa', async () => {
   );
 });
 
+it('cada resultado traz o ícone do tipo dele', async () => {
+  const { api } = await import('@/lib/api');
+  vi.mocked(api.get).mockResolvedValueOnce([
+    result('Processo de Ana'),
+    { ...result('Ana Souza'), type: 'contact' },
+    { ...result('Audiência de Ana'), type: 'hearing' },
+  ]);
+  setup();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Pesquisar' }), { target: { value: 'Ana' } });
+  await screen.findByRole('option', { name: /Processo de Ana/ });
+  const icon = (name: RegExp) =>
+    screen.getByRole('option', { name }).querySelector('[data-symbol]')?.getAttribute('data-symbol');
+  expect([/Processo de Ana/, /Ana Souza/, /Audiência de Ana/].map(icon)).toEqual([
+    'folder',
+    'contact-book',
+    'gavel',
+  ]);
+});
+
 it('abre o resultado clicado', async () => {
   await withResults('Contrato de Ana');
   setup();

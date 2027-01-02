@@ -2,14 +2,25 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRightIcon } from '@orvya/ui/icons';
-import { Button, highlight, Modal, Popover, SearchBox } from '@orvya/ui';
+import { Button, highlight, Icon, Modal, Popover, SearchBox } from '@orvya/ui';
 import { parseMatterRecordNumber } from '@orvya/shared';
 import { cn } from '@orvya/ui/lib/utils';
 import { Command, CommandItem, CommandList } from '@orvya/ui/shadcn/command';
 import { api } from '@/lib/api';
 import { useDebounced } from '@/lib/useDebounced';
 import { useMe } from '@/lib/auth';
+import { APP_NAV_ICONS } from '@/layouts/navIcons';
 import type { SearchResult } from '@/modules/search/types';
+import { ActivityTypeIcon } from './ActivityTypeIcon';
+
+const ACTIVITY = { task: 'TASK', deadline: 'DEADLINE', hearing: 'HEARING', event: 'EVENT' } as const;
+/** O ícone do que foi encontrado (02/01/2027, pedido do dono): o do tipo da atividade ou o do item do menu. */
+function ResultIcon({ type }: { type: SearchResult['type'] }) {
+  const props = { className: 'mt-0.5 shrink-0 text-muted-foreground', 'aria-hidden': true };
+  if (type in ACTIVITY) return <ActivityTypeIcon type={ACTIVITY[type as keyof typeof ACTIVITY]} {...props} />;
+  const place = type === 'contact' ? 'contacts' : type === 'consultation' ? 'consultations' : 'matters';
+  return <Icon name={APP_NAV_ICONS[place]} {...props} />;
+}
 
 /** Valor do `Command` sem opção ativa (nenhum item tem esse valor). */
 const NONE = '-';
@@ -197,15 +208,18 @@ export function HeaderSearch({ className, inlineResults }: { className?: string;
               <CommandItem
                 key={`${result.type}:${result.id}`}
                 value={`opcao-${index}`}
-                className="cursor-pointer flex-col items-start gap-0.5 [overflow-wrap:anywhere]"
+                className="cursor-pointer items-start [overflow-wrap:anywhere]"
                 onMouseDown={keepFocus}
                 onSelect={() => choose(index)}
               >
-                {/* Texto dos resultados no peso do corpo; o `highlight` deixa em 600 o que a pessoa digitou. */}
-                <span className="text-sm text-foreground">{highlight(result.title, term)}</span>
-                <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span className="sr-only">{result.typeLabel}</span>
-                  {result.subtitle && <span>{highlight(result.subtitle, term)}</span>}
+                <ResultIcon type={result.type} />
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  {/* Texto dos resultados no peso do corpo; o `highlight` deixa em 600 o que a pessoa digitou. */}
+                  <span className="text-sm text-foreground">{highlight(result.title, term)}</span>
+                  <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span className="sr-only">{result.typeLabel}</span>
+                    {result.subtitle && <span>{highlight(result.subtitle, term)}</span>}
+                  </span>
                 </span>
               </CommandItem>
             ))}
