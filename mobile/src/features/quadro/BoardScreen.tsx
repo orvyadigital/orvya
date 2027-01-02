@@ -287,7 +287,8 @@ export function BoardScreen() {
                 column={column}
                 width={columnWidth}
                 manage={manage(column.stage, index)}
-                add={add(column.stage)}
+                // A atividade nasce em aberto: só se adiciona direto nas colunas em aberto.
+                add={column.stage.status === 'OPEN' ? add(column.stage) : []}
                 onRefresh={() => query.refetch()}
                 onEnd={() => void loadMore(column)}
                 menuOf={(activity) => {

@@ -67,6 +67,17 @@ test('as setas aparecem só do lado em que há mais colunas', async () => {
   expect(screen.queryByLabelText('Ver Concluída')).toBeNull();
 });
 
+test('a atividade nasce em aberto: o "+" só existe nas colunas em aberto', async () => {
+  const filed = { stage: stage('s4', 'Protocolada', 'DONE', false), items: [], nextCursor: null, total: 0 };
+  await open({ 'GET /crm/board': board({ columns: [...board().columns, filed] }) });
+  expect(await screen.findByLabelText('Adicionar atividade em A concluir')).toBeTruthy();
+  expect(screen.getByLabelText('Adicionar atividade em Em revisão')).toBeTruthy();
+  for (const name of ['Concluída', 'Protocolada']) {
+    expect(screen.getByLabelText(`${name}, 0 atividades`)).toBeTruthy();
+    expect(screen.queryByLabelText(`Adicionar atividade em ${name}`)).toBeNull();
+  }
+});
+
 test('"Mover para" leva o cartão na hora e grava a coluna', async () => {
   await open({ 'POST /crm/activities/a1/move': { ...activity(), stage: STAGES[1] } });
   const card = await screen.findByLabelText(/^Prazo: Contestação/);

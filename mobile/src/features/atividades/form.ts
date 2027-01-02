@@ -260,6 +260,8 @@ const FIELD_LABEL: Partial<Record<string, string>> = {
   taskListId: 'Lista de tarefas',
   priority: 'Prioridade',
   description: 'Observações',
+  // Vem da coluna do quadro em que a pessoa tocou no "+", e pode ter sido excluído enquanto ela preenchia.
+  stageId: 'Status',
 };
 const TITLE_LABEL: Record<ActivityTitleType, string> = {
   TASK: 'Título da tarefa',
