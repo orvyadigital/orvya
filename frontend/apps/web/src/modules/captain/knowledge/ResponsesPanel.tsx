@@ -87,7 +87,7 @@ export default function ResponsesPanel({
   };
 
   if (q.isLoading) return <Skeleton height={200} />;
-  if (q.isError || !q.data)
+  if (!q.data)
     return (
       <ErrorCard
         title="Não foi possível carregar as perguntas."

@@ -199,7 +199,7 @@ export default function ToolsPanel({
   };
 
   if (tools.isLoading || servers.isLoading) return <Skeleton height={220} />;
-  if (tools.isError || servers.isError || !tools.data || !servers.data)
+  if (!tools.data || !servers.data)
     return (
       <ErrorCard
         title="Não foi possível carregar as ferramentas."
@@ -729,7 +729,7 @@ function ServerToolsModal({ server, onClose }: { server: McpServer; onClose: () 
     >
       {q.isLoading ? (
         <Skeleton height={160} />
-      ) : q.isError || !q.data ? (
+      ) : !q.data ? (
         <ErrorCard
           title="Não foi possível ler as ferramentas."
           error={q.error}

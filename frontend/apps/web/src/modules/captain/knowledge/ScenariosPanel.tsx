@@ -72,7 +72,7 @@ export default function ScenariosPanel({ assistantId, create }: { assistantId: s
   };
 
   if (q.isLoading) return <Skeleton height={160} />;
-  if (q.isError || !q.data)
+  if (!q.data)
     return (
       <ErrorCard
         title="Não foi possível carregar os cenários."

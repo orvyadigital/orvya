@@ -121,7 +121,8 @@ export default function DocumentsPanel({
     ]);
 
   if (q.isLoading) return <Skeleton height={180} />;
-  if (q.isError || !q.data)
+  // A lista é relida a cada poucos segundos durante uma leitura: uma falha passageira não a tira da tela.
+  if (!q.data)
     return (
       <ErrorCard
         title="Não foi possível carregar os documentos."

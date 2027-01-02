@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -50,6 +50,16 @@ function open(items: KnowledgeDocument[], limit = 50) {
   vi.spyOn(api, 'get').mockResolvedValue({ items, limit } as never);
   show(<DocumentsPanel assistantId="a1" />);
 }
+
+it('uma atualização que falha deixa os documentos e a janela aberta na tela', async () => {
+  open([DOC]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Adicionar documento' }));
+  await screen.findByRole('dialog');
+  vi.mocked(api.get).mockRejectedValue(new TypeError('Failed to fetch'));
+  await act(() => clients[0]!.refetchQueries());
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  expect(screen.getByText('Perguntas do site')).toBeTruthy();
+});
 
 it('"Ler de novo" avisa que apaga as perguntas não editadas, inclusive as no ar, antes de fazer', async () => {
   open([DOC]);

@@ -42,7 +42,7 @@ export default function KnowledgePage({ section, create, filter }: KnowledgePlac
   }, [items, assistantId]);
 
   if (q.isLoading) return <Skeleton height={240} />;
-  if (q.isError)
+  if (!q.data)
     return (
       <ErrorCard
         title="Não foi possível carregar a base de conhecimento."

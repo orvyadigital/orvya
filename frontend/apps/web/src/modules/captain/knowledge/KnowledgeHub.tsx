@@ -122,7 +122,7 @@ function Sources({
   });
 
   if (assistants.isLoading) return <Skeleton height={240} />;
-  if (assistants.isError)
+  if (!assistants.data)
     return (
       <ErrorCard
         title="Não foi possível carregar a base de conhecimento."
