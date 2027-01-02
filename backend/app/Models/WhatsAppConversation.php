@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $waId
  * @property string|null $bsuid
  * @property string|null $profileName
+ * @property bool $nameFromAgenda
  * @property string|null $contactId
  * @property string|null $matterId
  * @property string|null $assignedToId
@@ -55,6 +56,7 @@ class WhatsAppConversation extends Model
     const UPDATED_AT = 'updatedAt';
 
     protected $casts = [
+        'nameFromAgenda' => 'boolean',
         'handoffAt' => 'datetime',
         'unreadCount' => 'integer',
         'lastInboundAt' => 'datetime',

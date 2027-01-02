@@ -26,20 +26,21 @@ class ConversationStore
         $byPhone = $waId !== null ? WhatsAppConversation::query()->where('connectionId', $c->id)->whereIn('waId', Numbers::variants($waId))->first() : null;
         $row ??= $byPhone;
         $phone = $waId ?? $row?->waId;
-        if ($phone !== null && ($agenda = self::knownName($c->id, $phone)) !== null) {
-            // O nome da agenda do celular vale mais que o do perfil, que vem em cada mensagem.
-            $name = $agenda;
-            if ($c->mode !== 'QR') {
-                // A Meta só manda a agenda ao conectar e quando ela muda: quem continua conversando não perde o nome no fim do prazo.
-                self::rememberName($c->id, $phone, $agenda);
-            }
-        }
+        // O nome da agenda do celular vale mais que o do perfil, que vem em cada mensagem.
+        $agenda = $phone !== null ? self::knownName($c->id, $phone) : null;
+        $name = $agenda ?? $name;
         $name = $name !== null && trim($name) !== '' ? mb_substr(trim($name), 0, 200) : null;
+        // A Meta só manda a agenda ao conectar e quando ela muda: a conversa guarda que o nome é de lá. O QR Code a relê todo dia.
+        $fromAgenda = $agenda !== null && $c->mode !== 'QR';
         if ($row) {
+            if ($row->nameFromAgenda && $agenda === null && $c->mode !== 'QR') {
+                $name = null;
+            }
             $patch = array_filter([
                 'waId' => $row->waId === null && $byPhone === null ? $waId : null,
                 'bsuid' => $row->bsuid === null ? $bsuid : null,
                 'profileName' => $name !== $row->profileName ? $name : null,
+                'nameFromAgenda' => $fromAgenda && ! $row->nameFromAgenda ? true : null,
             ], static fn ($v) => $v !== null);
             if ($patch !== []) {
                 $row->update($patch);
@@ -50,7 +51,7 @@ class ConversationStore
 
         return WhatsAppConversation::query()->create([
             'tenantId' => $c->tenantId, 'connectionId' => $c->id, 'waId' => $waId, 'bsuid' => $bsuid, 'profileName' => $name,
-            'contactId' => $waId !== null ? self::onlyMatch($waId) : null,
+            'nameFromAgenda' => $fromAgenda, 'contactId' => $waId !== null ? self::onlyMatch($waId) : null,
         ]);
     }
 

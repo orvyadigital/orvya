@@ -614,6 +614,7 @@ class InboundService
             $name = trim((string) ($s['contact']['full_name'] ?? $s['contact']['first_name'] ?? ''));
             if (($s['action'] ?? null) === 'remove' || $name === '') {
                 ConversationStore::forgetName($c->id, $waId);
+                WhatsAppConversation::query()->where('connectionId', $c->id)->whereIn('waId', Numbers::variants($waId))->update(['nameFromAgenda' => false]);
 
                 continue;
             }
@@ -626,7 +627,8 @@ class InboundService
     public function agendaName(WhatsAppConnection $c, string $waId, string $name): void
     {
         ConversationStore::rememberName($c->id, $waId, $name);
-        WhatsAppConversation::query()->where('connectionId', $c->id)->whereIn('waId', Numbers::variants($waId))->update(['profileName' => mb_substr($name, 0, 200)]);
+        WhatsAppConversation::query()->where('connectionId', $c->id)->whereIn('waId', Numbers::variants($waId))
+            ->update(['profileName' => mb_substr($name, 0, 200), 'nameFromAgenda' => $c->mode !== 'QR']);
     }
 
     // ---------------------------------------------------------------- avisos da conta

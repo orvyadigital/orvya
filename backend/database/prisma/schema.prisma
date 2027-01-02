@@ -3521,6 +3521,8 @@ model WhatsAppConversation {
   waId          String?
   bsuid         String?
   profileName   String?
+  /// O nome veio da agenda do celular (Coexistência): o do perfil, que chega em cada mensagem, não o troca.
+  nameFromAgenda Boolean  @default(false)
   contactId     String?
   matterId      String?
   assignedToId  String?

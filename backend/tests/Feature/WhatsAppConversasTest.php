@@ -84,10 +84,8 @@ class WhatsAppConversasTest extends TestCase
         $this->conversation($n, body: 'Alguém aí?');
         $this->assertSame('Ana Inventário', $c->refresh()->profileName);
 
-        // A conversa em andamento mantém o nome depois dos 30 dias em que ele fica guardado.
-        $this->travel(20)->days();
-        $this->conversation($n, body: 'Voltei');
-        $this->travel(20)->days();
+        // A conversa mantém o nome depois dos 30 dias em que ele fica guardado à espera de quem ainda não escreveu.
+        $this->travel(40)->days();
         $this->conversation($n, body: 'E agora?');
         $this->assertSame('Ana Inventário', $c->refresh()->profileName);
 
