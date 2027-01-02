@@ -2,7 +2,7 @@
 
 namespace App\Modules\WhatsApp\Qr;
 
-use GuzzleHttp\Exception\ConnectException;
+use App\Core\Support\HttpFailure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -37,8 +37,7 @@ class WahaClient
             $res = $this->http($timeout)->{$method}($path, $data);
         } catch (ConnectionException $e) {
             // Conexão que nem abriu: nada chegou ao serviço. Depois dela, ou no prazo que acaba sem resposta, a mensagem pode ter saído.
-            $unopened = $e->getPrevious() instanceof ConnectException && ! str_contains($e->getMessage(), 'Operation timed out');
-            throw new WahaException('Sem resposta do serviço em '.$this->hide($path).'.', unconfirmed: $sends && ! $unopened);
+            throw new WahaException('Sem resposta do serviço em '.$this->hide($path).'.', unconfirmed: $sends && ! HttpFailure::neverOpened($e));
         }
 
         return (array) ($this->check($res, $path, $sends)->json() ?? []);

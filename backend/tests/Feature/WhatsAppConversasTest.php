@@ -22,7 +22,6 @@ use App\Modules\WhatsApp\InboundService;
 use App\Modules\WhatsApp\MediaService;
 use App\Modules\WhatsApp\Numbers;
 use App\Modules\WhatsApp\Transcriber;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -171,13 +170,23 @@ class WhatsAppConversasTest extends TestCase
     {
         $t = $this->office();
         $c = $this->conversation($this->number($t));
-        $calls = 0;
-        Http::fake(static function () use (&$calls) {
+        [$calls, $error] = [0, ''];
+        Http::fake(static function (Request $r, array $options) use (&$calls, &$error) {
             $calls++;
-            throw new ConnectionException('cURL error 28: Operation timed out');
+
+            return Http::failedConnection($error)($r, $options);
         });
-        $t['client']->post("/whatsapp/conversations/{$c->id}/messages", ['clientId' => 'tela-queda', 'body' => 'Oi'])->assertSuccessful()->assertJsonPath('status', 'UNCONFIRMED');
-        $this->assertSame(1, $calls);
+        // O prazo que acaba sem resposta e a conexão que cai no meio não dizem se a mensagem saiu; a que nem abriu, sim.
+        foreach ([
+            'cURL error 28: Operation timed out after 20001 milliseconds with 0 bytes received' => 'UNCONFIRMED',
+            'cURL error 52: Empty reply from server' => 'UNCONFIRMED',
+            'cURL error 28: Connection timed out after 10001 milliseconds' => 'FAILED',
+            'cURL error 7: Failed to connect to graph.facebook.com port 443' => 'FAILED',
+        ] as $error => $status) {
+            $calls = 0;
+            $t['client']->post("/whatsapp/conversations/{$c->id}/messages", ['clientId' => 'tela-queda-'.self::uid(), 'body' => 'Oi'])->assertSuccessful()->assertJsonPath('status', $status);
+            $this->assertSame(1, $calls, $error);
+        }
     }
 
     public function test_recusa_que_chega_depois_reabre_a_conversa_e_avisa_quem_escreveu(): void

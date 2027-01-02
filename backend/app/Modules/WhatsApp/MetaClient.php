@@ -2,7 +2,7 @@
 
 namespace App\Modules\WhatsApp;
 
-use GuzzleHttp\Exception\ConnectException;
+use App\Core\Support\HttpFailure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -43,7 +43,7 @@ class MetaClient
             $res = $call();
         } catch (ConnectionException $e) {
             // Conexão que nem abriu: nada chegou à Meta. Depois dela, a mensagem pode ter saído.
-            throw new MetaException('Sem resposta da Graph API.', unconfirmed: $message && ! $e->getPrevious() instanceof ConnectException);
+            throw new MetaException('Sem resposta da Graph API.', unconfirmed: $message && ! HttpFailure::neverOpened($e));
         }
         if (! $res->successful()) {
             $e = $res->json('error');

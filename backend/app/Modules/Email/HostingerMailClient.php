@@ -3,6 +3,7 @@
 namespace App\Modules\Email;
 
 use App\Core\Errors\AppError;
+use App\Core\Support\HttpFailure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -65,7 +66,7 @@ final class HostingerMailClient
             $response = $this->http(self::SEND_TIMEOUT)->post($this->url('/mailboxes/'.rawurlencode($mailboxId).'/send'), $message);
         } catch (ConnectionException $e) {
             // Sem resposta: pode ter sido a conexão (não saiu) ou o tempo de resposta (pode ter saído).
-            $notSent = (bool) preg_match('/cURL error (?:5|6|7|35|60)\b|cURL error 28: (?:Connection time|Resolving timed out|SSL connection timeout|Failed to connect)/i', $e->getMessage());
+            $notSent = HttpFailure::neverOpened($e);
             throw new MailApiTransportException('A API de e-mail da Hostinger não respondeu: '.$e->getMessage(), $notSent, uncertain: ! $notSent);
         }
         if ($response->successful()) {
