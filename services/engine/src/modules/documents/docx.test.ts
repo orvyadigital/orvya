@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Document, Header, Packer, Paragraph, TextRun } from 'docx';
 import PizZip from 'pizzip';
 import { passiveDocx, fillDocx, inspectDocx, DocxReadError, DocxVariablesError } from './docx';
+import { replaceBody } from './piece';
 
 const template = () => Packer.toBuffer(new Document({ sections: [{ headers: { default: new Header({ children: [new Paragraph('${Nome_escritório}')] }) }, children: [new Paragraph({ children: [new TextRun({ text: '${Nome_', bold: true }), new TextRun('pessoa} / ${Valor_acordado}')] })] }] }));
 describe('gerador DOCX importado da origem', () => {
@@ -40,6 +41,13 @@ describe('gerador DOCX importado da origem', () => {
     expect(body).toMatch(/Linha 1<.*<w:br\/>.*Linha 2 😀/s);
     expect(body).not.toMatch(/[\v\u0002\uFFFF]/);
     expect(() => passiveDocx(filled)).not.toThrow();
+  });
+  it('a peça no timbrado leva a seção atual, e não a antiga de uma mudança ainda não aceita', () => {
+    const section = (change: string) => `<w:sectPr w:rsidR="1"><w:pgMar w:top="1418"/>${change}</w:sectPr>`;
+    const page = (body: string) => `<w:document><w:body>${body}</w:body></w:document>`;
+    const old = '<w:sectPrChange w:id="1" w:author="Ana"><w:sectPr w:rsidR="0"><w:pgMar w:top="720"/></w:sectPr></w:sectPrChange>';
+    for (const change of ['', old, '<w:sectPrChange w:id="1" w:author="Ana"/>'])
+      expect(replaceBody(page(`<w:p><w:pPr>${section(old)}</w:pPr></w:p><w:p/>${section(change)}`), '<w:p>Peça</w:p>')).toBe(page(`<w:p>Peça</w:p>${section('')}`));
   });
   describe('só pacote Word passivo chega ao conversor', () => {
     const blank = () => Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Contrato')] }] }));

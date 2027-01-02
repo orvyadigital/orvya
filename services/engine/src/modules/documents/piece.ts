@@ -382,7 +382,8 @@ export function replaceBody(documentXml: string, bodyXml: string): string {
   const close = documentXml.lastIndexOf('</w:body>');
   if (!open || close < 0) throw new DocxReadError();
   const start = open.index + open[0].length;
-  const inner = documentXml.slice(start, close);
+  // A mudança de seção ainda não aceita guarda a seção antiga dentro da atual: sai antes, para não ser confundida com ela.
+  const inner = documentXml.slice(start, close).replace(/<w:sectPrChange\b[^>]*?(?:\/>|>[\s\S]*?<\/w:sectPrChange>)/g, '');
   const at = inner.lastIndexOf('<w:sectPr');
   const section = at >= 0 && /^<w:sectPr\b[\s\S]*(?:<\/w:sectPr>|\/>)\s*$/.test(inner.slice(at)) ? inner.slice(at) : '';
   return documentXml.slice(0, start) + bodyXml + section + documentXml.slice(close);
