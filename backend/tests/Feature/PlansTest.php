@@ -95,6 +95,23 @@ class PlansTest extends TestCase
         $sa->del("/superadmin/plans/$id")->assertStatus(204);
     }
 
+    public function test_promocao_zerada_nao_entra_em_plano_pago(): void
+    {
+        $sa = $this->createSuperAdmin()['client'];
+        $price = static fn (string $value, ?string $promo) => ['prices' => [['cycle' => 'MONTHLY', 'value' => $value, 'promoValue' => $promo]]];
+        $sa->post('/superadmin/plans', array_merge($this->input(self::codigo('P')), $price('119.00', '0.00')))
+            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'prices.0.promoValue');
+        $created = $sa->post('/superadmin/plans', array_merge($this->input(self::codigo('P')), $price('119.00', '95.20')));
+        $created->assertStatus(201);
+        $id = $created->json('id');
+        $sa->patch("/superadmin/plans/$id", $price('119.00', '0.00'))->assertStatus(422);
+        $this->assertSame('95.20', $sa->get("/superadmin/plans/$id")->json('prices.0.promoValue'));
+        $this->assertNull($sa->patch("/superadmin/plans/$id", $price('119.00', null))->json('prices.0.promoValue'));
+        // O plano gratuito continua possível: preço zero, sem promoção.
+        $sa->patch("/superadmin/plans/$id", $price('0.00', null))->assertOk();
+        $sa->del("/superadmin/plans/$id")->assertStatus(204);
+    }
+
     public function test_plano_com_assinantes_nao_exclui_e_codigo_e_imutavel(): void
     {
         $sa = $this->createSuperAdmin()['client'];

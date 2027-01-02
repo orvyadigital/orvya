@@ -170,6 +170,10 @@ class PlansService
             if (Js::truthy($p['promoValue'] ?? null) && Js::number($p['promoValue']) >= Js::number($p['value'])) {
                 throw Errors::field("prices.$i.promoValue", 'O preço promocional deve ser menor que o preço.');
             }
+            // Com promoção de R$ 0,00, a contratação ativa a assinatura sem cobrança: quase sempre é o campo apagado.
+            if (isset($p['promoValue']) && Js::number($p['promoValue']) <= 0 && Js::number($p['value']) > 0) {
+                throw Errors::field("prices.$i.promoValue", 'Para tirar a promoção, deixe em branco.');
+            }
             $cycles[] = $p['cycle'];
         }
     }

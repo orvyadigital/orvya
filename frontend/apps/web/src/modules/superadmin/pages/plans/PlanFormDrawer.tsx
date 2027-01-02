@@ -327,7 +327,12 @@ export function PlanFormDrawer({
     JSON.stringify(
       [...prices]
         .sort((a, b) => a.cycle.localeCompare(b.cycle))
-        .map((p) => [p.cycle, Number(p.value), Number(p.promoValue ?? 0), p.promoEndsAt ?? null]),
+        .map((p) => [
+          p.cycle,
+          Number(p.value),
+          p.promoValue == null ? null : Number(p.promoValue),
+          p.promoEndsAt ?? null,
+        ]),
     );
   const persist = (v: FormValues, applyPriceToExisting: boolean) =>
     void run(() => save.mutateAsync({ v, applyPriceToExisting }).catch(() => undefined));
@@ -427,8 +432,12 @@ export function PlanFormDrawer({
   const promoField = (name: 'monthlyPromo' | 'yearlyPromo', label: string, price: string | null) => {
     const promo = watch(name);
     const tooHigh = price && promo && Number(promo) >= Number(price);
+    const free = promo && !Number(promo) && Number(price) > 0;
     return priceField(name, label, {
-      error: err(name) || (tooHigh ? 'Deve ser menor que o preço.' : undefined),
+      error:
+        err(name) ||
+        (free ? 'Para tirar a promoção, deixe em branco.' : undefined) ||
+        (tooHigh ? 'Deve ser menor que o preço.' : undefined),
     });
   };
   const promoUntilField = (name: 'monthlyPromoUntil' | 'yearlyPromoUntil', id: string, label: string) => (
@@ -442,6 +451,10 @@ export function PlanFormDrawer({
       />
     </Field>
   );
+
+  /** Preço de um ciclo na revisão, com a promoção que vai valer. */
+  const reviewed = (price: string | null, promo: string | null) =>
+    `${money(price ?? '0')}${promo ? ` (promoção: ${money(promo)})` : ''}`;
 
   const actions = ro ? (
     <Button variant="outline" onClick={close}>
@@ -750,7 +763,8 @@ export function PlanFormDrawer({
         )}
         {priceReview && (
           <p>
-            Mensal: {money(priceReview.monthly ?? '0')} · Anual: {money(priceReview.yearly ?? '0')}
+            Mensal: {reviewed(priceReview.monthly, priceReview.monthlyPromo)} · Anual:{' '}
+            {reviewed(priceReview.yearly, priceReview.yearlyPromo)}
           </p>
         )}
       </Modal>

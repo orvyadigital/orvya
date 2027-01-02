@@ -43,9 +43,9 @@ const created = {
   subscribers: 0,
 };
 
-function renderDrawer(planId = 'new') {
+function renderDrawer(planId = 'new', plan: object = created) {
   vi.spyOn(api, 'get').mockImplementation(
-    async (path) => (path === `/superadmin/plans/${planId}` ? created : []) as never,
+    async (path) => (path === `/superadmin/plans/${planId}` ? plan : []) as never,
   );
   const onClose = vi.fn();
   const onCreated = vi.fn();
@@ -178,6 +178,45 @@ describe('cadastro de planos na gaveta', () => {
       expect(post).toHaveBeenCalledTimes(2);
     },
   );
+
+  it('a promoção apagada sai do plano, e a revisão mostra o preço que vai valer', async () => {
+    const withPromo = {
+      ...created,
+      subscribers: 2,
+      prices: [
+        { cycle: 'MONTHLY', value: '119.00', promoValue: '95.20', promoEndsAt: null },
+        { cycle: 'YEARLY', value: '1428.00', promoValue: '1142.40', promoEndsAt: null },
+      ],
+    };
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue(withPromo);
+    vi.spyOn(api, 'post').mockResolvedValue({ total: 2, eligible: 2, exceptions: 0 });
+    renderDrawer('plan1', withPromo);
+    const promo = (await screen.findByLabelText('Preço promocional mensal', {
+      exact: true,
+    })) as HTMLInputElement;
+    await waitFor(() => expect(promo.value).toBe('95,20'));
+    while (promo.value) fireEvent.change(promo, { target: { value: promo.value.slice(0, -1) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    const review = await screen.findByRole('dialog', { name: 'Revisar alteração de preço' });
+    const text = review.textContent!.replace(/\s/g, ' ');
+    expect(text).toContain('Mensal: R$ 119,00 · Anual: R$ 1.428,00 (promoção: R$ 1.142,40)');
+    fireEvent.click(within(review).getByRole('button', { name: 'Somente novas contratações' }));
+    await waitFor(() => expect(patch).toHaveBeenCalled());
+    expect((patch.mock.calls[0][1] as { prices: object[] }).prices[0]).toMatchObject({
+      cycle: 'MONTHLY',
+      value: '119.00',
+      promoValue: null,
+    });
+  });
+
+  it('avisa no campo que promoção de R$ 0,00 não é o mesmo que sem promoção', () => {
+    renderNew();
+    fireEvent.change(screen.getByLabelText('Preço mensal', { exact: true }), { target: { value: '199,00' } });
+    fireEvent.change(screen.getByLabelText('Preço promocional mensal', { exact: true }), {
+      target: { value: '0' },
+    });
+    expect(screen.getByText('Para tirar a promoção, deixe em branco.')).toBeTruthy();
+  });
 
   it('pede confirmação antes de descartar o que foi digitado', async () => {
     const { onClose } = renderNew();
