@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Icon, MentionInput, useToast, type MentionInputHandle } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { keys, usePeople, type ConversationEvent } from './api';
-import { getDraft, setDraft } from './drafts';
+import { fillDraft, getDraft, setDraft, watchDraft } from './drafts';
 import { EmojiPicker } from './EmojiPicker';
 import { Inserters } from './Inserters';
 import { mentionsIn } from './mentions';
@@ -22,6 +22,7 @@ export function NoteBox({ conversationId: id, active }: { conversationId: string
   const emojiAnchor = useRef<HTMLSpanElement>(null);
   const [emoji, setEmoji] = useState(false);
   useEffect(() => setDraft(draftKey(id), text), [id, text]);
+  useEffect(() => watchDraft(draftKey(id), setText), [id]);
   const staff = people.data ?? [];
   const options = staff.map((p) => ({ id: p.id, label: p.name }));
   /** Os marcados agora e, como o rascunho de antes de trocar de conversa volta só como texto, quem ele cita pelo nome inteiro. */
@@ -37,6 +38,8 @@ export function NoteBox({ conversationId: id, active }: { conversationId: string
         body: text.trim(),
         mentionIds: notified(),
       }),
+    // A resposta pode chegar com a pessoa em outra conversa: o rascunho sai já no envio e só volta se a nota não for salva.
+    onMutate: () => setDraft(draftKey(id), ''),
     onSuccess: (note) => {
       qc.setQueryData<ConversationEvent[]>(keys.events(id), (list) =>
         list?.some((e) => e.id === note.id) ? list : [...(list ?? []), note],
@@ -45,7 +48,10 @@ export function NoteBox({ conversationId: id, active }: { conversationId: string
       mentions.current = [];
       setText('');
     },
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: (e) => {
+      fillDraft(draftKey(id), text);
+      toast.error(errorMessage(e));
+    },
   });
   return (
     <div className="wa-notebox">

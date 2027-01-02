@@ -91,6 +91,27 @@ it('marcar mais alguém não esquece quem já estava no rascunho', async () => {
   expect(post.mock.calls[0]![1]).toMatchObject({ mentionIds: ['u4', 'u5'] });
 });
 
+it.each([
+  [true, ''],
+  [false, 'Ligar amanhã'],
+])('com a pessoa já em outra conversa, a nota só volta ao rascunho se falhar (salva: %s)', async (saved, left) => {
+  setDraft('c1:nota', 'Ligar amanhã');
+  let answer = () => {};
+  const post = vi.spyOn(api, 'post').mockImplementation(
+    () =>
+      new Promise<never>((resolve, reject) => {
+        answer = () => (saved ? resolve(note as never) : reject(new TypeError('Failed to fetch')));
+      }),
+  );
+  await show(<NoteBox conversationId="c1" active />);
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar nota' }));
+  await waitFor(() => expect(post).toHaveBeenCalledOnce());
+  cleanup();
+  expect(getDraft('c1:nota')).toBe('');
+  await act(async () => answer());
+  await waitFor(() => expect(getDraft('c1:nota')).toBe(left));
+});
+
 it('apagar a nota pede confirmação', async () => {
   const del = vi.spyOn(api, 'del').mockResolvedValue(undefined);
   await show(<EventItem event={note} conversationId="c1" />);
