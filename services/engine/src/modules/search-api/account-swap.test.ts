@@ -1,4 +1,7 @@
-/** Conta trocada no painel: a senha e a chave guardadas são da conta de antes e não vão com a nova. Banco simulado. */
+/**
+ * Contas das consultas no painel. Conta trocada: a senha e a chave guardadas são da de antes e não vão com a nova. Lida:
+ * os documentos saem com o meio oculto. Banco simulado.
+ */
 import type { SearchApiSourceUpdate } from '@orvya/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Ctx } from '../../core/context';
@@ -23,6 +26,11 @@ vi.mock('./engine/server/db', () => {
   };
   return { db: { globalSetting, $transaction: async (task: (client: typeof tx) => unknown) => task(tx) } };
 });
+
+vi.mock('./engine/server/jusbr/admin', async (original) => ({
+  ...(await original<object>()),
+  jusbrPanelInfo: async () => null,
+}));
 
 const { SearchApiService } = await import('./search-api.service');
 const { getIntegration } = await import('./engine/server/integrationConfig');
@@ -73,6 +81,33 @@ describe('conta do JUS.BR', () => {
     await save({ cpf, cpf2, password: '', totpSecret: '' });
     await save({ pace: 'FIXED' });
     expect(await getIntegration('JUSBR')).toMatchObject({ config: { cpf, account2: { cpf: cpf2 } }, secrets });
+  });
+
+  it('o documento do titular do certificado sai com o meio oculto, nas duas conexões', async () => {
+    const dates = { validFrom: '2026-05-10T14:32:00.000Z', validTo: '2027-05-10T14:32:00.000Z' };
+    const certificate = (document: string) => ({ holder: 'Titular', document, issuer: 'AC de teste', fingerprint: 'a1', ...dates });
+    rows.set('searchApi.integration.JUSBR', {
+      enabled: true,
+      config: {
+        authMethod: 'CERTIFICATE',
+        certificate: certificate(cpf),
+        account2: { authMethod: 'CERTIFICATE', certificate: certificate(cpf2) },
+      },
+    });
+    const none = { findUnique: async () => null };
+    const panel = new SearchApiService(
+      { admin: { serviceHeartbeat: none, apiRateState: none } } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { cron: () => undefined } as never,
+    );
+    const source = await panel.source('JUSBR');
+    expect(source.config).toMatchObject({
+      certificate: { holder: 'Titular', document: '529.•••.•••-25' },
+      account2: { certificate: { holder: 'Titular', document: '390.•••.•••-05' } },
+    });
+    expect(JSON.stringify(source)).not.toMatch(/\d{11}/);
   });
 });
 

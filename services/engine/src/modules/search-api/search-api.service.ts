@@ -33,10 +33,10 @@ import { cleanupRequestLeases } from './engine/server/cnj/coalescing';
 import { resetDjenClient, testDjen } from './engine/server/cnj/djen';
 import { runDailyList, testDailyList } from './engine/server/cnj/dailyList';
 import { clearJusbrRefusal, clearJusbrSession, keepJusbrSessionAlive } from './engine/server/jusbr/session';
-import { accountHolder, readJusbrConfig } from './engine/server/jusbr/config';
+import { accountHolder, readJusbrConfig, storedCertificateInfo } from './engine/server/jusbr/config';
 import { CertificateFileError, readPfx } from './engine/server/jusbr/certificate';
 import { jusbrPanelInfo, resetJusbrClient, testJusbr } from './engine/server/jusbr/admin';
-import { listPlatformCredentials } from './engine/server/admin/credentials';
+import { listPlatformCredentials, maskDocument } from './engine/server/admin/credentials';
 import { coverageOverview } from './engine/server/quality/coverage';
 import { downCourts, publicStatusBoard, statusBoard } from './engine/server/admin/statusBoard';
 import { publicCoverage } from './engine/server/admin/publicCoverage';
@@ -208,8 +208,14 @@ export class SearchApiService {
     const config = { ...state.config };
     delete config.cpf;
     delete config.accountUsername;
+    // O documento do titular sai mascarado daqui, como na lista de credenciais, e não só na tela.
+    const certificate = (index: number) => {
+      const info = storedCertificateInfo(state, index);
+      return info ? { ...info, document: info.document && maskDocument(info.document) } : undefined;
+    };
+    if (config.certificate) config.certificate = certificate(0);
     const account2 = jusbrAccount2Config(state.config);
-    if (account2) config.account2 = { ...account2, cpf: undefined };
+    if (account2) config.account2 = { ...account2, cpf: undefined, certificate: certificate(1) };
     const maskCpf = (value: unknown) =>
       value ? String(value).replace(/^(\d{3})\d+(\d{2})$/, '$1.•••.•••-$2') : null;
     return {
