@@ -1,11 +1,12 @@
-import { Stack } from 'expo-router';
+import { router, Stack, type Href } from 'expo-router';
 import type { ComponentType } from 'react';
 import { FlatList, Platform } from 'react-native';
 import { answer, ATTENDANT, group, message, opened, openedGroup, summary, thread } from '../dados/whatsapp';
 import { act, fireEvent, openScreen, screen, server, waitFor } from '../telas';
 import { ConversationScreen } from '@/features/whatsapp/ConversationScreen';
+import { getDraftReply, setDraft } from '@/features/whatsapp/drafts';
 import { MessageInfoScreen } from '@/features/whatsapp/MessageInfoScreen';
-import type { ConversationDetail, Message } from '@/features/whatsapp/types';
+import type { ConversationDetail, Message, QuickReply } from '@/features/whatsapp/types';
 
 // O dublê do pacote devolve um identificador vazio, e aqui cada mensagem precisa do seu.
 jest.mock('expo-crypto', () => ({
@@ -49,6 +50,41 @@ describe('caixa', () => {
     expect(server.sent('POST /whatsapp/conversations/w1/messages')[0].body).toMatchObject({
       body: 'Bom dia, Marina',
     });
+  });
+
+  test('o texto enviado em outra tela da mesma conversa sai também desta caixa', async () => {
+    await open(opened());
+    await fireEvent.changeText(await box(), 'Bom dia, Marina');
+    await act(async () => setDraft('w1', ''));
+    expect((await box()).props.value).toBe('');
+    expect(screen.queryByRole('button', { name: 'Enviar' })).toBeNull();
+  });
+
+  test('o anexo da resposta rápida espera na caixa de quem sai e volta, e vai com o texto', async () => {
+    const reply: QuickReply = {
+      id: 'r1',
+      shortcut: 'procuracao',
+      name: 'procuracao',
+      body: 'Segue a procuração.',
+      attachment: { name: 'procuracao.pdf', mime: 'application/pdf', type: 'document', size: 1000 },
+      canEdit: true,
+      updatedAt: '2026-12-22T14:00:00.000Z',
+    };
+    await open(opened(), undefined, { 'GET /quick-replies': [reply] });
+    await fireEvent.changeText(await box(), '/pro');
+    await press(/^procuracao: /);
+    expect(await screen.findByText('procuracao.pdf')).toBeTruthy();
+    await act(async () => router.replace('/conversas/w1/contato' as Href));
+    expect(screen.queryByText('procuracao.pdf')).toBeNull();
+    await act(async () => router.replace('/conversas/w1' as Href));
+    expect(await screen.findByText('procuracao.pdf')).toBeTruthy();
+    await press('Enviar');
+    await waitFor(() => expect(server.sent('POST /whatsapp/conversations/w1/messages')).toHaveLength(1));
+    expect(server.sent('POST /whatsapp/conversations/w1/messages')[0].body).toMatchObject({
+      body: 'Segue a procuração.',
+      quickReplyId: 'r1',
+    });
+    expect(getDraftReply('w1')).toBeNull();
   });
 
   test('o "+" abre as opções no lugar do teclado e vira o próprio teclado; não há figurinhas', async () => {

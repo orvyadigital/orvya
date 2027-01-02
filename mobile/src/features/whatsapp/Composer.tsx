@@ -34,7 +34,7 @@ import { haptics } from '@/lib/haptics';
 import { colors, hairline, radius, space, typography } from '@/theme';
 import { useQuickReplies } from './api';
 import type { AttachAction, AttachPanelState } from './AttachPanel';
-import { getDraft, setDraft, watchDraft } from './drafts';
+import { getDraft, getDraftReply, setDraft, watchDraft } from './drafts';
 import { EmojiSheet } from './EmojiPanel';
 import { mentionables, useGroup } from './groups';
 import { MentionList } from './MentionList';
@@ -109,7 +109,7 @@ export function Composer({
   /** A @ que está sendo escrita, num grupo. */
   const [tag, setTag] = useState<(Selection & { query: string }) | null>(null);
   /** Resposta rápida com anexo escolhida: o arquivo sai do cadastro, com o texto da caixa junto. */
-  const [withFile, setWithFile] = useState<QuickReply | null>(null);
+  const [withFile, setWithFile] = useState(() => getDraftReply(id));
   const [emojis, setEmojis] = useState(false);
   const [draft, setReplyDraft] = useState<ReplyDraft | null>(null);
   const drag = useVoiceDrag();
@@ -123,12 +123,14 @@ export function Composer({
   const latest = useRef(text);
   useEffect(() => {
     latest.current = text;
-    setDraft(id, text);
-  }, [id, text]);
-  // Texto que outra tela deixou pronto com a conversa já aberta.
+    setDraft(id, text, withFile);
+  }, [id, text, withFile]);
+  // O rascunho mudou em outra tela: um texto deixado pronto ou a mesma conversa, aberta de novo por cima desta.
   useEffect(
     () =>
       watchDraft(id, (next) => {
+        setWithFile(getDraftReply(id));
+        if (next === latest.current) return;
         setText(next);
         setSelection({ start: next.length, end: next.length });
         setSlash(null);
