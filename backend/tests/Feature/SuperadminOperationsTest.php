@@ -188,6 +188,32 @@ class SuperadminOperationsTest extends TestCase
         }
     }
 
+    public function test_regra_de_cobranca_sem_numero_e_recusada_e_zero_digitado_vale(): void
+    {
+        $sa = $this->createSuperAdmin()['client'];
+        $settings = app(SettingsService::class);
+        $before = GlobalSetting::admin()->find('billing.general');
+        $path = '/superadmin/settings/billing.general';
+        try {
+            $settings->set('billing.general', ['fine' => 2, 'interest' => 1]);
+            $value = $sa->get('/superadmin/settings')->json()['billing.general']['value'];
+            foreach (['firstDueDays', 'minProrationValue', 'fine', 'interest'] as $field) {
+                $sa->put($path, ['value' => [$field => null] + $value])->assertStatus(422)
+                    ->assertJsonPath('error.details.fieldErrors', [['path' => "value.$field", 'message' => 'Informe um número.']]);
+            }
+            $this->assertSame(['fine' => 2, 'interest' => 1], GlobalSetting::admin()->findOrFail('billing.general')->value);
+            $sa->put($path, ['value' => ['fine' => 0] + $value])->assertOk();
+            $saved = GlobalSetting::admin()->findOrFail('billing.general')->value;
+            $this->assertSame([0, 1, 1], [$saved['fine'], $saved['interest'], $saved['firstDueDays']]);
+        } finally {
+            if ($before) {
+                $settings->set('billing.general', $before->value, $before->updatedBy);
+            } else {
+                $settings->remove('billing.general');
+            }
+        }
+    }
+
     public function test_saude_dos_servicos_no_painel_e_paginas_tecnicas_removidas(): void
     {
         $admin = $this->createSuperAdmin();

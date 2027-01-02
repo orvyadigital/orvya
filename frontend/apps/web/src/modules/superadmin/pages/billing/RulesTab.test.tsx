@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -34,19 +34,19 @@ function show(element: React.ReactElement) {
   );
 }
 
+const policy = {
+  enabled: true,
+  reminderBeforeDueDays: [],
+  overdueNoticeDays: [1, 5],
+  suspendAfterDays: 15,
+  cancelAfterDays: 60,
+  notifyAllAdmins: true,
+  skipComplimentary: true,
+};
+
 it('as regras aceitam até três avisos, todos antes da suspensão', async () => {
   vi.spyOn(api, 'get').mockImplementation(async (url) =>
-    url === '/superadmin/dunning/policy'
-      ? ({
-          enabled: true,
-          reminderBeforeDueDays: [],
-          overdueNoticeDays: [1, 5],
-          suspendAfterDays: 15,
-          cancelAfterDays: 60,
-          notifyAllAdmins: true,
-          skipComplimentary: true,
-        } as never)
-      : (fixtures.settings as never),
+    url === '/superadmin/dunning/policy' ? (policy as never) : (fixtures.settings as never),
   );
   const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
   show(<RulesTab />);
@@ -58,6 +58,45 @@ it('as regras aceitam até três avisos, todos antes da suspensão', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Salvar regras' }));
   expect(await screen.findByText('Os avisos precisam sair antes da suspensão.')).toBeTruthy();
   expect(put).not.toHaveBeenCalled();
+});
+
+it('multa, juros e valor mínimo pedem um número antes de salvar', async () => {
+  const value = {
+    firstDueDays: 1,
+    minProrationValue: 5,
+    fine: 2,
+    interest: 1,
+    sendInvoiceEmails: true,
+    asaasNotifyPayer: false,
+  };
+  vi.spyOn(api, 'get').mockImplementation(async (url) =>
+    url === '/superadmin/dunning/policy'
+      ? (policy as never)
+      : ({ 'billing.general': { ...fixtures.settings['billing.general'], value } } as never),
+  );
+  const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+  show(<RulesTab />);
+  const fine = await screen.findByLabelText('Multa por atraso (%)');
+  const interest = screen.getByLabelText('Juros ao mês (%)');
+  const proration = screen.getByLabelText('Valor mínimo da cobrança proporcional');
+  fireEvent.change(fine, { target: { value: '2%' } });
+  fireEvent.change(interest, { target: { value: '' } });
+  fireEvent.change(proration, { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  expect(await screen.findByText('Digite só o número, sem letras nem símbolos.')).toBeTruthy();
+  expect(screen.getByText('Informe um número.')).toBeTruthy();
+  expect(screen.getByText('Informe o valor.')).toBeTruthy();
+  expect(put).not.toHaveBeenCalled();
+  fireEvent.change(fine, { target: { value: '2,5' } });
+  fireEvent.change(interest, { target: { value: '0' } });
+  fireEvent.change(proration, { target: { value: '500' } });
+  expect(screen.queryByText('Informe um número.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/superadmin/settings/billing.general', {
+      value: { ...value, fine: 2.5, interest: 0 },
+    }),
+  );
 });
 
 it('a inadimplência escreve um dia no singular', async () => {

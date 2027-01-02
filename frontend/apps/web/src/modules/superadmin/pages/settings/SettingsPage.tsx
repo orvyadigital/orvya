@@ -24,8 +24,10 @@ import {
   useToast,
   type IconName,
 } from '@orvya/ui';
-import { api, errorMessage } from '@/lib/api';
+import { VALIDATION_MESSAGE } from '@orvya/shared';
+import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
+import { useFormErrors } from '@/lib/forms';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { billingPath, signupScreensPath, teamPath } from '../../paths';
 import { SectionLayout, useUrlSection } from '../../kit';
@@ -384,6 +386,16 @@ function fromForm(f: FieldDef, v: unknown): unknown {
   return v;
 }
 
+/** Em branco ou com outro texto, o número sairia daqui como nulo: o aviso vai no campo, antes de salvar. */
+function numberError(f: FieldDef, v: unknown): string | undefined {
+  if (f.type !== 'number' && f.type !== 'money') return undefined;
+  const text = String(v ?? '').trim();
+  if (!text) return f.type === 'money' ? 'Informe o valor.' : 'Informe um número.';
+  return Number.isFinite(Number(text.replace(',', '.')))
+    ? undefined
+    : 'Digite só o número, sem letras nem símbolos.';
+}
+
 function SettingCard({
   section,
   item,
@@ -402,9 +414,12 @@ function SettingCard({
   const cardId = section.id ?? section.key;
   const init = () => Object.fromEntries(fields.map((f) => [f.name, toForm(f, item?.value?.[f.name])]));
   const [state, setState] = useState<Record<string, unknown>>(init);
+  // Os erros usam o caminho do campo na API (`value.<campo>`): os do servidor aparecem no mesmo lugar.
+  const { errors, setErrors, apiError, clear } = useFormErrors();
   const reset = () => {
     editor.hydrate();
     setState(init());
+    setErrors({});
   };
   useEffect(() => {
     if (!editor.dirty) reset();
@@ -421,15 +436,28 @@ function SettingCard({
       toast.success('Configuração salva.', { id });
       qc.invalidateQueries({ queryKey: ['sa', 'settings'] });
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => apiError(e, id),
   });
   const disabled = (section.key.startsWith('billing.') ? !perms.canBilling : !perms.canWrite) || env;
-  const set = (k: string, v: unknown) => setState((s) => ({ ...s, [k]: v }));
+  const set = (k: string, v: unknown) => {
+    setState((s) => ({ ...s, [k]: v }));
+    clear(`value.${k}`);
+  };
   // Campos que dependem de um interruptor desligado ficam escondidos, mas o valor salvo é mantido.
   const visible = fields.filter((f) => !f.showIf || !!state[f.showIf]);
   const editor = useEditorGuard(state, m.isPending, true, item?.value);
   const startingMaintenance = section.key === 'maintenance' && !!state.enabled && !item?.value?.enabled;
   const save = async () => {
+    const invalid: Record<string, string> = {};
+    for (const f of visible) {
+      const error = numberError(f, state[f.name]);
+      if (error) invalid[`value.${f.name}`] = error;
+    }
+    setErrors(invalid);
+    if (Object.keys(invalid).length) {
+      toast.error(VALIDATION_MESSAGE);
+      return;
+    }
     if (
       startingMaintenance &&
       !(await confirm({
@@ -573,7 +601,13 @@ function SettingCard({
                   );
                 }
                 return (
-                  <Field key={f.name} label={f.label} hint={f.hint} htmlFor={id}>
+                  <Field
+                    key={f.name}
+                    label={f.label}
+                    hint={f.hint}
+                    error={errors[`value.${f.name}`]}
+                    htmlFor={id}
+                  >
                     {f.type === 'plan' ? (
                       <Select
                         id={id}
