@@ -30,6 +30,7 @@ use App\Modules\Charges\ChargeGatewayUtils;
 use App\Modules\Charges\ChargeProviderRegistry;
 use App\Modules\Charges\ProviderChargeMirrorService;
 use App\Modules\Efi\EfiService;
+use App\Modules\Financial\EntryValue;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\ReconcileService;
 use Illuminate\Support\Carbon;
@@ -1565,7 +1566,16 @@ class TenantAsaasService
      */
     private function undoPayment(string $tenantId, string $paymentId, ?Bill $bill, ?FinancialEntry $entry, array $status): string
     {
-        $before = ($bill ? $bill->status === 'PAID' : $entry?->settled) ? self::paidBefore($bill ?? $entry, $paymentId) : null;
+        $paid = $bill ? $bill->status === 'PAID' : (bool) $entry?->settled;
+        if (! in_array($bill->chargeStatus ?? $entry?->chargeStatus, EntryValue::PAID_STATUSES, true)) {
+            // O recebimento não chegou a ser aplicado aqui (o aviso dele se perdeu): a baixa que houver é a dada à mão.
+            foreach (array_filter([$bill, $entry]) as $row) {
+                $row::query()->where('id', $row->id)->where('tenantId', $tenantId)->update($status);
+            }
+
+            return ($bill ? 'A fatura' : 'O lançamento').($paid ? ' continua com a baixa dada à mão. Se ela era deste pagamento, desfaça a baixa.' : ' continua em aberto.');
+        }
+        $before = $paid ? self::paidBefore($bill ?? $entry, $paymentId) : null;
         if ($entry) {
             FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)
                 ->update(['settled' => $before !== null, 'settledAt' => $before, 'chargePaidValue' => null, 'chargeNetValue' => null] + $status);

@@ -359,6 +359,25 @@ class AsaasEventosTest extends TestCase
         $this->assertStringContainsString('pagou duas vezes', $this->alerts($t)[0]->body);
     }
 
+    public function test_estorno_que_chega_sem_o_recebimento_mantem_a_baixa_dada_a_mao(): void
+    {
+        foreach ([true, false] as $withBill) {
+            [$t, $bill, $p] = $this->charged($withBill);
+            $day = Carbon::parse(self::addDays(self::todaySP(), -2).'T00:00:00Z');
+            FinancialEntry::admin()->where('id', $t['entry']->id)->update(['settled' => true, 'settledAt' => $day]);
+            if ($bill) {
+                Bill::admin()->where('id', $bill->id)->update(['status' => 'PAID', 'paidAt' => $day]);
+            }
+            $this->asaasEvent($t, 'PAYMENT_REFUNDED', ['status' => 'REFUNDED'] + $p);
+            $entry = $this->entry($t);
+            $this->assertSame([true, 'REFUNDED', $day->format('Y-m-d')], [$entry->settled, $entry->chargeStatus, $entry->settledAt?->format('Y-m-d')]);
+            if ($bill) {
+                $this->assertSame('PAID', Bill::admin()->findOrFail($bill->id)->status);
+            }
+            $this->assertStringContainsString('continua com a baixa dada à mão', $this->alerts($t)[0]->body);
+        }
+    }
+
     public function test_boleto_pago_depois_da_baixa_manual_avisa_do_possivel_pagamento_em_dobro(): void
     {
         foreach ([true, false] as $withBill) {
