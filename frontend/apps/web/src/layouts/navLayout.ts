@@ -1,15 +1,8 @@
-import { CRM_PAGES } from '@/modules/crm/pages';
-
 /*
  * Organização do menu lateral de cada pessoa (31/12/2026, pedido do dono): os itens fixados, um depois do outro e sem grupos,
  * e o que ela desafixou, que segue no "Mais". Fica em `preferences.navigation`, na conta.
  * O Início não entra aqui: é sempre o primeiro. As partes das Configurações só entram quando fixadas.
  */
-
-/** Quadros de um tipo só (`crm/{slug}`): ficam no "Mais" e podem ser fixados (31/12/2026, pedido do dono). */
-export type NavSubKey = `crm/${string}`;
-export const NAV_SUBKEYS: NavSubKey[] = CRM_PAGES.map(({ slug }): NavSubKey => `crm/${slug}`);
-export const isSubKey = (key: string): key is NavSubKey => key.startsWith('crm/');
 
 /**
  * Partes das Configurações (`config/{parte}`) e as seções delas (`config/{parte}/{seção}`): ficam na lista das Configurações
@@ -20,14 +13,13 @@ export const configKey = (part: string, section?: string): NavConfigKey =>
   section ? `config/${part}/${section}` : `config/${part}`;
 export const isConfigKey = (key: string): key is NavConfigKey => /^config\/[\w/-]{1,33}$/.test(key);
 
-/** Todas as páginas, na sequência do "Mais" e do menu padrão. */
+/**
+ * Todas as páginas, na sequência do "Mais" e do menu padrão. Os quadros de um tipo só (Audiências, Prazos, Tarefas e Eventos)
+ * saíram do menu (02/01/2027, pedido do dono): continuam no endereço deles, e quem os tinha fixado deixa de vê-los.
+ */
 const ALL_KEYS = [
   'calendar',
   'crm',
-  'crm/audiencias',
-  'crm/prazos',
-  'crm/tarefas',
-  'crm/eventos',
   'inbox',
   'contacts',
   'consultations',
@@ -41,7 +33,7 @@ const ALL_KEYS = [
   'reports',
   'settings',
 ] as const;
-export type NavKey = (typeof ALL_KEYS)[number] | NavSubKey | NavConfigKey;
+export type NavKey = (typeof ALL_KEYS)[number] | NavConfigKey;
 export const NAV_KEYS: readonly NavKey[] = ALL_KEYS;
 
 export interface NavLayout {
@@ -52,17 +44,7 @@ export interface NavLayout {
 export type NavPlace = keyof NavLayout;
 
 /** Os menos usados no dia a dia começam só no "Mais". */
-const UNPINNED: NavKey[] = [
-  'crm/audiencias',
-  'crm/prazos',
-  'crm/tarefas',
-  'crm/eventos',
-  'documents',
-  'calculations',
-  'reports',
-  'settings',
-  'consultations',
-];
+const UNPINNED: NavKey[] = ['documents', 'calculations', 'reports', 'settings', 'consultations'];
 
 /** O menu padrão de todas as contas: os itens mais usados fixados, na mesma sequência. */
 export const DEFAULT_NAV: NavLayout = {
@@ -127,16 +109,11 @@ export function neighbor(
   return items[items.indexOf(key) + step];
 }
 
-/**
- * Fixa o item no fim do menu. Com o item de cima fixado (o CRM ou as Configurações), o subitem fica logo depois dele e dos
- * outros subitens já fixados ali.
- */
+/** Fixa o item no fim do menu. Com as Configurações fixadas, a parte delas fica logo depois, e das outras já fixadas ali. */
 export function pinItem(nav: NavLayout, key: NavKey): NavLayout {
-  const isSibling = isSubKey(key) ? isSubKey : isConfigKey(key) ? isConfigKey : null;
-  const parent = isSubKey(key) ? 'crm' : 'settings';
-  if (!isSibling || placeOf(nav, parent) === 'hidden') return placeItem(nav, key, 'top');
+  if (!isConfigKey(key) || placeOf(nav, 'settings') === 'hidden') return placeItem(nav, key, 'top');
   const items = nav.top.filter((item) => item !== key);
-  let index = items.indexOf(parent) + 1;
-  while (index < items.length && isSibling(items[index])) index += 1;
+  let index = items.indexOf('settings') + 1;
+  while (index < items.length && isConfigKey(items[index])) index += 1;
   return placeItem(nav, key, 'top', index);
 }

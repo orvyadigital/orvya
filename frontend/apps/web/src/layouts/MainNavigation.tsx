@@ -36,7 +36,6 @@ import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { useLiveEvents } from '@/modules/alerts/live';
 import { ActivityTypeIcon } from '@/components/ActivityTypeIcon';
-import { CRM_PAGES } from '@/modules/crm/pages';
 import { FirstStepsCard } from '@/modules/firstSteps/FirstStepsCard';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppSummary } from '@/modules/whatsapp/api';
@@ -46,16 +45,13 @@ import { APP_NAV_ICONS } from './navIcons';
 import {
   dropItem,
   isConfigKey,
-  isSubKey,
   NAV_KEYS,
-  NAV_SUBKEYS,
   neighbor,
   pinItem,
   placeItem,
   placeOf,
   type NavConfigKey,
   type NavKey,
-  type NavSubKey,
 } from './navLayout';
 import { NAV_ROW_ITEM, NavMenuRow, type NavPins } from './NavMenuRow';
 import { OfficeNotices } from './PlanCard';
@@ -187,23 +183,13 @@ export function MainNavigation() {
     countLabel: 'não lidas',
   };
   const [nav, saveNav] = useNavLayout();
-  // Os quadros de um tipo só ficam no "Mais" e podem ser fixados. Fixado, é ele que fica marcado na página, e não o Kanban.
-  const crmItems = Object.fromEntries(
-    CRM_PAGES.map(({ slug, title, type }) => [
-      `crm/${slug}`,
-      { to: `/app/crm/${slug}`, label: title, icon: <ActivityTypeIcon type={type} /> },
-    ]),
-  ) as Record<NavSubKey, NavItem>;
-  const pinnedSubs = NAV_SUBKEYS.filter((key) => placeOf(nav, key) !== 'hidden').map(
-    (key) => crmItems[key].to,
-  );
   // CRM, que na tela é "Kanban": sem subitens, abre o quadro com todos os tipos de atividade (31/12/2026, pedido do dono).
   const crm: NavItem = {
     to: '/app/crm',
     label: 'Kanban',
     beta: true,
     icon: <Icon name={APP_NAV_ICONS.crm} />,
-    except: [inbox.to, ...pinnedSubs],
+    except: inbox.to,
   };
   const home: NavItem = {
     to: '/app/workspace',
@@ -220,7 +206,6 @@ export function MainNavigation() {
       configItems[key] = { ...configItems[key], active: false };
   const active = activePins.length ? false : undefined;
   const items: Record<NavKey, NavItem> = {
-    ...crmItems,
     ...configItems,
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
     calendar: {
@@ -399,8 +384,7 @@ export function MainNavigation() {
   // "Mais": só o que não está fixado no menu, numa lista só e sem assuntos (31/12/2026, pedido do dono), com o alfinete de
   // fixar. Com tudo fixado, ele não aparece; desafixar é pelas opções do item.
   const moreKeys = NAV_KEYS.filter((key) => shown(key) && placeOf(nav, key) === 'hidden');
-  // O quadro de um tipo, desafixado, já marca o Kanban.
-  const hiddenItems = moreKeys.filter((key) => !isSubKey(key)).map((key) => items[key]);
+  const hiddenItems = moreKeys.map((key) => items[key]);
   const more = moreKeys.length > 0 && (
     <SidebarMenu>
       <SidebarMenuItem>

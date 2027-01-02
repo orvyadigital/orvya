@@ -4,7 +4,6 @@ import {
   DEFAULT_NAV,
   dropItem,
   NAV_KEYS,
-  NAV_SUBKEYS,
   neighbor,
   pinItem,
   placeItem,
@@ -16,7 +15,6 @@ const all = (nav: typeof DEFAULT_NAV) => [...nav.top, ...nav.hidden];
 
 it('o padrão traz todos os itens, uma vez cada', () => {
   expect(all(DEFAULT_NAV).sort()).toEqual([...NAV_KEYS].sort());
-  expect(NAV_KEYS).toEqual(expect.arrayContaining(NAV_SUBKEYS));
   expect(resolveNav(null)).toBe(DEFAULT_NAV);
 });
 
@@ -65,11 +63,9 @@ it('desafixa e fixa de volta no fim do menu, sem mudar o padrão', () => {
   expect(placeOf(DEFAULT_NAV, 'charges')).toBe('top');
 });
 
-it('com o CRM fixado, o subitem entra logo depois dele', () => {
-  const nav = pinItem(pinItem(DEFAULT_NAV, 'crm/tarefas'), 'crm/eventos');
-  expect(nav.top.slice(0, 5)).toEqual(['calendar', 'crm', 'crm/tarefas', 'crm/eventos', 'inbox']);
-  expect(resolveNav(nav)).toEqual(nav);
-  expect(pinItem(placeItem(DEFAULT_NAV, 'crm', 'hidden'), 'crm/tarefas').top.at(-1)).toBe('crm/tarefas');
+it('os quadros de um tipo só saíram do menu, também para quem os tinha fixado', () => {
+  const nav = resolveNav({ top: ['crm', 'crm/prazos'], hidden: ['crm/tarefas'] });
+  expect(all(nav).filter((key) => key.startsWith('crm/'))).toEqual([]);
 });
 
 it('as partes das Configurações só entram fixadas: depois delas, se estiverem no menu, ou no fim', () => {
