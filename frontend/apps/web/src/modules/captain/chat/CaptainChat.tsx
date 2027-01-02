@@ -272,7 +272,7 @@ export default function CaptainChat({
 
   const [pane, setPane] = useState<Pane>('chat');
   /** Parte aberta da base de conhecimento; nula nas Fontes. */
-  const [place, setPlace] = useState<KnowledgePlace | null>(null);
+  const [part, setPart] = useState<KnowledgePlace | null>(null);
   /** Menu de conversas da tela cheia, aberto ou recolhido pelo botão do topo. */
   const [navOpen, setNavOpen] = useState(true);
   const [navWidth, setNavWidth] = useState(navWidthStore.read);
@@ -1133,16 +1133,16 @@ export default function CaptainChat({
   };
 
   /** Volta: da parte da base para as Fontes e, do resto, para a conversa. */
-  const leavePane = () => (pane === 'knowledge' && place ? setPlace(null) : setPane('chat'));
+  const leavePane = () => (pane === 'knowledge' && part ? setPart(null) : setPane('chat'));
   const openKnowledge = () => {
-    setPlace(null);
+    setPart(null);
     setPane('knowledge');
     // A base precisa da largura da tela cheia.
     if (!isFull) onMode('full');
   };
   const paneTitle =
-    pane === 'knowledge' && place
-      ? (KNOWLEDGE_SECTIONS.find((s) => s.key === place.section)?.label ?? PANE_TITLE.knowledge)
+    pane === 'knowledge' && part
+      ? (KNOWLEDGE_SECTIONS.find((s) => s.key === part.section)?.label ?? PANE_TITLE.knowledge)
       : pane === 'chat'
         ? ''
         : PANE_TITLE[pane];
@@ -1260,11 +1260,7 @@ export default function CaptainChat({
             </div>
           }
         >
-          <KnowledgeHub
-            enabled={status.data?.features.knowledge !== false}
-            place={place}
-            onPlace={setPlace}
-          />
+          <KnowledgeHub enabled={status.data?.features.knowledge !== false} place={part} onPlace={setPart} />
         </Suspense>
       </div>
     ) : empty ? (
