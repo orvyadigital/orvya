@@ -466,13 +466,18 @@ class ReconcileService
         }
         // Boleto cancelado e emitido de novo: as duas cobranças têm a mesma referência, e só a atual tem situação aqui.
         $current = $local->chargeExternalId === (string) $p['id'];
+        $unconfirmed = static fn (array $p) => TenantAsaasService::unconfirmed(ChargeProviderRegistry::providerOf($a), $local->chargeStatus, ! empty($p['deleted']) ? 'PAYMENT_DELETED' : B::eventForStatus($p['status'] ?? null));
+        if ($current && $unconfirmed($p)) {
+            // O pagamento pode ter sido aprovado depois de lida a lista: a baixa só se desfaz com a situação de agora.
+            $p = B::arr($this->charges()->forAccount($a)->getPayment((string) $p['id'])) ?: $p;
+        }
         if (! $current && B::isPaid($p['status'] ?? null) && ! WebhookEvent::admin()->where('tenantId', $a->tenantId)->where('paymentRef', (string) $p['id'])->whereIn('eventType', ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'])->exists()) {
             $this->applyTenant($a, $p); // Pagaram o boleto antigo: não há baixa, mas o escritório é avisado.
         }
         $deleted = ! empty($p['deleted']);
         $types = static fn (Bill|FinancialEntry|null $row) => self::chargeDiffers($row?->chargeStatus, $p) || self::recoveredUnsettled($row, $p) ? ['STATUS_MISMATCH'] : [];
         $fixable = self::recoveredUnsettled($local, $p) || self::advances($deleted ? 'CANCELED' : (string) ($p['status'] ?? ''), $local->chargeStatus ?? 'PENDING')
-            || TenantAsaasService::unconfirmed(ChargeProviderRegistry::providerOf($a), $local->chargeStatus, $deleted ? 'PAYMENT_DELETED' : B::eventForStatus($p['status'] ?? null))
+            || $unconfirmed($p)
             || (($p['status'] ?? null) === 'DUNNING_REQUESTED' && ! $deleted && B::isOpen($local->chargeStatus ?? 'PENDING'));
         $add([
             'types' => $current ? $types($local) : [],

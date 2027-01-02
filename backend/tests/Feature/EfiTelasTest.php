@@ -195,6 +195,22 @@ class EfiTelasTest extends TestCase
             FinancialAccount::admin()->whereNotIn('id', $this->accounts)->where('chargeEnabled', true)->update(['chargeEnabled' => false]);
             app(ReconcileService::class)->run('TENANTS');
         };
+        // A lista da conferência é de antes do pagamento: na cobrança, lida de novo, ele está aprovado.
+        $this->efi->transition($card, 'approved', ['value' => 150000]);
+        $notified();
+        $this->efi->transition($card, 'unpaid');
+        $late = true;
+        Http::globalRequestMiddleware(function ($request) use ($card, &$late) {
+            if ($late && str_ends_with($request->getUri()->getPath(), "/v1/charge/$card")) {
+                $late = false;
+                $this->efi->transition($card, 'approved', ['value' => 150000]);
+            }
+
+            return $request;
+        });
+        $reconciled();
+        $this->assertSame([false, [true, 'CONFIRMED']], [$late, $state()]);
+
         foreach ([['unpaid', 'OVERDUE', $notified], ['canceled', 'CANCELED', $reconciled]] as $i => [$status, $local, $arrives]) {
             $this->efi->transition($card, 'approved', ['value' => 150000]);
             $notified();
