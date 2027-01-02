@@ -164,7 +164,7 @@ function useTagSelection({
   const toast = useToast();
   const refresh = useRefreshAreas();
   const [saving, setSaving] = useState(false);
-  // `from`: as etiquetas do registro quando a pessoa começou a marcar.
+  // `from`: as etiquetas do registro no toque e, depois de gravar, as que ele tinha quando a gravação terminou.
   const [local, setLocal] = useState<{ from: string; tagIds: string[] } | null>(null);
   const next = useRef<string[] | null>(null);
   const running = useRef(false);
@@ -177,6 +177,12 @@ function useTagSelection({
   }, []);
   const from = value.join(' ');
   const selected = local && (saving || local.from === from) ? local.tagIds : value;
+  // Durante uma gravação pode chegar o registro relido por causa da anterior, ainda sem o último toque: depois dela, só a
+  // leitura seguinte vale mais que a seleção.
+  const latest = useRef(from);
+  useEffect(() => {
+    latest.current = from;
+  }, [from]);
 
   const save = async () => {
     if (running.current) return;
@@ -189,10 +195,10 @@ function useTagSelection({
         next.current = null;
         saved = (await api.put<{ tagIds: string[] }>('/tags/assign', { entity, id, tagIds })).tagIds;
       }
-      if (saved) setLocal({ from, tagIds: saved });
+      if (saved) setLocal({ from: latest.current, tagIds: saved });
     } catch (error) {
       next.current = null;
-      setLocal(saved && { from, tagIds: saved });
+      setLocal(saved && { from: latest.current, tagIds: saved });
       toast.error(error);
     } finally {
       running.current = false;

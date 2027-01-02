@@ -124,6 +124,29 @@ describe('folha "Etiquetas"', () => {
     for (const tag of TAGS) expect(box(tag.name)).toBeChecked();
   });
 
+  test('a ficha relida no meio da gravação seguinte não desmarca o último toque', async () => {
+    const writes: ((value: unknown) => void)[] = [];
+    const reads: ((value: unknown) => void)[] = [];
+    await openRecord([], { 'PUT /tags/assign': () => new Promise((resolve) => writes.push(resolve)) });
+    await screen.findByRole('checkbox', { name: 'Urgente' });
+    server.on({ 'GET /matters/p-1/overview': () => new Promise((resolve) => reads.push(resolve)) });
+    await fireEvent.press(box('Urgente'));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    await act(async () => writes[0]({ tagIds: [URGENT.id] }));
+    await waitFor(() => expect(reads).toHaveLength(1));
+    await fireEvent.press(box('Em análise'));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    // O pedido da primeira gravação chega só agora, sem a etiqueta que está sendo gravada.
+    await act(async () => reads[0]({ tags: [URGENT] }));
+    expect(await screen.findByLabelText('Etiquetas: Urgente')).toBeTruthy();
+    await act(async () => writes[1]({ tagIds: [URGENT.id, ANALYSIS.id] }));
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
+    expect(box('Em análise')).toBeChecked();
+    await fireEvent.press(box('Cliente antigo'));
+    await waitFor(() => expect(bodies()).toHaveLength(3));
+    expect(bodies()[2]).toEqual(assign([URGENT.id, ANALYSIS.id, OLD.id]));
+  });
+
   test('recusa: volta ao que está gravado e mostra o motivo', async () => {
     await openRecord([URGENT], {
       'PUT /tags/assign': new Refusal(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
